@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cubra logo and colour options</title>
+<meta name="claude:search" content="Cubra logo and colour options: the supplied eclipse-and-star logo rebuilt as clean vector geometry, with its construction, small sizes, mono versions and wordmark lockups, plus four colour palette directions (Totality, Noir and Brass, Midnight, Umbra and Gold) each shown on the stepped block field with swatches, a market card and contrast checks, for the founder to choose one. Cubra is a private prediction market on BNB Chain built with Zama FHE.">
+<link rel="icon" href="logo/cubra-favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#060607;--s1:#0E0E10;--s2:#151518;--s3:#1E1E22;--line:#26262B;--mut:#8D8D96;--ink:#F5F4F0;--gold:#F6B414;
+--f:Figtree,ui-sans-serif,system-ui,sans-serif;--m:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+.eyebrow{font:500 12px/1 var(--m);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);display:flex;gap:12px;align-items:center}
+.eyebrow b{color:var(--gold);font-weight:500}
+h2{font-weight:300;font-size:clamp(34px,4.4vw,54px);line-height:1.05;letter-spacing:-.03em;margin-top:18px}
+h3{font-weight:500;font-size:15px;line-height:1.3}
+.lead{color:var(--mut);max-width:36em;margin-top:14px;font-size:17px}
+.mono{font-family:var(--m)}
+section{padding:112px 0 0}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:18px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:28px;height:60px}
+.top .lk{height:30px;width:auto;flex:none;display:block}
+.top nav{display:flex;gap:22px;font-size:14px;color:var(--mut);margin-left:auto}
+.top nav a{text-decoration:none}.top nav a:hover{color:var(--ink)}
+.pill{font:500 11px/1 var(--m);letter-spacing:.08em;text-transform:uppercase;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);color:var(--gold);padding:8px 10px;border-radius:99px;white-space:nowrap}
+
+/* hero */
+.hero{position:relative;padding:96px 0 40px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+.hero h1{font-weight:300;font-size:clamp(48px,7vw,96px);line-height:.98;letter-spacing:-.045em}
+.hero h1 em{font-style:normal;color:var(--mut)}
+.hero .lead{font-size:19px}
+.hero .bigmark{position:relative;aspect-ratio:1;max-width:520px;width:100%;justify-self:end}
+.hero .bigmark::before{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(closest-side,rgba(246,180,20,.10),rgba(246,180,20,.03) 55%,transparent);filter:blur(10px)}
+.hero .bigmark svg{position:relative;width:100%;height:100%}
+.facts{display:flex;gap:28px;flex-wrap:wrap;margin-top:34px;font-size:14px;color:var(--mut)}
+.facts div b{display:block;color:var(--ink);font-weight:500;font-size:15px}
+
+/* logo */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px}
+.cmp{padding:22px;display:flex;flex-direction:column;gap:16px}
+.cmp .art{background:#000;border-radius:12px;aspect-ratio:1;display:grid;place-items:center;overflow:hidden}
+.cmp .art img,.cmp .art svg{width:100%;height:100%;object-fit:cover}
+.cap{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mut)}
+.cap b{color:var(--ink);font-weight:500}
+.construct{margin-top:16px;display:grid;grid-template-columns:1.15fr .85fr;gap:0;overflow:hidden}
+.construct .draw{background:#000;padding:20px;border-right:1px solid var(--line)}
+.construct .draw svg{width:100%;height:auto;display:block}
+.rules{padding:28px;display:flex;flex-direction:column;gap:0}
+.rules .r{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:14px 0;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
+.rules .r:first-of-type{border-top:0}
+.rules .r i{font:500 12px/1.6 var(--m);font-style:normal;color:var(--gold)}
+.rules .r b{color:var(--ink);font-weight:500}
+.sizes{margin-top:16px;padding:28px;display:flex;align-items:flex-end;gap:clamp(14px,3vw,40px);flex-wrap:wrap;background:#000}
+.sizes figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.sizes figcaption{font:400 11px/1 var(--m);color:var(--mut)}
+.variants{margin-top:16px;display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.variants figure{margin:0}
+.variants .t{aspect-ratio:1;border-radius:14px;display:grid;place-items:center;border:1px solid var(--line)}
+.variants .t svg{width:62%;height:62%}
+.variants figcaption{font-size:13px;color:var(--mut);margin-top:10px}
+.variants figcaption b{display:block;color:var(--ink);font-weight:500}
+.lockups{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lockups .t{border-radius:14px;border:1px solid var(--line);padding:clamp(28px,5vw,56px);display:grid;place-items:center}
+.lockups svg{width:100%;max-width:380px;height:auto}
+
+/* palettes */
+.opt{margin-top:56px}
+.opt-h{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:18px}
+.opt-h .L{font:500 13px/1 var(--m);width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none}
+.opt-h h3{font-weight:400;font-size:clamp(26px,3vw,36px);letter-spacing:-.025em}
+.opt-h p{color:var(--mut);font-size:15px;flex-basis:100%;margin-left:52px;margin-top:-6px}
+.stage{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/8.2;min-height:420px}
+.stage img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%}
+.stage .veil{position:absolute;inset:0}
+.stage .in{position:relative;height:100%;display:flex;flex-direction:column;padding:clamp(22px,3.4vw,40px)}
+.stage .bar{display:flex;align-items:center;gap:18px}
+.stage .bar svg{height:34px;width:auto}
+.stage .bar nav{margin-left:auto;display:flex;gap:20px;font-size:13px}
+.stage .bar .cw{font:500 12px/1 var(--f);padding:9px 14px;border-radius:99px}
+.stage .copy{margin-top:auto;max-width:600px}
+.stage .copy h4{margin:0;font-weight:300;font-size:clamp(34px,4.6vw,62px);line-height:1;letter-spacing:-.04em}
+.stage .copy p{margin-top:14px;font-size:16px;max-width:30em}
+.stage .ctas{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.btn{font:500 14px/1 var(--f);padding:13px 18px;border-radius:10px;border:1px solid transparent;white-space:nowrap}
+.kit{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-top:16px}
+.sw{padding:22px;border-radius:18px;border:1px solid}
+.share{display:flex;height:40px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.sharecap{display:flex;justify-content:space-between;font:400 11px/1 var(--m);margin:9px 0 18px}
+.share span{display:block}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.chip{border-radius:12px;overflow:hidden;border:1px solid}
+.chip .c{height:54px}
+.chip .n{padding:9px 10px 10px;font-size:12px;line-height:1.35}
+.chip .n b{display:block;font-weight:500;font-size:12.5px}
+.chip .n span{font:400 11px/1.3 var(--m);opacity:.75}
+.mood{margin-top:16px;font-size:14px}
+.cr{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.cr span{font:400 11px/1 var(--m);padding:7px 8px;border-radius:7px;border:1px solid}
+/* market card mock */
+.mk{border-radius:18px;border:1px solid;padding:20px;display:flex;flex-direction:column;gap:14px;font-size:14px}
+.mk .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mk .tag{font:500 11px/1 var(--m);letter-spacing:.06em;text-transform:uppercase;padding:6px 8px;border-radius:6px}
+.mk h5{margin:0;font-weight:500;font-size:19px;line-height:1.25;letter-spacing:-.01em}
+.mk .yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mk .yn div{border-radius:10px;padding:12px;text-align:center;font-weight:500;border:1px solid}
+.mk .kv{border-radius:12px;border:1px solid;padding:4px 14px}
+.mk .kv .row{padding:10px 0}
+.mk .kv .row+.row{border-top:1px solid}
+.mk .ct{font:400 13px/1 var(--m);letter-spacing:.02em}
+.mk .who{font-size:12px}
+.mk .go{border-radius:10px;padding:13px;text-align:center;font-weight:500}
+
+/* compare */
+table{width:100%;border-collapse:collapse;margin-top:40px;font-size:14px}
+th,td{text-align:left;padding:16px 14px;border-top:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.2 var(--m);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);border-top:0}
+td:first-child{color:var(--mut);font-size:13px;width:150px}
+.dots{display:flex;gap:4px}.dots i{width:18px;height:18px;border-radius:5px;display:block;border:1px solid rgba(255,255,255,.08)}
+.pick{margin-top:28px;padding:26px 28px;display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
+.pick .L{font:500 13px/1 var(--m);width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--gold);color:#0A0A0A}
+.pick p{color:var(--mut);font-size:15px;margin-top:6px;max-width:60em}
+.pick p b{color:var(--ink);font-weight:500}
+.docs{margin-top:40px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.docs .panel{padding:26px}
+.docs ul{margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mut)}
+.docs li{padding:10px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
+.docs li:first-child{border-top:0}
+.docs li code{font:400 12.5px/1.5 var(--m);color:var(--ink)}
+footer{margin-top:120px;border-top:1px solid var(--line);padding:36px 0 48px;color:var(--mut);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+footer svg{height:24px;width:auto}
+
+@media (max-width:980px){
+ .hero .wrap,.construct,.kit{grid-template-columns:1fr}
+ .hero .bigmark{justify-self:center;max-width:380px}
+ .construct .draw{border-right:0;border-bottom:1px solid var(--line)}
+ .variants{grid-template-columns:repeat(3,1fr)}
+ .stage{aspect-ratio:auto;min-height:520px}
+}
+@media (max-width:640px){
+ .top nav{display:none}.top .pill{margin-left:auto}
+ .grid2,.lockups,.docs{grid-template-columns:1fr}
+ .variants{grid-template-columns:repeat(2,1fr)}
+ .chips{grid-template-columns:repeat(2,1fr)}
+ .stage .bar nav{display:none}
+ .opt-h p{margin-left:0}
+ .sharecap span:last-child{display:none}
+ table{font-size:13px}td:first-child{width:auto}
+ .tbl{overflow-x:auto}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <span id="toplk"></span>
+  <nav><a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#compare">Compare</a><a href="#docs">Docs</a></nav>
+  <span class="pill">Palette not chosen</span>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <div>
+    <div class="eyebrow"><b>Cubra</b><span>Logo rebuild and colour options</span></div>
+    <h1 style="margin-top:22px">Your logo, rebuilt clean. <em>Four palettes to choose from.</em></h1>
+    <p class="lead">The eclipse ring and gold star from your image, redrawn from measured geometry so it stays sharp at every size. Below it, four colour directions built around its white and gold. Nothing is applied until you pick one.</p>
+    <div class="facts">
+      <div><b>Name</b>Veilcast → Cubra</div>
+      <div><b>Logo</b>Rebuilt as vector</div>
+      <div><b>Colour</b>4 options, yours to pick</div>
+      <div><b>Type</b>Figtree, unchanged</div>
+    </div>
+  </div>
+  <div class="bigmark" id="bigmark"></div>
+</div></div>
+
+<section id="logo"><div class="wrap">
+  <div class="eyebrow"><b>01</b><span>Logo</span></div>
+  <h2>Built from circles, not traced.</h2>
+  <p class="lead">I measured your image and rebuilt it from two circles, two arcs and one star. The ring and star land where they do in your picture; the edges are now exact, so it scales from a billboard down to a 16 px browser tab.</p>
+
+  <div class="grid2">
+    <div class="panel cmp"><div class="art"><img src="logo/source-supplied-crop.jpg" alt="The logo image you supplied: a white crescent ring with a gold eight-point star at its upper right, on black."></div><div class="cap"><b>Your image</b><span>Raster, zoomed in</span></div></div>
+    <div class="panel cmp"><div class="art" id="cmpvec"></div><div class="cap"><b>Rebuilt</b><span>Vector, same zoom</span></div></div>
+  </div>
+
+  <div class="panel construct">
+    <div class="draw" id="construct"></div>
+    <div class="rules">
+      <h3 style="margin-bottom:8px">Construction</h3>
+      <div class="r"><i>01</i><div><b>Moon circle, radius r.</b> Everything else is measured from it.</div></div>
+      <div class="r"><i>02</i><div><b>Light circle, 1.013 r,</b> shifted 0.12 r towards 35°. The part of it the moon doesn't cover is the crescent: widest at 35°, tapering to points on both sides.</div></div>
+      <div class="r"><i>03</i><div><b>Rim, 0.02 r,</b> a hairline on the moon's edge that closes the circle, cut by two 18° gaps at 150° and 284°, as in your image.</div></div>
+      <div class="r"><i>04</i><div><b>Star on the light's edge at 45°.</b> Long arms 0.655 r, short arms 0.44 r (two thirds). Each arm is split down its middle: light half counter-clockwise, deeper half clockwise.</div></div>
+      <div class="r"><i>05</i><div><b>Small sizes (32 px and below)</b> use a heavier crescent, a thicker rim and broader arms, so it doesn't fall apart in a browser tab.</div></div>
+    </div>
+  </div>
+
+  <div class="panel sizes" id="sizes"></div>
+
+  <div class="variants" id="variants"></div>
+  <div class="lockups" id="lockups"></div>
+</div></section>
+
+<section id="colour"><div class="wrap">
+  <div class="eyebrow"><b>02</b><span>Colour options</span></div>
+  <h2>Four directions. Pick one.</h2>
+  <p class="lead">Each palette keeps the logo's white ring and gold star, and the stepped block field from the brand kit, re-lit in that palette. Each one keeps one colour reserved for anything sealed, so "what is encrypted" reads at a glance.</p>
+  <div id="opts"></div>
+</div></section>
+
+<section id="compare"><div class="wrap">
+  <div class="eyebrow"><b>03</b><span>Side by side</span></div>
+  <h2>How they differ.</h2>
+  <div class="tbl"><table id="tbl"></table></div>
+  <div class="panel pick">
+    <div class="L">A</div>
+    <div><h3>My pick: A, Totality</h3>
+      <p>It is your logo exactly as drawn: white and gold on black, nothing added. Gold stays rare, so the star, the main button and a winning payout all carry weight, and it sits closest to the Gloam look you liked. <b>If you want sealed values to stand out more on screen, take C, Midnight:</b> its ice blue sits opposite the gold, and it reads as finance first. B is the most characterful; D keeps continuity with the brand kit you already liked.</p></div>
+  </div>
+</div></section>
+
+<section id="docs"><div class="wrap">
+  <div class="eyebrow"><b>04</b><span>Docs</span></div>
+  <h2>Renamed to Cubra.</h2>
+  <div class="docs">
+    <div class="panel"><h3>Updated</h3><ul>
+      <li><code>docs/PROJECT_BRIEF.md</code><span>6</span></li>
+      <li><code>docs/CONFIDENTIALITY.md</code><span>6</span></li>
+      <li><code>launch/UNVEIL_PLAN.md</code><span>10</span></li>
+      <li><code>launch/ROADMAP.md</code><span>12</span></li>
+      <li><code>launch/POSTS.md</code><span>66, all 84 posts still under 280</span></li>
+      <li><code>launch/VIDEO_SCRIPT.md</code><span>7</span></li>
+      <li><code>brand/motion/PITCH_STORYBOARD.md</code><span>2</span></li>
+      <li><code>brand/BRAND.md</code><span>new Cubra section on top</span></li>
+    </ul></div>
+    <div class="panel"><h3>Also changed</h3><ul>
+      <li><span>Alt text and asset briefs that described a yellow veil now describe the new mark</span></li>
+      <li><span>"Brand colour is yellow" now reads "white and gold on black, palette being chosen"</span></li>
+      <li><span>Old Veilcast asset files keep their file names, so links to them still work</span></li>
+      <li><span>Still to do: a trademark and domain check on "Cubra"</span></li>
+    </ul></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap"><span id="footlk"></span><span>Cubra logo and colour options, draft, 21 Dec 2026. Fonts: Figtree and Geist Mono, SIL Open Font License.</span></div></footer>
+
+<script>
+const GEO = {"m":[20.21402202474336,27.78597797525664],"L":[21.89484010441994,26.609056485507928],"lr":17.226100000000002,"r":17.0,"S":[33.82097797525664,14.17902202474336],"spec":{"light_off":0.1207,"light_ang":35.0,"light_r":1.0133,"rim_w":0.02,"gaps":[150.0,284.0],"gap_w":18.0,"star_ang":45.0,"long":0.655,"long_base":0.122,"short":0.44,"short_base":0.098,"base_ang":22.5},"gold":{"long_light":"#FBCC0A","long_deep":"#F39C08","short_light":"#F8C52F","short_deep":"#E7A619","flat":"#F6B414"},"crescent":"M29.248,42.187A17.226,17.226 0 1,0 9.771,14.371A17,17 0 1,1 29.248,42.187Z","rim":"M4.343,21.694A17,17 0 0,0 21.696,44.721M26.856,43.435A17,17 0 1,0 7.003,17.088","rim_w":0.34,"star":[["short","light","M33.821,14.179L34.459,12.64L39.11,8.89Z"],["short","deep","M33.821,14.179L39.11,8.89L35.36,13.541Z"],["short","light","M33.821,14.179L32.282,13.541L28.532,8.89Z"],["short","deep","M33.821,14.179L28.532,8.89L33.183,12.64Z"],["short","light","M33.821,14.179L33.183,15.718L28.532,19.468Z"],["short","deep","M33.821,14.179L28.532,19.468L32.282,14.817Z"],["short","light","M33.821,14.179L35.36,14.817L39.11,19.468Z"],["short","deep","M33.821,14.179L39.11,19.468L34.459,15.718Z"],["long","light","M33.821,14.179L35.737,13.385L44.956,14.179Z"],["long","deep","M33.821,14.179L44.956,14.179L35.737,14.973Z"],["long","light","M33.821,14.179L33.027,12.263L33.821,3.044Z"],["long","deep","M33.821,14.179L33.821,3.044L34.615,12.263Z"],["long","light","M33.821,14.179L31.905,14.973L22.686,14.179Z"],["long","deep","M33.821,14.179L22.686,14.179L31.905,13.385Z"],["long","light","M33.821,14.179L34.615,16.095L33.821,25.314Z"],["long","deep","M33.821,14.179L33.821,25.314L33.027,16.095Z"]],"small_g":{"crescent":"M29.625,41.897A17.34,17.34 0 1,0 10.134,14.061A17,17 0 1,1 29.625,41.897Z","rim":"M4.183,22.396A17,17 0 0,0 20.944,44.639M27.803,42.929A17,17 0 1,0 7.717,16.274","rim_w":1.02,"star":[["short","light","M34.619,13.381L35.498,11.26L39.187,8.813Z"],["short","deep","M34.619,13.381L39.187,8.813L36.74,12.502Z"],["short","light","M34.619,13.381L32.499,12.502L30.051,8.813Z"],["short","deep","M34.619,13.381L30.051,8.813L33.741,11.26Z"],["short","light","M34.619,13.381L33.741,15.501L30.051,17.949Z"],["short","deep","M34.619,13.381L30.051,17.949L32.499,14.259Z"],["short","light","M34.619,13.381L36.74,14.259L39.187,17.949Z"],["short","deep","M34.619,13.381L39.187,17.949L35.498,15.501Z"],["long","light","M34.619,13.381L37.289,12.275L45.159,13.381Z"],["long","deep","M34.619,13.381L45.159,13.381L37.289,14.487Z"],["long","light","M34.619,13.381L33.513,10.711L34.619,2.841Z"],["long","deep","M34.619,13.381L34.619,2.841L35.725,10.711Z"],["long","light","M34.619,13.381L31.949,14.487L24.079,13.381Z"],["long","deep","M34.619,13.381L24.079,13.381L31.949,12.275Z"],["long","light","M34.619,13.381L35.725,16.051L34.619,23.921Z"],["long","deep","M34.619,13.381L34.619,23.921L33.513,16.051Z"]]},"word":{"d":"M38.8 1.2Q28.8 1.2 21.1 -3.45Q13.4 -8.1 9 -16.25Q4.6 -24.4 4.6 -35Q4.6 -45.6 8.95 -53.75Q13.3 -61.9 20.95 -66.55Q28.6 -71.2 38.5 -71.2Q44.8 -71.2 50.6 -68.95Q56.4 -66.7 61 -62.65Q65.6 -58.6 68.1 -53.3L60.8 -49.6Q58.8 -53.8 55.3 -56.9Q51.8 -60 47.5 -61.75Q43.2 -63.5 38.5 -63.5Q31.2 -63.5 25.4 -59.85Q19.6 -56.2 16.35 -49.8Q13.1 -43.4 13.1 -35Q13.1 -26.6 16.4 -20.1Q19.7 -13.6 25.55 -9.95Q31.4 -6.3 38.8 -6.3Q43.6 -6.3 47.9 -8.25Q52.2 -10.2 55.65 -13.6Q59.1 -17 61.1 -21.4L68.5 -17.7Q65.9 -12.2 61.35 -7.9Q56.8 -3.6 50.95 -1.2Q45.1 1.2 38.8 1.2Z M99.2 1.2Q93.4 1.2 89.05 -1.15Q84.7 -3.5 82.25 -8.65Q79.8 -13.8 79.8 -22V-50H87.8V-24.4Q87.8 -17 89.5 -13.1Q91.2 -9.2 94.25 -7.75Q97.3 -6.3 101.1 -6.3Q107.6 -6.3 111.25 -11Q114.9 -15.7 114.9 -24.1V-50H122.9V0H115.4L115 -7.5Q112.5 -3.3 108.5 -1.05Q104.5 1.2 99.2 1.2Z M163.8 1.2Q158.3 1.2 154 -1.4Q149.7 -4 146.9 -8.5L146.5 0H138.9V-70H146.9V-41.6Q149.7 -46.1 154 -48.65Q158.3 -51.2 163.8 -51.2Q170.5 -51.2 175.6 -47.9Q180.7 -44.6 183.55 -38.7Q186.4 -32.8 186.4 -25Q186.4 -17.3 183.55 -11.35Q180.7 -5.4 175.6 -2.1Q170.5 1.2 163.8 1.2ZM162 -6.1Q166.7 -6.1 170.35 -8.5Q174 -10.9 176.15 -15.2Q178.3 -19.5 178.3 -25Q178.3 -30.5 176.25 -34.8Q174.2 -39.1 170.5 -41.5Q166.8 -43.9 162.1 -43.9Q157.7 -43.9 154.25 -41.5Q150.8 -39.1 148.85 -34.8Q146.9 -30.5 146.9 -25Q146.9 -19.5 148.85 -15.2Q150.8 -10.9 154.2 -8.5Q157.6 -6.1 162 -6.1Z M199.5 0V-50H207.5V-41.1Q210.5 -45.8 215.25 -48Q220 -50.2 225.2 -50.2V-42.7Q220.8 -42.7 216.75 -41.25Q212.7 -39.8 210.1 -36.5Q207.5 -33.2 207.5 -27.5V0Z M251.1 1.2Q242.3 1.2 237.35 -2.85Q232.4 -6.9 232.4 -14.1Q232.4 -21.7 237.45 -25.75Q242.5 -29.8 251.6 -29.8H265.5Q265 -36.9 262 -40.45Q259 -44 253 -44Q248.9 -44 245.95 -42.35Q243 -40.7 241.1 -37.1L233.9 -39.9Q235.8 -43.4 238.5 -45.95Q241.2 -48.5 244.8 -49.85Q248.4 -51.2 253 -51.2Q260 -51.2 264.55 -48.45Q269.1 -45.7 271.4 -40.35Q273.7 -35 273.6 -27.1L273.5 0H266.1L265.7 -6.7Q263.5 -2.9 259.8 -0.85Q256.1 1.2 251.1 1.2ZM251.5 -5.8Q255.8 -5.8 259 -7.65Q262.2 -9.5 263.95 -12.9Q265.7 -16.3 265.7 -21.1V-23.1H253.4Q246.4 -23.1 243.45 -20.8Q240.5 -18.5 240.5 -14.2Q240.5 -10.3 243.4 -8.05Q246.3 -5.8 251.5 -5.8Z","adv":279.3,"cap":70.0}};
+const PAL = [{"id":"a","name":"Totality","tag":"The logo as drawn: black, bone white and one gold.","field":"field-a-totality.jpg","mood":"Quiet and expensive. Closest to Gloam. Gold is the only colour, so every gold pixel means something: the star, the main button, a win.","c":{"night":"#08080A","s1":"#0F0F12","s2":"#17171B","s3":"#212126","line":"#2A2A30","muted":"#8D8D96","text":"#F5F4F0","gold":"#F6B414","deep":"#F39C08","sealed":"#C3C8D2","yes":"#3FD28B","no":"#F25F5C"},"names":{"night":"Night","s1":"Step 1","s2":"Step 2","s3":"Step 3","line":"Line","muted":"Ash","text":"Bone","gold":"Star Gold","deep":"Facet","sealed":"Silver (sealed)","yes":"Yes","no":"No"},"contrast":{"text_on_night":18.2,"muted_on_s1":5.8,"gold_on_night":10.9,"night_on_gold":10.9,"sealed_on_s1":11.4,"yes_on_s1":9.8,"no_on_s1":6.0}},{"id":"b","name":"Noir & Brass","tag":"Warm black, ivory and brass, with patina for anything sealed.","field":"field-b-brass.jpg","mood":"Warm and crafted, like an old observatory instrument. Patina is what brass turns into under cover, which gives the sealed colour a story.","c":{"night":"#0B0907","s1":"#14110D","s2":"#1D1914","s3":"#27221B","line":"#332C23","muted":"#A0968A","text":"#F4EDE0","gold":"#ECAD1F","deep":"#D98E10","sealed":"#5FBDC9","yes":"#57CF8E","no":"#EE6A5B"},"names":{"night":"Noir","s1":"Step 1","s2":"Step 2","s3":"Step 3","line":"Line","muted":"Taupe","text":"Ivory","gold":"Brass","deep":"Brass Deep","sealed":"Patina (sealed)","yes":"Yes","no":"No"},"contrast":{"text_on_night":17.1,"muted_on_s1":6.5,"gold_on_night":10.0,"night_on_gold":10.0,"sealed_on_s1":8.6,"yes_on_s1":9.6,"no_on_s1":6.1}},{"id":"c","name":"Midnight","tag":"Blue-black and frost white with gold, ice blue for sealed.","field":"field-c-midnight.jpg","mood":"Cool, precise, trustworthy: reads as finance first. Ice blue for sealed sits opposite the gold on the colour wheel, so the two never get confused.","c":{"night":"#05070D","s1":"#0B1020","s2":"#11182D","s3":"#18213C","line":"#1E2945","muted":"#8792AE","text":"#EEF2FA","gold":"#F6B414","deep":"#F39C08","sealed":"#8EC5FF","yes":"#3FD28B","no":"#F2615E"},"names":{"night":"Midnight","s1":"Step 1","s2":"Step 2","s3":"Step 3","line":"Line","muted":"Steel","text":"Frost","gold":"Star Gold","deep":"Facet","sealed":"Ice (sealed)","yes":"Yes","no":"No"},"contrast":{"text_on_night":18.0,"muted_on_s1":6.1,"gold_on_night":11.0,"night_on_gold":11.0,"sealed_on_s1":10.4,"yes_on_s1":9.7,"no_on_s1":6.0}},{"id":"d","name":"Umbra + Gold","tag":"The indigo you liked before, re-keyed to the new gold.","field":"field-d-umbra.jpg","mood":"The most distinctive of the four and already built into the brand kit. Violet stays reserved for sealed values; the star's gold replaces the old lemon yellow.","c":{"night":"#08071A","s1":"#100E26","s2":"#16133A","s3":"#1F1B4A","line":"#2B2660","muted":"#9893C2","text":"#F4F2FF","gold":"#F6B414","deep":"#F39C08","sealed":"#8C7CFF","yes":"#4ADE9B","no":"#F2667A"},"names":{"night":"Night","s1":"Dusk","s2":"Block","s3":"Raised","line":"Bevel","muted":"Haze","text":"Lilac White","gold":"Star Gold","deep":"Facet","sealed":"Umbra (sealed)","yes":"Yes","no":"No"},"contrast":{"text_on_night":18.0,"muted_on_s1":6.5,"gold_on_night":10.9,"night_on_gold":10.9,"sealed_on_s1":5.8,"yes_on_s1":11.0,"no_on_s1":6.3}}];
+{
+const $ = (id) => document.getElementById(id);
+const F = (v) => (+v).toFixed(3).replace(/\.?0+$/, '');
+const STAR = GEO.gold;
+// mark body in the 48-unit box
+function markBody(o = {}) {
+  const g = o.small ? GEO.small_g : GEO;
+  const ring = o.ring || '#FFFFFF';
+  let s = `<path d="${g.crescent}" fill="${ring}"/>`;
+  s += `<path d="${g.rim}" fill="none" stroke="${ring}" stroke-width="${F(g.rim_w)}"/>`;
+  if (o.star && typeof o.star === 'string') s += `<path d="${g.star.map(p => p[2]).join('')}" fill="${o.star}"/>`;
+  else {
+    const c = Object.assign({}, STAR, o.star || {});
+    const grp = {};
+    g.star.forEach(([k, side, d]) => { (grp[k + '_' + side] = grp[k + '_' + side] || []).push(d); });
+    ['short_light', 'short_deep', 'long_light', 'long_deep'].forEach(k => s += `<path d="${grp[k].join('')}" fill="${c[k]}"/>`);
+  }
+  return s;
+}
+const svg = (body, vb = '0 0 48 48', attr = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" ${attr}>${body}</svg>`;
+function lockup(o = {}) {
+  const W = GEO.word, sc = 48 * 0.34 / W.cap, gap = 48 * 0.14, Wd = 48 + gap + W.adv * sc + 3, base = 24 + W.cap * sc / 2;
+  const bg = o.bg ? `<rect width="${F(Wd)}" height="48" fill="${o.bg}"/>` : '';
+  return svg(bg + markBody(o) + `<path transform="translate(${F(48 + gap)},${F(base)}) scale(${sc.toFixed(5)})" d="${W.d}" fill="${o.ink || '#FFFFFF'}"/>`, `0 0 ${F(Wd)} 48`, `role="img" aria-label="Cubra" ${o.attr || ''}`);
+}
+$('toplk').innerHTML = lockup({ attr: 'class="lk"', small: true, star: STAR.flat });
+$('footlk').innerHTML = lockup({ ink: '#8D8D96', ring: '#8D8D96', star: '#8D8D96', small: true });
+$('bigmark').innerHTML = svg(markBody(), '0 0 48 48', 'role="img" aria-label="Cubra mark"');
+
+// comparison: same framing as the source image (moon centre at 500.83, 517.94 of 1024; r = 130.35 px)
+{ const k = 130.35 / GEO.r, [mx, my] = GEO.m, vx = mx - (500.83 - 318) / k, vy = my - (517.94 - 278) / k, vw = 420 / k;
+  $('cmpvec').innerHTML = svg(`<rect x="-200" y="-200" width="500" height="500" fill="#000"/>` + markBody(), `${F(vx)} ${F(vy)} ${F(vw)} ${F(vw)}`, 'role="img" aria-label="Rebuilt Cubra mark"'); }
+
+// construction drawing
+{ const [mx, my] = GEO.m, [lx, ly] = GEO.L, r = GEO.r, lr = GEO.lr, [sx, sy] = GEO.S, sp = GEO.spec;
+  const P = (a, rad, cx = mx, cy = my) => [cx + rad * Math.cos(a * Math.PI / 180), cy - rad * Math.sin(a * Math.PI / 180)];
+  const G = 'rgba(255,255,255,.28)', A = '#F6B414', T = 'font-family:Geist Mono,monospace;font-size:1.05px;fill:#8D8D96';
+  let s = `<rect x="-2" y="-2" width="52" height="52" fill="#000"/>`;
+  for (let i = 0; i <= 48; i += 4) s += `<path d="M${i},-2V50M-2,${i}H50" stroke="rgba(255,255,255,.05)" stroke-width=".06"/>`;
+  s += `<g opacity=".9">` + markBody({ ring: 'rgba(255,255,255,.88)' }) + `</g>`;
+  s += `<circle cx="${F(mx)}" cy="${F(my)}" r="${F(r)}" fill="none" stroke="${G}" stroke-width=".07" stroke-dasharray=".5 .35"/>`;
+  s += `<circle cx="${F(lx)}" cy="${F(ly)}" r="${F(lr)}" fill="none" stroke="${A}" stroke-opacity=".55" stroke-width=".07" stroke-dasharray=".5 .35"/>`;
+  const [ax, ay] = P(sp.light_ang, r + 6); s += `<path d="M${F(mx)},${F(my)}L${F(ax)},${F(ay)}" stroke="${A}" stroke-opacity=".6" stroke-width=".07"/>`;
+  const [bx, by] = P(sp.star_ang, r + 9); s += `<path d="M${F(mx)},${F(my)}L${F(bx)},${F(by)}" stroke="${G}" stroke-width=".07"/>`;
+  s += `<circle cx="${F(mx)}" cy="${F(my)}" r=".35" fill="#fff"/><circle cx="${F(lx)}" cy="${F(ly)}" r=".35" fill="${A}"/>`;
+  sp.gaps.forEach(gA => { const [gx, gy] = P(gA, r); const [tx, ty] = P(gA, r - 3.2); s += `<circle cx="${F(gx)}" cy="${F(gy)}" r="1.25" fill="none" stroke="${A}" stroke-width=".08"/><text x="${F(tx)}" y="${F(ty)}" text-anchor="middle" style="${T}">${gA}°</text>`; });
+  const [rx, ry] = P(215, r / 2); s += `<path d="M${F(mx)},${F(my)}L${F(P(215, r)[0])},${F(P(215, r)[1])}" stroke="${G}" stroke-width=".07"/><text x="${F(rx - .6)}" y="${F(ry - .6)}" style="${T}">r</text>`;
+  const [lt, lu] = P(sp.light_ang - 4, r * .62); s += `<text x="${F(lt)}" y="${F(lu)}" style="${T};fill:${A}">35°</text>`;
+  const [st, su] = P(sp.star_ang + 5, r * .62); s += `<text x="${F(st - 1.6)}" y="${F(su)}" style="${T}">45°</text>`;
+  s += `<circle cx="${F(sx)}" cy="${F(sy)}" r="${F(sp.long * r)}" fill="none" stroke="${G}" stroke-width=".06" stroke-dasharray=".3 .3"/>`;
+  s += `<circle cx="${F(sx)}" cy="${F(sy)}" r="${F(sp.short * r)}" fill="none" stroke="${G}" stroke-width=".06" stroke-dasharray=".3 .3"/>`;
+  s += `<text x="${F(sx + sp.long * r - 3.3)}" y="${F(sy + 1.7)}" style="${T}">0.655r</text><text x="${F(sx - sp.short * r * .72 - 3.6)}" y="${F(sy - sp.short * r * .72 - .4)}" style="${T}">0.44r</text>`;
+  s += `<text x="${F(mx - 4.5)}" y="${F(my + 1.6)}" style="${T}">moon</text><text x="${F(lx + .8)}" y="${F(ly + 1.6)}" style="${T};fill:${A}">light</text>`;
+  $('construct').innerHTML = svg(s, '-2 -2 52 52', 'role="img" aria-label="Construction drawing of the Cubra mark"');
+}
+
+// sizes
+{ const list = [[256, 0], [128, 0], [64, 0], [48, 0], [32, 1], [24, 1], [16, 1]];
+  $('sizes').innerHTML = list.map(([px, sm]) => `<figure>${svg(markBody({ small: !!sm, star: sm ? STAR.flat : null }), '0 0 48 48', `width="${px}" height="${px}" aria-hidden="true"`)}<figcaption>${px}px${sm ? ' · small' : ''}</figcaption></figure>`).join(''); }
+
+// variants
+{ const v = [
+  ['#000', markBody(), 'Full colour', 'Faceted star, on black'],
+  ['#000', markBody({ star: STAR.flat }), 'Flat gold', 'One gold, for print and embroidery'],
+  ['#000', markBody({ ring: '#FFFFFF', star: '#FFFFFF' }), 'Mono white', 'On photos and dark colour'],
+  ['#F5F4F0', markBody({ ring: '#0A0A0A', star: '#0A0A0A' }), 'Mono black', 'On light grounds and documents'],
+  ['#0E0E10', `<rect x="2" y="2" width="44" height="44" rx="10" fill="#000"/>` + `<g transform="translate(6.5,6.5) scale(.73)">${markBody({ small: true, star: STAR.flat })}</g>`, 'App icon', 'Small-size drawing in a tile'],
+];
+  $('variants').innerHTML = v.map(([bg, b, t, d]) => `<figure><div class="t" style="background:${bg}">${svg(b, '0 0 48 48', 'aria-hidden="true"')}</div><figcaption><b>${t}</b>${d}</figcaption></figure>`).join(''); }
+$('lockups').innerHTML = `<div class="t" style="background:#000">${lockup()}</div><div class="t" style="background:#F5F4F0">${lockup({ ring: '#0A0A0A', ink: '#0A0A0A' })}</div>`;
+
+// palettes
+const mix = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
+$('opts').innerHTML = PAL.map(p => {
+  const c = p.c, n = p.names;
+  const order = ['night', 's1', 's2', 's3', 'line', 'muted', 'text', 'gold', 'deep', 'sealed', 'yes', 'no'];
+  const role = { night: 'Page ground', s1: 'Cards, lowest stair', s2: 'Raised, middle stair', s3: 'Inputs, top stair', line: 'Borders, dividers', muted: 'Secondary text', text: 'Text, logo ring', gold: 'Star, main action', deep: 'Star facet, pressed', sealed: 'Encrypted values only', yes: 'Yes side', no: 'No side' };
+  const share = [['night', 58], ['s1', 9], ['s2', 7], ['s3', 5], ['line', 3], ['text', 9], ['muted', 3], ['gold', 4], ['sealed', 2]];
+  const cr = p.contrast;
+  const cipher = '0x7f3a·9c1e·44b0·d2';
+  return `<article class="opt" id="opt-${p.id}">
+  <div class="opt-h"><span class="L" style="background:${c.gold};color:${c.night}">${p.id.toUpperCase()}</span><h3>${p.name}</h3><p>${p.tag}</p></div>
+  <div class="stage" style="background:${c.night}">
+    <img class="bg" src="options/${p.field}" alt="Stepped dark blocks lit in the ${p.name} palette">
+    <div class="veil" style="background:linear-gradient(180deg,${mix(c.night, .92)} 0%,${mix(c.night, .35)} 38%,${mix(c.night, .1)} 60%,${mix(c.night, .75)} 100%),linear-gradient(90deg,${mix(c.night, .7)},transparent 60%)"></div>
+    <div class="in">
+      <div class="bar">${lockup({ ring: c.text, ink: c.text, small: true, star: c.gold })}<nav style="color:${c.muted}"><span>Markets</span><span>Portfolio</span><span>How it works</span></nav><span class="cw" style="background:${mix(c.text, .08)};color:${c.text};border:1px solid ${mix(c.text, .14)}">Connect wallet</span></div>
+      <div class="copy"><h4 style="color:${c.text}">Make your call.<br>Keep it to yourself.</h4>
+        <p style="color:${c.muted}">Private prediction markets on BNB Chain. Your stake stays sealed; only you can read it.</p>
+        <div class="ctas"><span class="btn" style="background:${c.gold};color:${c.night}">Explore markets</span><span class="btn" style="color:${c.text};border-color:${mix(c.text, .2)};background:${mix(c.night, .4)}">How sealing works</span></div></div>
+    </div>
+  </div>
+  <div class="kit">
+    <div class="sw" style="background:${c.s1};border-color:${c.line};color:${c.text}">
+      <div class="share" style="border:1px solid ${c.line}">${share.map(([k, w]) => `<span style="background:${c[k]};flex:${w}" title="${n[k]} ${w}%"></span>`).join('')}</div>
+      <div class="sharecap" style="color:${c.muted}"><span>Share of a typical screen</span><span>${n.night} 58% · steps 21% · text 12% · gold 4% · sealed 2%</span></div>
+      <div class="chips">${order.map(k => `<div class="chip" style="border-color:${c.line};background:${c.night}"><div class="c" style="background:${c[k]}"></div><div class="n"><b>${n[k]}</b><span>${c[k]}</span><br><span style="opacity:.6">${role[k]}</span></div></div>`).join('')}</div>
+      <p class="mood" style="color:${c.muted}">${p.mood}</p>
+      <div class="cr">${[['Text', cr.text_on_night], ['Secondary', cr.muted_on_s1], ['Gold', cr.gold_on_night], ['Sealed', cr.sealed_on_s1], ['No', cr.no_on_s1]].map(([t, v]) => `<span style="border-color:${c.line};color:${c.muted}">${t} ${v}:1</span>`).join('')}</div>
+    </div>
+    <div class="mk" style="background:${c.s1};border-color:${c.line};color:${c.text}">
+      <div class="row"><span class="tag" style="background:${c.s3};color:${c.muted}">Crypto · Imported</span><span style="color:${c.muted};font-size:13px">Ends 31 Jan</span></div>
+      <h5>Will BTC close above $150k on 31 Jan?</h5>
+      <div class="yn"><div style="background:${mix(c.yes, .1)};border-color:${mix(c.yes, .35)};color:${c.yes}">Yes</div><div style="background:${mix(c.no, .1)};border-color:${mix(c.no, .35)};color:${c.no}">No</div></div>
+      <div class="kv" style="background:${c.s2};border-color:${c.line}">
+        <div class="row"><span style="color:${c.muted}">Your stake</span><span class="ct" style="color:${c.sealed}">${cipher}</span></div>
+        <div class="row" style="border-color:${c.line}"><span style="color:${c.muted}">Pool total</span><span class="ct" style="color:${c.sealed}">sealed</span></div>
+        <div class="row" style="border-color:${c.line}"><span style="color:${c.muted}">Entries</span><span>128 profiles</span></div>
+      </div>
+      <div class="who" style="color:${c.muted}"><span style="color:${c.sealed}">■</span> Only you can decrypt your stake. The pool total is revealed after the market resolves.</div>
+      <div class="go" style="background:${c.gold};color:${c.night}">Place sealed position</div>
+    </div>
+  </div>
+</article>`; }).join('');
+
+// compare table
+{ const rows = [
+  ['Colours', p => `<div class="dots">${['night', 's2', 'text', 'gold', 'sealed'].map(k => `<i style="background:${p.c[k]}"></i>`).join('')}</div>`],
+  ['Ground', p => ({ a: 'Neutral black', b: 'Warm black', c: 'Blue-black', d: 'Indigo' })[p.id]],
+  ['Sealed colour', p => p.names.sealed.replace(' (sealed)', '')],
+  ['Feels', p => ({ a: 'Premium, editorial, calm', b: 'Crafted, warm, distinctive', c: 'Precise, finance-first', d: 'Cosmic, ownable, continuous' })[p.id]],
+  ['Watch out for', p => ({ a: 'Silver is subtle; sealed values need the mono font and motion to stand out', b: 'Warm grounds can look muddy on cheap screens', c: 'Blue-black is common in crypto; the gold has to carry identity', d: 'Indigo competes with the gold more than the others' })[p.id]],
+];
+  $('tbl').innerHTML = `<tr><th></th>${PAL.map(p => `<th>${p.id.toUpperCase()} · ${p.name}</th>`).join('')}</tr>` + rows.map(([t, fn]) => `<tr><td>${t}</td>${PAL.map(p => `<td>${fn(p)}</td>`).join('')}</tr>`).join(''); }
+}
+</script>
+</body>
+</html>

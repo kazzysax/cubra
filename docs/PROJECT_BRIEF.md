@@ -1,4 +1,4 @@
-# Veilcast — Project Brief
+# Cubra — Project Brief
 
 **One line:** Private prediction markets on BNB Chain. Bet on real-world events without anyone seeing your side, your size, or your payout. Powered by Zama FHE.
 
@@ -20,10 +20,10 @@ Working app on BSC testnet · contract + frontend codebase · live website · do
 - On public markets every position is visible: whales get copied, big bets move the crowd, and traders get front-run.
 - Visible positions expose people: a public wallet betting on an election, a lawsuit, or their own company is a liability.
 - Visible odds during the market cause herding. Hidden pools until resolution mean people bet what they actually believe.
-- Veilcast keeps **side, size, and payout** encrypted. Only the pool totals are revealed, and only after the market resolves.
+- Cubra keeps **side, size, and payout** encrypted. Only the pool totals are revealed, and only after the market resolves.
 
 ## Product
-- **Imported markets:** questions and end dates mirrored from Polymarket's public data; betting happens privately in Veilcast's own pools; resolution follows Polymarket's final result via the Veilcast oracle. Veilcast is not affiliated with Polymarket.
+- **Imported markets:** questions and end dates mirrored from Polymarket's public data; betting happens privately in Cubra's own pools; resolution follows Polymarket's final result via the Cubra oracle. Cubra is not affiliated with Polymarket.
 - **Community markets:** anyone creates a YES/NO market. Creator proposes the outcome after close; a challenge window follows; disputes go to the oracle.
 - **Collateral:** Zama confidential tokens (ERC-7984). Hackathon: **cUSDCMock** on BSC testnet (official Zama test token). Later: cUSDT, and any token in Zama's Wrappers Registry. BNB is used for gas only.
 - **Wallet connect** web app (Next.js, wagmi, Zama React SDK).
@@ -33,7 +33,7 @@ Working app on BSC testnet · contract + frontend codebase · live website · do
 - **BSC mainnet** after Zama's BNB mainnet launch (Zama says 2027) and confidential stablecoins exist there, plus an audit and legal review.
 
 ## Official tools and where they're used
-| Tool | Use in Veilcast |
+| Tool | Use in Cubra |
 |---|---|
 | Zama Protocol (BSC testnet) | Encrypted bets, pools, positions; KMS-verified public decryption at settlement |
 | Hardhat template + `@fhevm/hardhat-plugin` | Contract project and tests |

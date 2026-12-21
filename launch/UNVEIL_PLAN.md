@@ -1,10 +1,10 @@
-# Veilcast — Unveil Plan (Dec 21 2026 → Jan 22 2027)
+# Cubra — Unveil Plan (Dec 21 2026 → Jan 22 2027)
 
 > Owner: launch, content & roadmap lead. Status: **DRAFT — nothing here has been posted.**
 > Sources of truth: `docs/PROJECT_BRIEF.md` and `docs/CONFIDENTIALITY.md`. If a post and `CONFIDENTIALITY.md` disagree, the post is wrong.
 > Post drafts: `launch/POSTS.md` · Roadmap: `launch/ROADMAP.md` · Video: `launch/VIDEO_SCRIPT.md`
 >
-> ⚠️ **[PENDING MODEL] (Dec 21):** the founder is revising the confidentiality model. Under discussion: the public sees a **pseudonymous Veilcast profile** and which markets it entered; **nobody can link that profile to the user's real wallet**; all amounts and balances stay encrypted. Until CONFIDENTIALITY.md is updated, any claim about wallet linkage, participation visibility, shield/unshield visibility or side (YES/NO) visibility is a `[PENDING MODEL]` placeholder. Structure, calendar and amount/pool/payout claims (true under both models) are final. New gate **G-M** (model locked) blocks every privacy-heavy beat from B4 onward.
+> ⚠️ **[PENDING MODEL] (Dec 21):** the founder is revising the confidentiality model. Under discussion: the public sees a **pseudonymous Cubra profile** and which markets it entered; **nobody can link that profile to the user's real wallet**; all amounts and balances stay encrypted. Until CONFIDENTIALITY.md is updated, any claim about wallet linkage, participation visibility, shield/unshield visibility or side (YES/NO) visibility is a `[PENDING MODEL]` placeholder. Structure, calendar and amount/pool/payout claims (true under both models) are final. New gate **G-M** (model locked) blocks every privacy-heavy beat from B4 onward.
 
 ---
 
@@ -13,7 +13,7 @@
 **One arc, four acts:**
 
 1. **The problem (teaser): whales get spotted.** On public prediction markets, a big position is a public event. Feeds and trackers broadcast "wallet 0x… just put $1M on X". After that, the wallet is copied and front-run, its owner can be identified, and a known big position becomes a target. Visible pools also make crowds herd. *(Describe this as a general pattern of public ledgers. Don't name a platform, and don't allege that any platform manipulates outcomes or sells identities.)*
-2. **The veil (reveal).** Veilcast hides **how much you put in** (stakes, balances and payouts are encrypted with Zama FHE on BNB Chain) `[PENDING MODEL: "and who you are": pseudonymous profile, unlinkable from your wallet]`. YES/NO pool totals stay encrypted until the market resolves. We start with **Confidential Markets**, because that is the core of the product.
+2. **The veil (reveal).** Cubra hides **how much you put in** (stakes, balances and payouts are encrypted with Zama FHE on BNB Chain) `[PENDING MODEL: "and who you are": pseudonymous profile, unlinkable from your wallet]`. YES/NO pool totals stay encrypted until the market resolves. We start with **Confidential Markets**, because that is the core of the product.
 3. **The receipts ("Who can see what").** We prove it, value by value: what is encrypted, who can decrypt it, and when. We show ciphertext on the explorer and a second wallet being refused. We also say plainly **what is public** (`[PENDING MODEL]`: under the new direction, a pseudonymous profile and the markets it entered). Being honest about limits makes the other claims believable.
 4. **Closing what's left (feature drops).** Each phase closes a limit we've already named. Phase 2 (private deposits, stealth withdrawals, batching), then Phase 3 features on a public release timeline. Mainnet comes only after Zama's BNB mainnet, an audit and a legal review. `[PENDING MODEL: Phase 1/2 split may change if unlinkability moves into Phase 1.]`
 
@@ -26,7 +26,7 @@
 | WCSW Profile | `[PENDING MODEL]` What your public profile shows, and why it can't be linked to your wallet | new section of updated doc |
 | WCSW #2 | The pools: encrypted while open, totals revealed after, minimum-participants rule | §3 row 5, §4 row 3 |
 | WCSW #3 | Your payout | §3 row 6 |
-| WCSW "Limits" | What Veilcast doesn't hide (yet) | §3 last 3 rows, §4 |
+| WCSW "Limits" | What Cubra doesn't hide (yet) | §3 last 3 rows, §4 |
 | WCSW #4 | What Phase 2 changes (and what it doesn't) | §3/§4 *as updated for Phase 2* |
 | WCSW Recap | Full table, one image | §3 |
 
@@ -36,7 +36,7 @@
 2. **Claims come from the claims bank** in `POSTS.md` §0, and the claims bank comes from `CONFIDENTIALITY.md`. New wording needs a check against the doc before it goes out.
 3. **Always pair a privacy claim with its limit** when space allows. `[PENDING MODEL]`: the list of what is public comes from the updated CONFIDENTIALITY.md. Until then, don't publish any wallet-linkage claim, either way.
 4. **Banned words:** anonymous, fully private, invisible, untraceable, 100% private, unhackable, zero-knowledge (we use FHE, not ZK), "nobody can see anything".
-5. **No money framing:** no price talk, token talk, returns, "win big", odds hype or gambling language. Say "position", "stake", "forecast". Testnet tokens only, and say so. **Veilcast has no token.**
+5. **No money framing:** no price talk, token talk, returns, "win big", odds hype or gambling language. Say "position", "stake", "forecast". Testnet tokens only, and say so. **Cubra has no token.**
 6. **Polymarket:** we're not affiliated. Name it only as a factual data source with the disclaimer. No logo, colours or screenshots of their site, never tag them, and never write "Polymarket on BNB" or "private Polymarket".
 7. **Tags:** @zama and @BNBCHAIN on the teaser, the reveal, the phase drops and the official thread. Use #ZamaDeveloperProgram on those same posts. Leave tags off the small WCSW posts so we don't spam.
 8. **Draft only.** The founder approves and posts. This plan contacts no one.
@@ -66,7 +66,7 @@ Times are suggestions in UTC. The default slot is **13:00 UTC**, which catches A
 | Beat | Date | Beat | Gate | Main channel(s) |
 |---|---|---|---|---|
 | B0 | Mon Dec 21 | Prep: claim handle, profile kit, HackQuest page draft (not public) | — | X profile, HackQuest (draft) |
-| B1 | Tue Dec 22 | **Teaser 1:** "Veilcast is coming". Attend Zama office hours 10:00 UTC first. Say hello in Telegram. | G0 | X, Telegram BNB Hack |
+| B1 | Tue Dec 22 | **Teaser 1:** "Cubra is coming". Attend Zama office hours 10:00 UTC first. Say hello in Telegram. | G0 | X, Telegram BNB Hack |
 | B1b | Tue Dec 22 / Wed Dec 23 | Zama forum: design-feedback post (after office hours) | G0 | Zama forum |
 | B2 | Wed Dec 23 | **Teaser 2:** the problem thread | G0 | X |
 | B3 | Thu Dec 24 | **WCSW #0:** how decryption works on Zama | G0 | X |
@@ -78,7 +78,7 @@ Times are suggestions in UTC. The default slot is **13:00 UTC**, which catches A
 | B8 | Thu Dec 31 | Drop: community markets (create your own) | G2b | X, Telegram |
 | B9 | Sat Jan 2 | **WCSW #2:** the pools + minimum-participants rule | G2 | X |
 | B10 | Mon Jan 4 | First market resolved + **WCSW #3:** your payout | G3 | X, Zama forum |
-| B11 | Tue Jan 5 | **WCSW Profile & Limits:** what the public sees, and what Veilcast doesn't hide (yet) `[PENDING MODEL]` | G2 + G-M | X |
+| B11 | Tue Jan 5 | **WCSW Profile & Limits:** what the public sees, and what Cubra doesn't hide (yet) `[PENDING MODEL]` | G2 + G-M | X |
 | B12 | Wed Jan 6 | Phase 2 teaser + forum progress update | G0 | X, Zama forum |
 | B13 | **Fri Jan 8** | **Drop: Phase 2 Private Deposits & Stealth Withdrawals** | **G4** | X, Telegram, Zama forum, HackQuest |
 | B14 | Sat Jan 9 | **WCSW #4:** what Phase 2 changes | G4 | X |
@@ -101,12 +101,12 @@ Each beat lists: **Goal · Channel · Asset from design · Depends on (build) ·
 - **Channel:** X profile (name, bio, avatar, header), HackQuest project page in draft, Telegram display name.
 - **Asset:** A1 logo/avatar, A2 X header banner.
 - **Depends on:** Founder confirms the X handle and domain (open questions).
-- **Fallback:** If the brand isn't final, use the wordmark on the brand yellow with no header and post B1 a day later.
+- **Fallback:** If the brand isn't final, use the logo lockup on black with no header and post B1 a day later.
 
-### B1 — Tue Dec 22 · Teaser 1: "Veilcast is coming"
+### B1 — Tue Dec 22 · Teaser 1: "Cubra is coming"
 - **Goal:** Plant the name and the one-line idea. Start following.
 - **Channel:** X single post. Telegram BNB Hack group hello. Post after the Zama office hours at 10:00 UTC; good questions from the session can feed B1b.
-- **Asset:** A3 logo motion clip (5–6 s, the veil passes over the wordmark).
+- **Asset:** A3 logo motion clip (5–6 s: the moon covers the light, the star glints, the wordmark appears).
 - **Depends on:** Nothing (G0).
 - **Fallback:** Static logo (A1) if A3 isn't ready.
 
@@ -119,7 +119,7 @@ Each beat lists: **Goal · Channel · Asset from design · Depends on (build) ·
 ### B2 — Wed Dec 23 · Teaser 2: the problem
 - **Goal:** Make people feel the problem: big public positions get spotted, broadcast, copied, front-run and traced back to people. Visible pools make crowds herd.
 - **Channel:** X thread (5 posts).
-- **Asset:** A4 "Whale alert" graphic: a generic mock feed card ("0x7a3…f1 just put $1,000,000 on [market]"), with the wallet and amount highlighted and a veil about to drop. **Invented wallet and market; do not mimic any real platform's UI, feed or branding.**
+- **Asset:** A4 "Whale alert" graphic: a generic mock feed card ("0x7a3…f1 just put $1,000,000 on [market]"), with the wallet and amount highlighted and a dark cover about to slide over them. **Invented wallet and market; do not mimic any real platform's UI, feed or branding.**
 - **Depends on:** G0.
 
 ### B3 — Thu Dec 24 · WCSW #0: ground rules
@@ -151,7 +151,7 @@ Each beat lists: **Goal · Channel · Asset from design · Depends on (build) ·
 ### B7 — Wed Dec 30 · Drop: imported markets
 - **Goal:** Show breadth: real-world questions with private positions.
 - **Channel:** X thread (3 posts).
-- **Asset:** A11 screenshot of the imported markets list, **Veilcast UI only**, with no third-party logos or styling.
+- **Asset:** A11 screenshot of the imported markets list, **Cubra UI only**, with no third-party logos or styling.
 - **Depends on:** **G2a.**
 - **Fallback:** Swap with B9 (WCSW #2) if the importer or oracle isn't stable yet.
 
@@ -256,13 +256,13 @@ Each beat lists: **Goal · Channel · Asset from design · Depends on (build) ·
 
 ## 6. Asset request list for design (handoff)
 
-Delivery folder suggestion: `brand/launch-assets/<A#>-<slug>.<ext>`. The brand colour is yellow; the second colour is the design lead's choice. Every image needs alt text (drafted in POSTS.md). Never use third-party logos or UI (including Polymarket's). Show **testnet** clearly on every product screenshot.
+Delivery folder suggestion: `brand/launch-assets/<A#>-<slug>.<ext>`. Brand colours: the logo's white and gold on black; the full palette is being chosen (options in `brand/cubra/`). Every image needs alt text (drafted in POSTS.md). Never use third-party logos or UI (including Polymarket's). Show **testnet** clearly on every product screenshot.
 
 | ID | Asset | Format | Needed by | For beat |
 |---|---|---|---|---|
 | A1 | Logo / avatar (circle-safe) | PNG 400×400, SVG | Dec 21 | B0 |
 | A2 | X header banner | 1500×500 | Dec 21 | B0 |
-| A3 | Logo motion: veil passes over wordmark | MP4 1:1 + 16:9, 5–6 s, no audio needed | Dec 22 | B1 |
+| A3 | Logo motion: the moon covers the light, the star glints, the wordmark appears | MP4 1:1 + 16:9, 5–6 s, no audio needed | Dec 22 | B1 |
 | A4 | "Public ledger" problem graphic | 1600×900 | Dec 23 | B2 |
 | A5 | Decryption ground-rules diagram | 1600×900 (+ 1080×1350 variant) | Dec 24 | B3, B22 |
 | A6 | Terminal GIF of ACL tests (from build) | GIF/MP4 ≤ 15 s | Dec 26 | B4 |
@@ -270,7 +270,7 @@ Delivery folder suggestion: `brand/launch-assets/<A#>-<slug>.<ext>`. The brand c
 | A8 | Phase 1 demo clip | MP4 16:9, 30–45 s, captions | Dec 28 | B5, B20 |
 | A9 | Market page + "Who can see what" panel screenshot | PNG | Dec 28 | B5 |
 | A10 | Explorer vs app two-panel | 1600×900 | Dec 29 | B6 |
-| A11 | Imported markets list screenshot (Veilcast UI only) | PNG | Dec 30 | B7 |
+| A11 | Imported markets list screenshot (Cubra UI only) | PNG | Dec 30 | B7 |
 | A12 | Create-market GIF | GIF/MP4 ≤ 15 s | Dec 31 | B8 |
 | A13 | Sealed pools motion clip | MP4 8–10 s | Jan 2 | B9 |
 | A14 | Resolution → claim GIF | GIF/MP4 ≤ 20 s | Jan 4 | B10 |

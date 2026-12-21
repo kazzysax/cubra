@@ -1,4 +1,4 @@
-# Veilcast — Post Drafts
+# Cubra — Post Drafts
 
 > **DRAFTS ONLY. Nothing here has been posted.** The founder edits, approves and posts.
 > Calendar, gates (G#) and assets (A#): `launch/UNVEIL_PLAN.md`. Source of truth for every privacy claim: `docs/CONFIDENTIALITY.md`.
@@ -20,18 +20,18 @@
 |---|---|---|
 | C1 | Your stake is encrypted in your browser before it's sent. | §3 |
 | C2 | Only you can decrypt your stake, your balance and your payout. | §3 |
-| C3 | YES and NO pool totals stay encrypted while the market is open. Nobody can decrypt them: not other users, not the creator, not the oracle, not the Veilcast team. | §3, §2 |
+| C3 | YES and NO pool totals stay encrypted while the market is open. Nobody can decrypt them: not other users, not the creator, not the oracle, not the Cubra team. | §3, §2 |
 | C4 | After the outcome is final, only the pool totals are revealed, with a Zama KMS proof checked on-chain. | §3, §5.4–5 |
 | C5 | Your stake is never revealed to anyone else, even after resolution. | §3 |
 | C6 | Your payout is computed on encrypted data. After you claim, only you can decrypt it. | §3 |
-| C7 | Zama's KMS is a threshold network. By Zama's design, no single operator holds the decryption key, and the Veilcast team has no decryption rights. | §1, §2 |
+| C7 | Zama's KMS is a threshold network. By Zama's design, no single operator holds the decryption key, and the Cubra team has no decryption rights. | §1, §2 |
 | C8 | The oracle posts outcomes. It has no decryption rights. | §2, §5.6 |
 | C9 | If a market has fewer than {N} distinct participants at close, it's voided and everyone is refunded their encrypted stake, with nothing revealed. | §4 |
 | C10 | Positions never revert on encrypted conditions. Not enough balance means a stake of 0, with the same gas path and the same events, so a failed position can't reveal your balance. | §4, §5.2 |
 | C11 | Our events carry no amounts. | §5.3 |
 | C12 | Public: the market question, close time and outcome. | §3 |
-| C13 | Decryption permits are scoped to Veilcast contracts and short-lived. | §4 |
-| C14 | Testnet only, test tokens only. Veilcast has no token. | brief |
+| C13 | Decryption permits are scoped to Cubra contracts and short-lived. | §4 |
+| C14 | Testnet only, test tokens only. Cubra has no token. | brief |
 
 ### ⏸ Pending: rewrite from the updated CONFIDENTIALITY.md
 | ID | Topic | Old doc said (do **not** reuse unless re-confirmed) | New direction (unconfirmed) |
@@ -50,15 +50,15 @@ anonymous · fully private · invisible · untraceable · 100% private · unhack
 
 ## §1. Profile kit (B0 · Mon Dec 21 · not a post)
 
-**X display name:** `Veilcast`
+**X display name:** `Cubra`
 **X bio (≤160):**
 ```text
 Private prediction markets on BNB Chain, built with Zama FHE. Your stake, balance and payout stay encrypted. Testnet only. No token.
 ```
 **Location/website:** `{SITE}`
 **Pinned:** B1 until B5, then B5 until B15, then B15 until B18, then B18.
-**Header alt text:** "Veilcast banner: the Veilcast wordmark in yellow behind a sheer veil, with the line 'Private prediction markets on BNB Chain'."
-**Avatar alt text:** "Veilcast logo mark in yellow."
+**Header alt text:** "Cubra banner: the Cubra logo, a white eclipse ring with a gold star at its edge, above stepped dark blocks, with the line 'Private prediction markets on BNB Chain'."
+**Avatar alt text:** "Cubra logo: a white eclipse ring with a gold star at its upper right, on black."
 
 ---
 
@@ -72,17 +72,17 @@ Somewhere right now, a feed is announcing that a wallet just put $1M on a predic
 
 Everyone sees the wallet. Everyone sees the size.
 
-We're building Veilcast: private prediction markets on @BNBCHAIN with @zama FHE.
+We're building Cubra: private prediction markets on @BNBCHAIN with @zama FHE.
 
 #ZamaDeveloperProgram
 ```
-**Alt text (A3):** "Short animation: a sheer veil drifts across the screen and settles over the Veilcast wordmark in yellow."
+**Alt text (A3):** "Short animation: a dark moon slides across a bright disc until only a thin ring of light is left, a gold star glints at its edge, and the Cubra wordmark appears."
 
 **Telegram, BNB Hack group (hello):**
 ```telegram
-Hi all 👋 We're the Veilcast team, building in the Zama track.
+Hi all 👋 We're the Cubra team, building in the Zama track.
 
-Veilcast = private prediction markets on BNB Chain. Stakes, balances and payouts are encrypted with Zama FHE, and the YES/NO pool totals stay encrypted until a market resolves.
+Cubra = private prediction markets on BNB Chain. Stakes, balances and payouts are encrypted with Zama FHE, and the YES/NO pool totals stay encrypted until a market resolves.
 
 We're heading to BSC testnet for Phase 1 (confidential markets) and will share a link here once it's live. We'd love testers then, and feedback on one thing in particular: how clearly we explain what's encrypted and who can decrypt it.
 
@@ -90,11 +90,11 @@ Good luck with your builds!
 ```
 
 ### B1b — Tue Dec 22 / Wed Dec 23 · Zama community forum · G0
-**Title:** `Veilcast: private prediction markets on BSC testnet (looking for feedback on our confidentiality design)`
+**Title:** `Cubra: private prediction markets on BSC testnet (looking for feedback on our confidentiality design)`
 ```forum
 Hi Zama community,
 
-We're building Veilcast for the BNB Chain Privacy Hackathon (Zama track): YES/NO prediction markets on BSC testnet where stakes, balances and payouts are encrypted, and pool totals stay encrypted until resolution.
+We're building Cubra for the BNB Chain Privacy Hackathon (Zama track): YES/NO prediction markets on BSC testnet where stakes, balances and payouts are encrypted, and pool totals stay encrypted until resolution.
 
 Current design (short version):
 - Stakes are encrypted client-side with the Zama SDK and bound to our contract and the sender (FHE.fromExternal).
@@ -132,7 +132,7 @@ On public prediction markets, a big position is a public event. Trackers and fee
 And when everyone can watch the money flow, crowds follow it instead of saying what they believe.
 ```
 ```x
-4/5 Veilcast is designed to change that with @zama FHE on @BNBCHAIN:
+4/5 Cubra is designed to change that with @zama FHE on @BNBCHAIN:
 - Stakes, balances and payouts are encrypted
 - Pool totals stay encrypted until the market resolves
 - [PENDING MODEL: profile / wallet line]
@@ -142,13 +142,13 @@ And when everyone can watch the money flow, crowds follow it instead of saying w
 
 That series starts tomorrow. #ZamaDeveloperProgram
 ```
-**Alt text (A4):** "Mock social feed card reading 'Wallet 0x7a3…f1 just put $1,000,000 on Market X', with the wallet address and amount highlighted in red and a translucent yellow veil starting to fall over the card. Wallet and market are invented."
+**Alt text (A4):** "Mock social feed card reading 'Wallet 0x7a3…f1 just put $1,000,000 on Market X', with the wallet address and amount highlighted in red and a dark cover starting to slide over the card. Wallet and market are invented."
 
 ### B3 — Thu Dec 24 · X thread · G0 · Asset A5 (ground-rules diagram)
 ```x
 1/6 Who can see what, #0: how decryption works on Zama 🧵
 
-Before we show you Veilcast, the ground rules. Privacy claims mean nothing unless you know who holds the keys.
+Before we show you Cubra, the ground rules. Privacy claims mean nothing unless you know who holds the keys.
 ```
 ```x
 2/6 On Zama, encrypted values live onchain as "handles" (encrypted integers and booleans). Smart contracts compute on them without ever decrypting them.
@@ -165,15 +165,15 @@ Before we show you Veilcast, the ground rules. Privacy claims mean nothing unles
 The KMS is a threshold network: by Zama's design, no single operator holds the key.
 ```
 ```x
-6/6 In Veilcast, the oracle and the Veilcast team get no decryption rights at all.
+6/6 In Cubra, the oracle and the Cubra team get no decryption rights at all.
 
-Next in this series: each Veilcast value, who can read it, and when.
+Next in this series: each Cubra value, who can read it, and when.
 ```
 **Alt text (A5):** "Diagram. Left: an encrypted value stored onchain as a handle. Middle: an access list naming which addresses may decrypt it. Right, top path: a user signs a permit, Zama's threshold KMS re-encrypts the value to the user's browser. Right, bottom path: a value marked public is decrypted with a KMS signature that the contract verifies."
 
 ### B4 — Sat Dec 26 · X single · G1 + G-M · Asset A6 (terminal GIF)
 ```x
-Building in public: one of our Veilcast contract tests.
+Building in public: one of our Cubra contract tests.
 
 Wallet A takes a position. Wallet B, the market creator and the oracle each try to decrypt A's stake.
 
@@ -185,7 +185,7 @@ Our test suite asserts these access rules before anything ships.
 
 ### B5 — Mon Dec 28 · REVEAL · X thread (pin) + Telegram + forum + HackQuest · **G2 + G-M** · Assets A7, A8, A9
 ```x
-1/8 Introducing Veilcast: private prediction markets on @BNBCHAIN, powered by @zama FHE.
+1/8 Introducing Cubra: private prediction markets on @BNBCHAIN, powered by @zama FHE.
 
 Take a position on real-world events without broadcasting how much you put in.
 
@@ -231,13 +231,13 @@ Full table: {DOCS}
 
 Built for the BNB Chain Privacy Hackathon, Zama track. #ZamaDeveloperProgram
 ```
-**Alt text (A7):** "Veilcast launch banner: yellow wordmark, the words 'Confidential Markets' and a 'Live on BSC testnet' badge."
+**Alt text (A7):** "Cubra launch banner: the Cubra logo and wordmark, the words 'Confidential Markets' and a 'Live on BSC testnet' badge."
 **Alt text (A8):** "Screen recording: connecting a wallet on BSC testnet, shielding test USDC into cUSDC, choosing a market, entering a stake that is encrypted in the browser, then the block explorer showing the transaction with only encrypted handles, and finally the owner decrypting their own position in the app."
-**Alt text (A9):** "Veilcast market page with a 'Who can see what' panel listing: your stake (only you), pool totals (nobody until resolution, everyone after), your payout (only you), question and outcome (public)."
+**Alt text (A9):** "Cubra market page with a 'Who can see what' panel listing: your stake (only you), pool totals (nobody until resolution, everyone after), your payout (only you), question and outcome (public)."
 
 **Telegram (B5):**
 ```telegram
-Veilcast Phase 1 is live on BSC testnet 🎉
+Cubra Phase 1 is live on BSC testnet 🎉
 
 Private prediction markets: your stake is encrypted in your browser, pool totals stay encrypted until resolution, and payouts decrypt only for you. Imported + community markets.
 
@@ -252,7 +252,7 @@ Feedback very welcome, especially if anything in the "Who can see what" panel is
 ```x
 1/4 Who can see what, #1: your position 🧵
 
-Here's a real Veilcast position on BSC testnet, seen two ways.
+Here's a real Cubra position on BSC testnet, seen two ways.
 ```
 ```x
 2/4 On the block explorer: the market ID and encrypted handles. No amount anywhere, and our events carry no amounts.
@@ -260,25 +260,25 @@ Here's a real Veilcast position on BSC testnet, seen two ways.
 [PENDING MODEL: what the sender field / side shows]
 ```
 ```x
-3/4 In the app: you sign a short-lived permit, scoped to Veilcast contracts, and your browser decrypts your own stake. Nobody else sees the clear value.
+3/4 In the app: you sign a short-lived permit, scoped to Cubra contracts, and your browser decrypts your own stake. Nobody else sees the clear value.
 ```
 ```x
-4/4 Who can't decrypt your stake: other users, the market creator, the oracle, the Veilcast team, explorers, indexers.
+4/4 Who can't decrypt your stake: other users, the market creator, the oracle, the Cubra team, explorers, indexers.
 
 The contract computes on it. Only you can read it.
 ```
-**Alt text (A10):** "Two panels. Left: BscScan testnet transaction for a Veilcast position, with the input data showing long encrypted handles highlighted and no readable amount. Right: the Veilcast app showing the same position decrypted for its owner, labelled 'Visible only to you'."
+**Alt text (A10):** "Two panels. Left: BscScan testnet transaction for a Cubra position, with the input data showing long encrypted handles highlighted and no readable amount. Right: the Cubra app showing the same position decrypted for its owner, labelled 'Visible only to you'."
 
 ### B7 — Wed Dec 30 · X thread · G2a · Asset A11
 ```x
-1/3 New on Veilcast testnet: imported markets.
+1/3 New on Cubra testnet: imported markets.
 
-Public questions and end dates mirrored from Polymarket's public data, with positions taken privately in Veilcast's own encrypted pools.
+Public questions and end dates mirrored from Polymarket's public data, with positions taken privately in Cubra's own encrypted pools.
 
-Veilcast isn't affiliated with Polymarket.
+Cubra isn't affiliated with Polymarket.
 ```
 ```x
-2/3 When the source market's result is final, the Veilcast oracle posts that outcome. Then the pool totals are revealed with a KMS proof and claims open.
+2/3 When the source market's result is final, the Cubra oracle posts that outcome. Then the pool totals are revealed with a KMS proof and claims open.
 
 The oracle posts outcomes. It has no decryption rights.
 ```
@@ -287,11 +287,11 @@ The oracle posts outcomes. It has no decryption rights.
 
 The questions are public. Your stake isn't.
 ```
-**Alt text (A11):** "Veilcast markets list on testnet showing several imported YES/NO questions with close dates; every pool size is shown as a lock icon instead of a number."
+**Alt text (A11):** "Cubra markets list on testnet showing several imported YES/NO questions with close dates; every pool size is shown as a lock icon instead of a number."
 
 ### B8 — Thu Dec 31 · X thread + Telegram · G2b · Asset A12
 ```x
-1/4 Now on Veilcast testnet: community markets.
+1/4 Now on Cubra testnet: community markets.
 
 Anyone can create a YES/NO market. Write the question, set a close time, publish.
 ```
@@ -308,18 +308,18 @@ Revealing a pool of one would reveal that person's stake.
 
 {SITE}
 ```
-**Alt text (A12):** "Screen recording: filling in the Veilcast 'Create market' form with a question and close time, publishing it, and landing on the new market page with pools shown as locked."
+**Alt text (A12):** "Screen recording: filling in the Cubra 'Create market' form with a question and close time, publishing it, and landing on the new market page with pools shown as locked."
 
-**Telegram (B8):** "Community markets are live on Veilcast testnet: anyone can create a YES/NO market. If you're testing, please create one and tell us what's confusing. Markets need at least {N} distinct participants by close, or they're voided and refunded with nothing revealed. {SITE}"
+**Telegram (B8):** "Community markets are live on Cubra testnet: anyone can create a YES/NO market. If you're testing, please create one and tell us what's confusing. Markets need at least {N} distinct participants by close, or they're voided and refunded with nothing revealed. {SITE}"
 
 ### B9 — Sat Jan 2 · X thread · G2 · Asset A13
 ```x
 1/4 Who can see what, #2: the pools 🧵
 
-On Veilcast, the YES and NO pool totals are encrypted handles. Each new stake updates them without anything being decrypted.
+On Cubra, the YES and NO pool totals are encrypted handles. Each new stake updates them without anything being decrypted.
 ```
 ```x
-2/4 While the market is open, nobody can decrypt them. Not users, not the creator, not the oracle, not the Veilcast team.
+2/4 While the market is open, nobody can decrypt them. Not users, not the creator, not the oracle, not the Cubra team.
 
 No live numbers to herd around.
 ```
@@ -333,7 +333,7 @@ No live numbers to herd around.
 
 ### B10 — Mon Jan 4 · X thread + forum · G3 · Assets A14, A15
 ```x
-1/4 Our first Veilcast testnet market has resolved 🧵
+1/4 Our first Cubra testnet market has resolved 🧵
 
 Outcome posted → pool totals revealed with a KMS proof verified onchain → claims open.
 
@@ -353,7 +353,7 @@ It's computed on encrypted data. You claim it, and only you can decrypt the amou
 4/4 Want to watch one resolve yourself? Join an open testnet market: {SITE}
 ```
 *If the demo market was seeded by team test wallets, add this to 1/4: "(a demo market we seeded with test wallets)".*
-**Alt text (A14):** "Screen recording: a resolved Veilcast market showing the outcome and the two revealed pool totals, then a wallet claiming and decrypting its own payout, labelled 'Visible only to you'."
+**Alt text (A14):** "Screen recording: a resolved Cubra market showing the outcome and the two revealed pool totals, then a wallet claiming and decrypting its own payout, labelled 'Visible only to you'."
 **Alt text (A15):** "BscScan testnet transaction for the settlement call, with the event showing the market ID and the verification of the KMS signature."
 
 **Zama forum (B10):** a technical note: "Settlement in practice: makePubliclyDecryptable → fetch totals + KMS signature → checkSignatures on BSC testnet. Timings: [x]. What we'd do differently: [y]."
@@ -366,7 +366,7 @@ Structure is fixed; every privacy line comes from the updated doc.
 Privacy tools should say exactly what they don't hide. Here's ours.
 ```
 ```x
-2/5 [PENDING MODEL: What the public sees: e.g. "a pseudonymous Veilcast profile and which markets it entered. Never your stake, your balance or your payout."]
+2/5 [PENDING MODEL: What the public sees: e.g. "a pseudonymous Cubra profile and which markets it entered. Never your stake, your balance or your payout."]
 ```
 ```x
 3/5 [PENDING MODEL: Why the profile can't be linked to your wallet, and the honest caveat. Name any remaining linkage risk exactly as the doc does.]
@@ -390,12 +390,12 @@ Phase 2 is next: private deposits, stealth withdrawals and batched positions.
 Building now on BSC testnet with @zama.
 ```
 *[PENDING MODEL: if unlinkability ships in Phase 1, change line 3 to say what Phase 2 adds on top.]*
-**Alt text (A17):** "Animation: a dotted trail leading away from a wallet icon fades out, then the words 'Phase 2' appear in yellow."
+**Alt text (A17):** "Animation: a dotted trail leading away from a wallet icon fades out, then the words 'Phase 2' appear in gold."
 
 ### B13 — Fri Jan 8 · Phase 2 drop · X thread + Telegram + forum + HackQuest · **G4** · Assets A18–A20
 **Every `[VERIFY]` / `[PENDING MODEL]` item must match the Phase 2 section of the updated CONFIDENTIALITY.md.**
 ```x
-1/6 Veilcast Phase 2 is live on BSC testnet: private deposits and stealth withdrawals 🧵
+1/6 Cubra Phase 2 is live on BSC testnet: private deposits and stealth withdrawals 🧵
 
 @zama @BNBCHAIN #ZamaDeveloperProgram
 ```
@@ -420,9 +420,9 @@ Building now on BSC testnet with @zama.
 
 Try it (testnet tokens only): {SITE}
 ```
-**Alt text (A18):** "Veilcast Phase 2 banner: 'Private Deposits & Stealth Withdrawals' with a 'Live on BSC testnet' badge."
-**Alt text (A19):** "Screen recording: withdrawing from Veilcast to a newly generated stealth address, with a note that gas is sponsored, and the funds arriving at the new address."
-**Alt text (A20):** "Diagram: several encrypted positions are collected into one batch and submitted together to the Veilcast contract."
+**Alt text (A18):** "Cubra Phase 2 banner: 'Private Deposits & Stealth Withdrawals' with a 'Live on BSC testnet' badge."
+**Alt text (A19):** "Screen recording: withdrawing from Cubra to a newly generated stealth address, with a note that gas is sponsored, and the funds arriving at the new address."
+**Alt text (A20):** "Diagram: several encrypted positions are collected into one batch and submitted together to the Cubra contract."
 
 ### B14 — Sat Jan 9 · X thread · G4 · Asset A21 · **[PENDING MODEL]**
 ```x
@@ -439,11 +439,11 @@ Try it (testnet tokens only): {SITE}
 
 {DOCS}
 ```
-**Alt text (A21):** "Before/after table comparing Phase 1 and Phase 2 visibility for each item, from the Veilcast confidentiality doc."
+**Alt text (A21):** "Before/after table comparing Phase 1 and Phase 2 visibility for each item, from the Cubra confidentiality doc."
 
 ### B15 — Mon Jan 11 · Release timeline · X thread (pin) · G0 (✅ only if shipped) · Asset A22
 ```x
-1/5 The Veilcast release timeline 🧵
+1/5 The Cubra release timeline 🧵
 
 ✅ Phase 1: Confidential Markets (testnet)
 ✅ Phase 2: Private Deposits & Stealth Withdrawals (testnet)
@@ -468,13 +468,13 @@ Each feature ships with an updated "who can see what" table.
 ```x
 5/5 Mainnet comes after Zama launches on BNB mainnet (Zama says 2027), plus an audit and a legal review.
 
-Until then: testnet only, test tokens only. Veilcast has no token.
+Until then: testnet only, test tokens only. Cubra has no token.
 ```
 **Alt text (A22):** "Timeline graphic: Phase 1 Confidential Markets (live on testnet), Phase 2 Private Deposits & Stealth Withdrawals (live on testnet), Phase 3 features (building/planned), and Mainnet (after Zama BNB mainnet, audit and legal review)."
 
 ### B16 — Tue Jan 12 · X thread · G5a · Asset A23
 ```x
-1/3 New on Veilcast testnet: multi-outcome markets.
+1/3 New on Cubra testnet: multi-outcome markets.
 
 More than YES/NO. Pick one outcome out of several, and every outcome pool stays encrypted until the market resolves.
 ```
@@ -484,11 +484,11 @@ More than YES/NO. Pick one outcome out of several, and every outcome pool stays 
 ```x
 3/3 Try one: {SITE}
 ```
-**Alt text (A23):** "Veilcast multi-outcome market with four options, each pool shown as a lock icon, on BSC testnet."
+**Alt text (A23):** "Cubra multi-outcome market with four options, each pool shown as a lock icon, on BSC testnet."
 
 ### B17 — Wed Jan 13 · X thread · G5b · Asset A24
 ```x
-1/3 New on Veilcast testnet: private leaderboards.
+1/3 New on Cubra testnet: private leaderboards.
 
 Rankings are opt-in. Nobody appears unless they choose to.
 ```
@@ -500,19 +500,19 @@ Rankings are opt-in. Nobody appears unless they choose to.
 ```
 **Fallback (if G5b not met):**
 ```x
-Building: private leaderboards for Veilcast.
+Building: private leaderboards for Cubra.
 
 The idea: prove you're a good forecaster without exposing your positions, and only if you opt in.
 
 We'll ship it with an updated "who can see what" table. Not live yet.
 ```
-**Alt text (A24):** "Veilcast leaderboard on testnet listing opted-in pseudonymous profiles with a verified record badge; no stake amounts shown."
+**Alt text (A24):** "Cubra leaderboard on testnet listing opted-in pseudonymous profiles with a verified record badge; no stake amounts shown."
 
 ### B18 — Thu Jan 14 · ⭐ Official hackathon thread · see §3 · G6
 
 ### B19 — Fri Jan 15 · Submission · X single + Telegram · G7
 ```x
-Veilcast is submitted to the BNB Chain Privacy Hackathon, Zama track.
+Cubra is submitted to the BNB Chain Privacy Hackathon, Zama track.
 
 Thanks @zama and @BNBCHAIN for the tools and the support.
 
@@ -520,11 +520,11 @@ The testnet app stays up during judging: {SITE}
 
 #ZamaDeveloperProgram
 ```
-**Telegram:** "We've submitted Veilcast 🙌 Thanks to everyone here who tested and sent feedback. The testnet app stays live during judging: {SITE}. Docs: {DOCS}"
+**Telegram:** "We've submitted Cubra 🙌 Thanks to everyone here who tested and sent feedback. The testnet app stays live during judging: {SITE}. Docs: {DOCS}"
 
 ### B20 — Sat Jan 16 · X single + Telegram · G7 · Asset A8 (reuse)
 ```x
-Thanks to everyone who tried Veilcast on testnet this month.
+Thanks to everyone who tried Cubra on testnet this month.
 
 If you haven't yet: connect a BSC testnet wallet, shield test USDC and take a position. Then check the explorer and see what it shows.
 
@@ -534,7 +534,7 @@ If you haven't yet: connect a BSC testnet wallet, shield test USDC and take a po
 
 ### B21 — Mon Jan 18 · X single · G2 · Asset A28
 ```x
-Who can see what on Veilcast, in one table.
+Who can see what on Cubra, in one table.
 
 Every value: is it encrypted, who can decrypt it, and when.
 
@@ -544,7 +544,7 @@ Full doc: {DOCS}
 
 ### B22 — Wed Jan 20 · X single + forum · G7
 ```x
-Open Q&A: ask us anything about Veilcast's confidentiality design.
+Open Q&A: ask us anything about Cubra's confidentiality design.
 
 What's encrypted, who holds which permission, what happens at settlement, what's still public.
 
@@ -553,20 +553,20 @@ Reply below. We'll answer from our docs, and we'll say so if something's a gap.
 
 ### B23 — Fri Jan 22 · X single + Telegram
 ```x
-Hackathon judging wraps today. Thank you @zama, @BNBCHAIN and everyone who tested Veilcast.
+Hackathon judging wraps today. Thank you @zama, @BNBCHAIN and everyone who tested Cubra.
 
 We're still building: Phase 3 continues on testnet, and our roadmap is public: {DOCS}
 ```
 **Results variants (post only after official results):**
 ```x
-Veilcast placed [result] in the BNB Chain Privacy Hackathon, Zama track. Thank you to the judges, @zama and @BNBCHAIN.
+Cubra placed [result] in the BNB Chain Privacy Hackathon, Zama track. Thank you to the judges, @zama and @BNBCHAIN.
 
 Next up on testnet: [feature]. Roadmap: {DOCS}
 ```
 ```x
 Congrats to the winners of the BNB Chain Privacy Hackathon.
 
-Veilcast keeps going: [feature] lands on testnet next, and our roadmap is public: {DOCS}
+Cubra keeps going: [feature] lands on testnet next, and our roadmap is public: {DOCS}
 ```
 
 ---
@@ -575,7 +575,7 @@ Veilcast keeps going: [feature] lands on testnet next, and our roadmap is public
 Requirement: introduce the product, tag **@zama** and **@BNBCHAIN**, use **#ZamaDeveloperProgram**. Attach the video to post 1 (or post 9). Assets: A25 video, A27 thumbnail.
 
 ```x
-1/9 Veilcast: private prediction markets on @BNBCHAIN, built with @zama FHE for the BNB Chain Privacy Hackathon.
+1/9 Cubra: private prediction markets on @BNBCHAIN, built with @zama FHE for the BNB Chain Privacy Hackathon.
 
 Your stake, balance and payout stay encrypted. Pool totals stay encrypted until the market resolves.
 
@@ -587,7 +587,7 @@ Live on BSC testnet 🧵 #ZamaDeveloperProgram
 Visible pools also make crowds follow the money instead of their own view.
 ```
 ```x
-3/9 How Veilcast works:
+3/9 How Cubra works:
 - Shield test USDC into cUSDC (ERC-7984)
 - Your browser encrypts your stake with the Zama SDK
 - The contract updates encrypted pools with FHE, never decrypting
@@ -601,7 +601,7 @@ Visible pools also make crowds follow the money instead of their own view.
 [PENDING MODEL: profile line]
 ```
 ```x
-5/9 Who can't decrypt your stake: other users, the market creator, the oracle, the Veilcast team, explorers, indexers.
+5/9 Who can't decrypt your stake: other users, the market creator, the oracle, the Cubra team, explorers, indexers.
 
 Zama's KMS is a threshold network: by Zama's design, no single operator holds the key.
 ```
@@ -609,7 +609,7 @@ Zama's KMS is a threshold network: by Zama's design, no single operator holds th
 6/9 Privacy edge cases we handle:
 - No reverts on encrypted conditions: no balance = stake of 0
 - Under {N} participants, the market is voided with no reveal
-- Permits are scoped to Veilcast contracts and short-lived
+- Permits are scoped to Cubra contracts and short-lived
 ```
 ```x
 7/9 Markets: imported questions mirrored from Polymarket's public data (not affiliated), plus community markets anyone can create. Outcomes come from the oracle, which has no decryption rights.
@@ -625,11 +625,11 @@ Docs + full confidentiality table: {DOCS}
 Code: {REPO}
 3-min demo: {VIDEO}
 ```
-**Alt text (A27 thumbnail):** "Video thumbnail: Veilcast wordmark in yellow over a blurred market page, with the text 'Private prediction markets on BNB Chain: 3-minute demo'."
+**Alt text (A27 thumbnail):** "Video thumbnail: the Cubra logo and wordmark over a blurred market page, with the text 'Private prediction markets on BNB Chain: 3-minute demo'."
 
 ### Telegram + forum version of B18
 ```telegram
-Veilcast's hackathon submission thread is up 🧵 {THREAD_LINK}
+Cubra's hackathon submission thread is up 🧵 {THREAD_LINK}
 
 3-min demo: {VIDEO}
 Docs (including "what is encrypted and who can decrypt it"): {DOCS}
@@ -640,12 +640,12 @@ Code: {REPO}
 ---
 
 ## §4. X article outline (B18 · published with the thread)
-**Title:** "Veilcast: what stays encrypted, and who can decrypt it"
+**Title:** "Cubra: what stays encrypted, and who can decrypt it"
 **Subtitle:** "Private prediction markets on BNB Chain, built with Zama FHE"
-**Header image:** A26. **Alt:** "Veilcast wordmark in yellow with a veil over a grid of encrypted handles."
+**Header image:** A26. **Alt:** "The Cubra logo and wordmark over a grid of encrypted handles."
 
 1. **The problem (150 words):** public positions → spotted, copied, front-run, traced to people. Herding from visible pools. No platform named, no allegations.
-2. **What Veilcast is (100 words):** private YES/NO markets on BSC testnet; imported (mirrored public questions, not affiliated with Polymarket) + community markets; cUSDC collateral; wallet connect.
+2. **What Cubra is (100 words):** private YES/NO markets on BSC testnet; imported (mirrored public questions, not affiliated with Polymarket) + community markets; cUSDC collateral; wallet connect.
 3. **How Zama FHE makes this possible (150 words):** handles, compute without decrypting, ACL, user vs public decryption, threshold KMS (CONF §1).
 4. **What is encrypted and who can decrypt it (the core, 250 words):** full table from CONF §3, written in words. Then the "who can't decrypt" list. `[PENDING MODEL: profile/linkage rows]`
 5. **Edge cases we designed for (150 words):** no encrypted reverts, minimum participants, scoped permits, events without amounts, inputs bound to contract + sender. `[PENDING MODEL: decoys/linkage]`
@@ -660,6 +660,6 @@ Code: {REPO}
 **Tagline (≤ 80 chars):** `Private prediction markets on BNB Chain. Your stake stays encrypted.`
 **Short description:**
 ```text
-Veilcast is a prediction market on BSC testnet where stakes, balances and payouts are encrypted with Zama FHE. YES/NO pool totals stay encrypted while a market is open and only the totals are revealed, with a KMS proof verified on-chain, after the outcome is final. Imported markets (mirrored public questions; not affiliated with Polymarket) and community markets. [PENDING MODEL: profile/linkage sentence]
+Cubra is a prediction market on BSC testnet where stakes, balances and payouts are encrypted with Zama FHE. YES/NO pool totals stay encrypted while a market is open and only the totals are revealed, with a KMS proof verified on-chain, after the outcome is final. Imported markets (mirrored public questions; not affiliated with Polymarket) and community markets. [PENDING MODEL: profile/linkage sentence]
 ```
 **Links:** {SITE} · {DOCS} · {REPO} · {VIDEO} · {THREAD_LINK}

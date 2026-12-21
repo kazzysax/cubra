@@ -1,4 +1,4 @@
-# Veilcast: motion storyboard for the 3-minute pitch
+# Cubra: motion storyboard for the 3-minute pitch
 
 Two motion pieces are ready to drop into the edit:
 
@@ -42,7 +42,7 @@ Pool numbers are illustrative.
 - Never show a bet going into one pool only. That would visualise the side leak FHE prevents.
 - Never show the user's own stake or payout in clear text to the public view. If you want to show it, show it as a separate "viewing as: you" shot after a signed permit, labelled as such.
 - Never show pool totals before the status reads RESOLVED.
-- The oracle and the Veilcast team never "decrypt" anything on screen. Only the KMS (threshold network) does, and only for pool totals.
+- The oracle and the Cubra team never "decrypt" anything on screen. Only the KMS (threshold network) does, and only for pool totals.
 
 ---
 

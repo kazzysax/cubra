@@ -1,2 +1,4 @@
 node_modules/
 brand/_build/node_modules/
+brand/cubra/_build/node_modules
+__pycache__/

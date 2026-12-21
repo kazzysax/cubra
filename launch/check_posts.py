@@ -34,7 +34,7 @@ def main() -> int:
     blocks = re.findall(r"```x\n(.*?)\n```", src, flags=re.S)
     bad = 0
     for i, b in enumerate(blocks, 1):
-        text = b.replace("{N}", "10").replace("{HANDLE}", "@veilcast_xyz")
+        text = b.replace("{N}", "10").replace("{HANDLE}", "@cubra_markets")
         w = weight(text)
         flag = ""
         if w >= 280:

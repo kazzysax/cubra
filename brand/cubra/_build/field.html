@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Veilcast blocks</title>
+<style>html,body{margin:0;background:#08071A;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1600, H = +q.get('h') || 900, DPR = +q.get('dpr') || 2;
+const variant = q.get('v') || 'terrace';
+const camY = +(q.get('camy') ?? 3.6), camZ = +(q.get('camz') ?? 9), lookZ = +(q.get('lookz') ?? -10);
+const rot = +(q.get('rot') ?? 28) * Math.PI / 180;
+
+const hx = (k, d) => q.get(k) ? parseInt(q.get(k).replace('#', ''), 16) : d;
+const C = { night: hx('night', 0x08071A), block: 0x1a1640, violet: hx('sky', 0x8C7CFF), gold: 0xFFE14A, halo: 0xFFF2C4, keyc: hx('keyc', 0xE6E2FF), linec: hx('linec', 0x8C7CFF) };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(DPR); renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(C.night);
+scene.fog = new THREE.FogExp2(C.night, +(q.get('fog') ?? 0.06));
+
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 200);
+camera.position.set(0, camY, camZ); camera.lookAt(0, 0, lookZ);
+
+// Deterministic noise
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+const N = 60, M = 110, S = 1, GAP = 0.075, STEP = +(q.get('step') ?? 0.12);
+function heightAt(i, j) {
+  const x = i - N / 2, z = j;
+  if (variant === 'ramp') return STEP * Math.floor((x * 0.18 + z * 0.32) + rnd() * 0.9);
+  if (variant === 'flat') return STEP * (rnd() < 0.35 ? 1 : 0);
+  // terrace: two slow waves quantised into steps, plus one-step jitter
+  const v = 1.35 * Math.sin(x * 0.23 + z * 0.09) + 1.05 * Math.sin(z * 0.19 - x * 0.11 + 1.3) + 0.6 * Math.sin((x + z) * 0.41);
+  return STEP * (Math.round(v) + (rnd() < 0.25 ? 1 : 0));
+}
+
+const COL = 4; // column height: tops vary, bottoms hidden
+const geo = new RoundedBoxGeometry(S - GAP, COL, S - GAP, 4, 0.055);
+const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.0, clearcoat: +(q.get('cc') ?? 0.35), clearcoatRoughness: 0.35 });
+const mesh = new THREE.InstancedMesh(geo, mat, N * M);
+mesh.castShadow = true; mesh.receiveShadow = true;
+const group = new THREE.Group(); group.rotation.y = rot; group.add(mesh); scene.add(group);
+const heights = [];
+const m4 = new THREE.Matrix4(); let k = 0;
+for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+  const h = heightAt(i, j); heights.push(h);
+  m4.makeTranslation((i - N / 2) * S, h - COL / 2, -j * S + 8);
+  mesh.setMatrixAt(k, m4);
+  // tile tone: Umbra block with ±7% value jitter, so tops read as separate pieces like the reference
+  const tone = new THREE.Color(hx('tone', 0x16133A)).multiplyScalar(0.86 + rnd() * 0.2);
+  mesh.setColorAt(k++, tone);
+}
+mesh.instanceColor.needsUpdate = true;
+mesh.instanceMatrix.needsUpdate = true;
+
+// Key light: gold, from behind and above (where the eclipse hangs), grazing the tops
+// Rim: low gold light from the eclipse, grazing, so it glints on bevels and sheens on glossy tops
+const key = new THREE.DirectionalLight(hx('rimc', 0xCFC6FF), +(q.get('rim') ?? 1.1));
+key.position.set(-3, 2.2, -40); key.target.position.set(0, 0, 0); scene.add(key, key.target);
+// Soft overhead key that casts the step shadows
+const top = new THREE.DirectionalLight(C.keyc, +(q.get('key') ?? 1.6));
+top.position.set(-9, 16, 6); top.target.position.set(0, 0, -6);
+top.castShadow = true; top.shadow.mapSize.set(4096, 4096);
+Object.assign(top.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 80 });
+top.shadow.bias = -0.0002; top.shadow.normalBias = 0.04; top.shadow.radius = 3;
+scene.add(top, top.target);
+// Violet sky fill, very low
+scene.add(new THREE.HemisphereLight(C.violet, C.night, +(q.get('fill') ?? 0.22)));
+// Halo: a faint warm glow low on the horizon
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, 'rgba(255,236,170,0.9)'); r.addColorStop(0.25, 'rgba(255,225,74,0.35)'); r.addColorStop(0.6, 'rgba(140,124,255,0.12)'); r.addColorStop(1, 'rgba(8,7,26,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, fog: false, opacity: +(q.get('halo') ?? 0) }));
+halo.scale.set(30, 30, 1); halo.position.set(-2, 1.5, -60); if (+(q.get('halo') ?? 0) > 0) scene.add(halo);
+
+// The thin line of light from the reference: a violet signal skimming the tops
+const lineMat = new THREE.MeshBasicMaterial({ color: C.linec, transparent: true, opacity: +(q.get('line') ?? 0.32), fog: true });
+const lineGeo = new THREE.PlaneGeometry(60, 0.025);
+const line = new THREE.Mesh(lineGeo, lineMat); line.rotation.x = -Math.PI / 2; line.rotation.z = 0.32; line.position.set(0, STEP * 6.2, -6);
+if (q.get('line') !== '0') scene.add(line);
+
+// Seamless loop: p in [0,1). Camera breathes on a closed path; the light line travels out of the fog and exits under the frame.
+window.renderLoop = (p = 0) => {
+  const a = p * Math.PI * 2;
+  camera.position.set(Math.sin(a) * 0.45, camY + Math.sin(a * 2) * 0.05, camZ - (1 - Math.cos(a)) * 0.5);
+  camera.lookAt(Math.sin(a) * 0.2, 0, lookZ - (1 - Math.cos(a)) * 0.5);
+  line.position.z = -46 + p * 56;
+  renderer.render(scene, camera);
+  return true;
+};
+window.renderAt = (t = 0) => {
+  camera.position.set(Math.sin(t * 0.25) * 0.6, camY + Math.sin(t * 0.18) * 0.15, camZ - t * 0.35);
+  camera.lookAt(0, 0, lookZ - t * 0.35);
+  line.position.z = -6 - ((t * 1.2) % 30);
+  renderer.render(scene, camera);
+  return true;
+};
+window.renderAt(0);
+window.ready = true;
+</script>
+</body></html>

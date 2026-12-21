@@ -1,29 +1,29 @@
-# Veilcast Roadmap
+# Cubra Roadmap
 
 > This file has three parts. **Part A** is public-facing: once the `[PENDING MODEL]` items are resolved and the status chips are set, it can go on the website and docs. **Part B** is internal (dates, dependencies, risks); don't publish it. **Part C** is the changelog; update it each time something ships.
 > Every privacy statement must match `docs/CONFIDENTIALITY.md`.
 >
-> ⚠️ **[PENDING MODEL]:** the founder is revising the confidentiality model (Dec 21). Under discussion: the public sees a **pseudonymous Veilcast profile** and which markets it took part in; **nobody can link that profile to the user's real wallet**; all amounts and balances stay encrypted. Every line marked `[PENDING MODEL]` must be rewritten from the updated CONFIDENTIALITY.md before publishing. Claims that hold under both the old and new model (encrypted amounts, balances, pools until resolution, payouts) are written out in full.
+> ⚠️ **[PENDING MODEL]:** the founder is revising the confidentiality model (Dec 21). Under discussion: the public sees a **pseudonymous Cubra profile** and which markets it took part in; **nobody can link that profile to the user's real wallet**; all amounts and balances stay encrypted. Every line marked `[PENDING MODEL]` must be rewritten from the updated CONFIDENTIALITY.md before publishing. Claims that hold under both the old and new model (encrypted amounts, balances, pools until resolution, payouts) are written out in full.
 
 ---
 
 # Part A — Public roadmap
 
-**Veilcast: private prediction markets on BNB Chain, powered by Zama FHE.**
-On public prediction markets, big positions get spotted, the wallets behind them get tracked, and the people behind those wallets get exposed. Veilcast keeps your amounts encrypted `[PENDING MODEL: + "and keeps your positions unlinked from your real wallet"]`. We're releasing it in phases. Each phase ships with an updated, plain-language table of **what is encrypted and who can decrypt it**.
+**Cubra: private prediction markets on BNB Chain, powered by Zama FHE.**
+On public prediction markets, big positions get spotted, the wallets behind them get tracked, and the people behind those wallets get exposed. Cubra keeps your amounts encrypted `[PENDING MODEL: + "and keeps your positions unlinked from your real wallet"]`. We're releasing it in phases. Each phase ships with an updated, plain-language table of **what is encrypted and who can decrypt it**.
 
 Status key: 🟢 Live on BSC testnet · 🟡 Building · ⚪ Planned · 🔭 Exploring
-*(Today everything is on BSC testnet with test tokens. Nothing on Veilcast uses real money yet. Veilcast has no token.)*
+*(Today everything is on BSC testnet with test tokens. Nothing on Cubra uses real money yet. Cubra has no token.)*
 
 ## Phase 1: Confidential Markets · 🟡 *(→ 🟢 when live)*
-The core of Veilcast.
+The core of Cubra.
 - **Encrypted stakes.** Your stake is encrypted in your browser before it's sent. Only you can decrypt it. `[PENDING MODEL: side (YES/NO), encrypted or visible on the profile?]`
-- **Hidden pools until resolution.** YES and NO pool totals stay encrypted while a market is open. Nobody can decrypt them: not other users, not the market creator, not the oracle, not the Veilcast team.
+- **Hidden pools until resolution.** YES and NO pool totals stay encrypted while a market is open. Nobody can decrypt them: not other users, not the market creator, not the oracle, not the Cubra team.
 - **Verified reveal at settlement.** When the outcome is final, only the pool totals are revealed, with a Zama KMS proof checked on-chain. Your own stake is never revealed to anyone else, even after resolution.
 - **Private payouts.** Your payout is computed on encrypted data. After you claim, only you can decrypt it.
 - **Confidential collateral.** Positions use a confidential token (cUSDC on testnet). Your balance is encrypted and only you can read it.
 - `[PENDING MODEL]` **Pseudonymous profiles.** What the public sees (profile + markets entered) and how the profile is kept unlinked from your wallet.
-- **Imported markets.** Public questions and end dates mirrored from Polymarket's public data, with positions in Veilcast's own encrypted pools. Veilcast is not affiliated with Polymarket.
+- **Imported markets.** Public questions and end dates mirrored from Polymarket's public data, with positions in Cubra's own encrypted pools. Cubra is not affiliated with Polymarket.
 - **Community markets.** Anyone can create a YES/NO market. The creator proposes the outcome, a challenge window follows, and disputes go to the oracle. Creators get no special view of stakes or pools.
 - **Small-market protection.** If a market has too few participants at close, it is voided and everyone is refunded their encrypted stake, with nothing revealed.
 - **Wallet connect web app**, with a "Who can see what" panel on every market.
@@ -45,13 +45,13 @@ Released one at a time. Each comes with its own "who can see what" update.
 - **Opt-in auditor access:** you choose to share your own history with a specific auditor. Off by default.
 
 ## Path to mainnet · 🔭
-Veilcast will move to BNB Smart Chain mainnet only when **all** of these are true:
+Cubra will move to BNB Smart Chain mainnet only when **all** of these are true:
 1. Zama's protocol is live on BNB mainnet (Zama has said 2027).
 2. Confidential stablecoins are available on BSC mainnet.
 3. An independent security audit is complete and its findings are fixed.
 4. A legal review of market types and availability is done.
 
-Until then, Veilcast runs on BSC testnet only. We'll share mainnet timing only once these are confirmed.
+Until then, Cubra runs on BSC testnet only. We'll share mainnet timing only once these are confirmed.
 
 ---
 

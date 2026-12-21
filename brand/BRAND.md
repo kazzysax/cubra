@@ -1,7 +1,45 @@
-# Veilcast brand guide (v0.1, exploration)
+# Cubra brand guide
 
-> Status: **proposal for founder review.** Nothing here has been published or posted.
-> Visual review: open `brand-board.html` in a browser.
+> Status: **logo chosen, palette not chosen yet.** Nothing here has been published or posted.
+> Review page: `brand/cubra/index.html` (logo rebuild and the four palette options).
+
+**Cubra** is the new name (formerly Veilcast). A private prediction market on BNB Chain built with Zama FHE: the public can see a pseudonymous profile and which markets it entered; stakes, balances and payouts stay encrypted.
+
+On the name: *cubrir* is Spanish for "to cover", and *cubra* is one of its forms ("cover it"). That is a suggested story, not a confirmed meaning from the founder: the moon covers the sun, Cubra covers your position. Before launch, check trademark and domain availability for "Cubra", and that it isn't misread as "Cobra" in the places it will be said aloud.
+
+## Logo (chosen)
+
+The founder's eclipse-and-star mark, rebuilt as vector geometry in `brand/cubra/logo/` (generator: `brand/cubra/_build/logo.py`).
+
+- **Moon circle**, radius r. **Light circle** 1.013 r, shifted 0.12 r towards 35°. The crescent is the part of the light the moon does not cover.
+- **Rim**: a 0.02 r hairline on the moon's edge, cut by two 18° gaps at 150° and 284°.
+- **Star**: centred on the light's outer edge at 45°. Long arms 0.655 r, short arms 0.44 r. Each arm is split along its axis, light half counter-clockwise (`#FBCC0A` long, `#F8C52F` short), deep half clockwise (`#F39C08`, `#E7A619`). Flat single gold: `#F6B414`.
+- **Small sizes** (32 px and below): use `cubra-mark-small.svg` / `cubra-favicon.svg`, which have a heavier crescent, a thicker rim and broader arms.
+- **Wordmark**: "Cubra" in Figtree Regular, +2% tracking, outlined. In the lockup the cap height is 0.34 of the mark box and the gap is 0.14 of it.
+- Files: `cubra-mark.svg` (faceted), `cubra-mark-flat.svg`, `cubra-mark-on-black.svg`, `cubra-mark-small.svg`, `cubra-favicon.svg`, `cubra-mark-mono-white.svg`, `cubra-mark-mono-black.svg`, `cubra-lockup-{dark,light}[-transparent].svg`, `cubra-wordmark.svg`, plus the supplied source image.
+
+## Colour (pending founder choice)
+
+Four options, each with the logo's white ring and gold star and one colour reserved for sealed (encrypted) values. Palettes, hex values and contrast ratios: `brand/cubra/_build/palettes.json`.
+
+| Option | Ground | Text | Gold | Sealed |
+|---|---|---|---|---|
+| A · Totality | `#08080A` | Bone `#F5F4F0` | `#F6B414` | Silver `#C3C8D2` |
+| B · Noir & Brass | `#0B0907` | Ivory `#F4EDE0` | Brass `#ECAD1F` | Patina `#5FBDC9` |
+| C · Midnight | `#05070D` | Frost `#EEF2FA` | `#F6B414` | Ice `#8EC5FF` |
+| D · Umbra + Gold | `#08071A` | Lilac White `#F4F2FF` | `#F6B414` | Umbra `#8C7CFF` |
+
+Once one is picked, it replaces the Umbra palette in the brand kit (`brand/v3/`), and the field renders, socials and kit page are redone in it.
+
+## Still current from the brand kit (v3)
+
+Figtree for everything, Geist Mono for ciphertext and numbers; the stepped block field for backgrounds and video; the voice rules. See `brand/v3/index.html`.
+
+---
+
+# Archive: Veilcast brand guide (v0.1, exploration)
+
+> Superseded by the Cubra sections above. Kept for history; asset files below keep their old `veilcast-*` names.
 
 **Veilcast** = *veil* + *forecast*. A private prediction market on BNB Chain built with Zama FHE: your side, size and payout stay encrypted, and pool totals are revealed only after the market resolves.
 

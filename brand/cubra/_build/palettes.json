@@ -1,0 +1,178 @@
+[
+ {
+  "id": "a",
+  "name": "Totality",
+  "tag": "The logo as drawn: black, bone white and one gold.",
+  "field": "field-a-totality.jpg",
+  "mood": "Quiet and expensive. Closest to Gloam. Gold is the only colour, so every gold pixel means something: the star, the main button, a win.",
+  "c": {
+   "night": "#08080A",
+   "s1": "#0F0F12",
+   "s2": "#17171B",
+   "s3": "#212126",
+   "line": "#2A2A30",
+   "muted": "#8D8D96",
+   "text": "#F5F4F0",
+   "gold": "#F6B414",
+   "deep": "#F39C08",
+   "sealed": "#C3C8D2",
+   "yes": "#3FD28B",
+   "no": "#F25F5C"
+  },
+  "names": {
+   "night": "Night",
+   "s1": "Step 1",
+   "s2": "Step 2",
+   "s3": "Step 3",
+   "line": "Line",
+   "muted": "Ash",
+   "text": "Bone",
+   "gold": "Star Gold",
+   "deep": "Facet",
+   "sealed": "Silver (sealed)",
+   "yes": "Yes",
+   "no": "No"
+  },
+  "contrast": {
+   "text_on_night": 18.2,
+   "muted_on_s1": 5.8,
+   "gold_on_night": 10.9,
+   "night_on_gold": 10.9,
+   "sealed_on_s1": 11.4,
+   "yes_on_s1": 9.8,
+   "no_on_s1": 6.0
+  }
+ },
+ {
+  "id": "b",
+  "name": "Noir & Brass",
+  "tag": "Warm black, ivory and brass, with patina for anything sealed.",
+  "field": "field-b-brass.jpg",
+  "mood": "Warm and crafted, like an old observatory instrument. Patina is what brass turns into under cover, which gives the sealed colour a story.",
+  "c": {
+   "night": "#0B0907",
+   "s1": "#14110D",
+   "s2": "#1D1914",
+   "s3": "#27221B",
+   "line": "#332C23",
+   "muted": "#A0968A",
+   "text": "#F4EDE0",
+   "gold": "#ECAD1F",
+   "deep": "#D98E10",
+   "sealed": "#5FBDC9",
+   "yes": "#57CF8E",
+   "no": "#EE6A5B"
+  },
+  "names": {
+   "night": "Noir",
+   "s1": "Step 1",
+   "s2": "Step 2",
+   "s3": "Step 3",
+   "line": "Line",
+   "muted": "Taupe",
+   "text": "Ivory",
+   "gold": "Brass",
+   "deep": "Brass Deep",
+   "sealed": "Patina (sealed)",
+   "yes": "Yes",
+   "no": "No"
+  },
+  "contrast": {
+   "text_on_night": 17.1,
+   "muted_on_s1": 6.5,
+   "gold_on_night": 10.0,
+   "night_on_gold": 10.0,
+   "sealed_on_s1": 8.6,
+   "yes_on_s1": 9.6,
+   "no_on_s1": 6.1
+  }
+ },
+ {
+  "id": "c",
+  "name": "Midnight",
+  "tag": "Blue-black and frost white with gold, ice blue for sealed.",
+  "field": "field-c-midnight.jpg",
+  "mood": "Cool, precise, trustworthy: reads as finance first. Ice blue for sealed sits opposite the gold on the colour wheel, so the two never get confused.",
+  "c": {
+   "night": "#05070D",
+   "s1": "#0B1020",
+   "s2": "#11182D",
+   "s3": "#18213C",
+   "line": "#1E2945",
+   "muted": "#8792AE",
+   "text": "#EEF2FA",
+   "gold": "#F6B414",
+   "deep": "#F39C08",
+   "sealed": "#8EC5FF",
+   "yes": "#3FD28B",
+   "no": "#F2615E"
+  },
+  "names": {
+   "night": "Midnight",
+   "s1": "Step 1",
+   "s2": "Step 2",
+   "s3": "Step 3",
+   "line": "Line",
+   "muted": "Steel",
+   "text": "Frost",
+   "gold": "Star Gold",
+   "deep": "Facet",
+   "sealed": "Ice (sealed)",
+   "yes": "Yes",
+   "no": "No"
+  },
+  "contrast": {
+   "text_on_night": 18.0,
+   "muted_on_s1": 6.1,
+   "gold_on_night": 11.0,
+   "night_on_gold": 11.0,
+   "sealed_on_s1": 10.4,
+   "yes_on_s1": 9.7,
+   "no_on_s1": 6.0
+  }
+ },
+ {
+  "id": "d",
+  "name": "Umbra + Gold",
+  "tag": "The indigo you liked before, re-keyed to the new gold.",
+  "field": "field-d-umbra.jpg",
+  "mood": "The most distinctive of the four and already built into the brand kit. Violet stays reserved for sealed values; the star's gold replaces the old lemon yellow.",
+  "c": {
+   "night": "#08071A",
+   "s1": "#100E26",
+   "s2": "#16133A",
+   "s3": "#1F1B4A",
+   "line": "#2B2660",
+   "muted": "#9893C2",
+   "text": "#F4F2FF",
+   "gold": "#F6B414",
+   "deep": "#F39C08",
+   "sealed": "#8C7CFF",
+   "yes": "#4ADE9B",
+   "no": "#F2667A"
+  },
+  "names": {
+   "night": "Night",
+   "s1": "Dusk",
+   "s2": "Block",
+   "s3": "Raised",
+   "line": "Bevel",
+   "muted": "Haze",
+   "text": "Lilac White",
+   "gold": "Star Gold",
+   "deep": "Facet",
+   "sealed": "Umbra (sealed)",
+   "yes": "Yes",
+   "no": "No"
+  },
+  "contrast": {
+   "text_on_night": 18.0,
+   "muted_on_s1": 6.5,
+   "gold_on_night": 10.9,
+   "night_on_gold": 10.9,
+   "sealed_on_s1": 5.8,
+   "yes_on_s1": 11.0,
+   "no_on_s1": 6.3
+  }
+ }
+]
