@@ -1,6 +1,6 @@
 # Cubra — Project Brief
 
-**One line:** Private prediction markets on BNB Chain. Bet on real-world events under a pseudonymous profile: your side is public, but nobody sees your size, your balance, your payout or the wallet behind you. Powered by Zama FHE.
+**One line:** Private prediction markets on BNB Chain. Bet on real-world events without anyone seeing your stake, your balance, your payout or how big the pools are; your side stays hidden unless you choose to show it. Powered by Zama FHE.
 
 **Hackathon:** BNB Chain Privacy Hackathon, Zama track ("Confidential Onchain Finance").
 Submissions close **Jan 15, 2027, 23:59 UTC**. Judging ends Jan 22, 2027.
@@ -20,11 +20,13 @@ Working app on BSC testnet · contract + frontend codebase · live website · do
 - On public markets every position is visible: whales get copied, big bets move the crowd, and traders get front-run.
 - Visible positions expose people: a public wallet betting on an election, a lawsuit, or their own company is a liability.
 - Visible odds during the market cause herding. Hidden pools until resolution mean people bet what they actually believe.
-- Cubra keeps **size, balance and payout** encrypted, and unlinks your profile from your wallet. Your side is public on your profile (founder decision, Dec 21). Only the pool totals are revealed, and only after the market resolves. See `CONFIDENTIALITY.md`.
+- Cubra keeps **stakes, balances and payouts** encrypted, and **pool sizes are never revealed**, not even after resolution: settlement divides on encrypted data. Your side is hidden by default and public only if you choose. From Phase 2, your profile can't be linked to your wallet. See `CONFIDENTIALITY.md`.
 
 ## Product
-- **Imported markets:** questions and end dates mirrored from Polymarket's public data; betting happens privately in Cubra's own pools; resolution follows Polymarket's final result via the Cubra oracle. Cubra is not affiliated with Polymarket.
-- **Community markets:** anyone creates a YES/NO market. Creator proposes the outcome after close; a challenge window follows; disputes go to the oracle.
+- **Imported markets:** hand-picked by the team across a wide range of categories (sports, niche topics and more), favouring markets we expect to be popular. Questions and end dates are mirrored from Polymarket's public data; betting happens privately in Cubra's own pools; resolution follows Polymarket's final result, posted by the Cubra oracle (team multisig). Cubra is not affiliated with Polymarket.
+- **Community markets:** anyone creates a YES/NO market by posting a bond. The creator proposes the outcome after close; a challenge window follows; the Cubra team multisig decides challenged outcomes (testnet; a decentralized oracle is planned before mainnet).
+- **Small-market rule:** at least 3 bettors on each side, each with at least 1 cUSDC, or the market is cancelled and refunded with nothing revealed.
+- **Fees:** 0% on testnet. The contracts support a fee; the mainnet fee is decided later.
 - **Collateral:** Zama confidential tokens (ERC-7984). Hackathon: **cUSDCMock** on BSC testnet (official Zama test token). Later: cUSDT, and any token in Zama's Wrappers Registry. BNB is used for gas only.
 - **Wallet connect** web app (Next.js, wagmi, Zama React SDK).
 
@@ -48,7 +50,10 @@ Working app on BSC testnet · contract + frontend codebase · live website · do
 ## Phases
 | Phase | Target | Ships |
 |---|---|---|
-| **1. Confidential Markets** | ~Dec 28 | Imported + community markets, public sides with encrypted stakes, encrypted pools, private cUSDC collateral, oracle settlement with KMS proofs, private claims, web app |
-| **2. Private Deposits & Stealth Withdrawals** | ~Jan 8 | Stealth-address (ERC-5564) withdrawals with gas sponsorship, bet batching against timing analysis, Goldsky private portfolio |
-| **3. More features on a release timeline** | Jan 8–15, then post-hackathon | Multi-outcome markets, private leaderboards with opt-in proofs, cross-chain deposits via Zama Confidential Bridge, opt-in auditor access |
-| **Submission** | Jan 15, 23:59 UTC | Site, docs, video, X thread |
+| **1. Private markets** | ~Dec 28 | Imported + community markets, encrypted stakes, side hidden by default (public by choice), pools never revealed (encrypted settlement), private cUSDC collateral, oracle settlement, private claims, web app |
+| **2. Private deposits & withdrawals** | ~Jan 8 | Profiles unlinked from wallets: deposit and withdrawal rounds, a relayer that pays gas, stealth and split withdrawals |
+| **3. Choose what to reveal** | After the decrypt list is agreed | Users choose what to make public (draft: bet sizes, track record, auditor view). Shielded balances are never revealable. **The list is agreed with the founder before any code** |
+| **4. Trade before close** | Post-hackathon | Sell or buy into a position before resolution, with encrypted orders |
+| **5. Group markets** | Post-hackathon | Invite-only markets for teams, DAOs and communities |
+| **Mainnet** | After Zama's BNB mainnet | Audit, legal review, decentralized oracle, mainnet collateral |
+| **Submission** | Jan 15, 23:59 UTC | Phases 1 and 2 working on BSC testnet (Phase 3 if agreed and ready), site, docs, video, X thread |

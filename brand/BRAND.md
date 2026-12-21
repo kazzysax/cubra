@@ -3,7 +3,7 @@
 > Status: **logo chosen (v2), palette chosen: C · Midnight.** Nothing here has been published or posted.
 > Brand kit page: `brand/cubra/index.html`. Logo rebuild and the four palette options as they were shown: `brand/cubra/options.html`.
 
-**Cubra** is the new name (formerly Veilcast). A private prediction market on BNB Chain built with Zama FHE: the public can see a pseudonymous profile and which markets it entered; stakes, balances and payouts stay encrypted.
+**Cubra** is the new name (formerly Veilcast). A private prediction market on BNB Chain built with Zama FHE: stakes, balances, payouts and pool sizes stay encrypted, and a bettor's side stays hidden unless they choose to show it.
 
 On the name: *cubrir* is Spanish for "to cover", and *cubra* is one of its forms ("cover it"). That is a suggested story, not a confirmed meaning from the founder: the moon covers the sun, Cubra covers your position. Before launch, check trademark and domain availability for "Cubra", and that it isn't misread as "Cobra" in the places it will be said aloud.
 
@@ -80,7 +80,7 @@ The older kits in `brand/v3/` (Umbra) and earlier are superseded. The stepped fi
 # Archive: Veilcast brand guide (v0.1, exploration)
 
 > Superseded by the Cubra sections above. Kept for history; asset files below keep their old `veilcast-*` names.
-> Its privacy wording is also out of date: since Dec 21 a bettor's side is **public**, so lines like "your side and size are encrypted" must not be reused. Take privacy wording only from `docs/CONFIDENTIALITY.md`.
+> Its privacy wording is also out of date. Take privacy wording only from `docs/CONFIDENTIALITY.md`: sides are hidden by default (the bettor may choose to show theirs), and pool sizes are never revealed.
 
 **Veilcast** = *veil* + *forecast*. A private prediction market on BNB Chain built with Zama FHE: your side, size and payout stay encrypted, and pool totals are revealed only after the market resolves.
 

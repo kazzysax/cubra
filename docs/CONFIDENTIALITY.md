@@ -3,14 +3,16 @@
 > Zama judging criterion: **"Explain what stays encrypted and who can decrypt it."**
 > This document is the source of truth for that answer. Contracts, frontend, tests, docs, the video and every post must match it. If code and this doc disagree, that is a bug.
 
-> **Status (Dec 21, 2026)**
-> - **Decided by the founder:** the public sees a pseudonymous Cubra profile, the markets it entered and **the side (YES/NO) it took in each**. Stakes, balances and payouts stay encrypted. Pool totals stay encrypted until the market resolves. Nobody should be able to link a profile to the user's real wallet.
-> - **Proposed, awaiting founder confirmation:** unlinking wallet and profile (deposit rounds and the relayer, §3–§4) ships in **Phase 1** rather than Phase 2 as first planned. It also depends on the round-size test (the first build task). Until both are settled, no post may say unlinkability is live. See §9.
-> - **Open numbers:** N, the minimum number of qualifying profiles per side (§6); the minimum stake that counts toward N; the minimum deposit-round size.
+> **Founder decisions (Dec 21, 2026)**
+> - **Sides:** each bettor chooses per bet. A side is **encrypted by default**; the bettor can choose to show it.
+> - **Pool sizes are never revealed**, not even after resolution. Settlement does its division on encrypted data.
+> - **Stakes, balances and payouts are always encrypted.** A shielded balance is never made public, by anyone, in any phase.
+> - **Small markets:** at least **3 bettors on each side, each with at least 1 cUSDC**, or the market is cancelled and everyone is refunded, with nothing revealed.
+> - **Phases:** 1 private markets · 2 private deposits and withdrawals (your profile unlinked from your wallet) · 3 choose what to reveal. Phases 1 and 2 must work on BSC testnet by Jan 15. Phase 3 will be built too, but only after the founder and the team agree exactly what can and can't be decrypted (§6).
 
 ## 1. How decryption works on Zama (the ground rules)
 
-- Encrypted values live on-chain as **handles** (`euint64`, `ebool`, `eaddress`). Contracts compute on them without decrypting.
+- Encrypted values live on-chain as **handles** (`euint64`, `euint128`, `ebool`, `eaddress`). Contracts compute on them without decrypting.
 - Who may decrypt a handle is set by Zama's on-chain **ACL**: `FHE.allow(handle, address)`. Each new handle starts with no permissions.
 - **User decryption:** an allowed address signs a short-lived permit (EIP-712) in the app. Zama's KMS re-encrypts the value to a key that only that user's browser holds. Nobody else sees the clear value.
 - **Public decryption:** a contract calls `FHE.makePubliclyDecryptable(handle)`. Anyone can then get the clear value plus a KMS signature, and the contract verifies it with `FHE.checkSignatures` before using it.
@@ -20,108 +22,130 @@
 
 | Actor | Role |
 |---|---|
-| **Bettor (you)** | Has a **wallet** (your normal address) and a **Cubra profile** (a separate key your browser creates). The wallet shields and deposits. The profile bets, claims and withdraws |
+| **Bettor (you)** | Holds cUSDC, deposits into Cubra, bets, claims, withdraws. From Phase 2, also has a separate Cubra profile (§5) |
 | **Public** | Anyone reading the chain, including other bettors and block explorers |
-| **Market creator** | Creates a community market, proposes its outcome |
-| **Oracle** | Posts outcomes and settles disputes. Holds no decryption rights |
-| **Cubra relayer** | Submits the actions your profile signs and pays their gas, so the profile never needs BNB from your wallet. Holds no decryption rights and can't move funds: every action needs your profile's signature |
-| **Cubra team** | Runs the app, the relayer, the oracle service and the indexer. Holds no decryption rights |
+| **Market creator** | Creates a community market, proposes its outcome, posts a bond |
+| **Oracle (Cubra team multisig)** | Posts outcomes of imported markets and decides challenged community outcomes. Holds no decryption rights |
+| **Keeper** | Runs the settlement steps (§3). Anyone can be the keeper. Holds no decryption rights |
+| **Cubra team** | Runs the app, the oracle service, the keeper and the indexer (and in Phase 2 the relayer). Holds no decryption rights |
 | **Zama KMS** | Threshold network that performs authorized decryptions only |
 
-## 3. Your wallet and your profile
+## 3. Phase 1: what is encrypted, and who can decrypt it
 
-- **Profile key.** Your browser derives it from a one-time signature with your wallet. Your wallet never sends anything on-chain about it, and you can recover it on any device by signing the same message again. The link between wallet and profile exists only on your device.
+| Data | Encrypted? | Who can decrypt or see it | When |
+|---|---|---|---|
+| Your cUSDC balance and your Cubra balance | ✅ | **You** | Any time. **Never made public, in any phase** |
+| Your stake on each side | ✅ encrypted in your browser before sending | **You** | Any time. Never revealed to anyone else |
+| Your side (YES/NO) | ✅ by default · ❌ if you choose to show it | **You** · everyone, if you show it | You choose on each bet |
+| Your payout | ✅ computed on encrypted data | **You** | After you claim |
+| YES and NO pool sizes | ✅ | **Nobody, ever** | Settlement divides on encrypted data, so they never need decrypting |
+| The payout multiplier (all money ÷ winning side's money) | ✅ | **Nobody** | Stays encrypted; it is only used to compute each winner's encrypted payout |
+| How many bettors are on each side | ✅ counted on encrypted data | **Nobody** | Only "minimum met" or "not met" is made public, at close |
+| That your wallet bet in a market | ❌ public in Phase 1 | Everyone | Phase 2 replaces your wallet with an unlinked profile |
+| That your wallet deposited into or withdrew from Cubra | ❌ public | Everyone | The amounts are encrypted |
+| Shield and unshield amounts (USDC ↔ cUSDC) | ❌ public | Everyone | Normal USDC is always public |
+| Market question, category, close time, outcome | ❌ public | Everyone | Always |
+| Creator and challenger bonds on community markets | ❌ public, fixed amounts | Everyone | Always |
+
+**Who can NOT decrypt your stake, balance, side (if hidden) or payout:** other bettors, the market creator, the oracle, the keeper, the Cubra team, block explorers, indexers. The contract computes on them, but only you can read them.
+
+**A hidden side** is an encrypted yes/no. The bet adds your encrypted amount to one pool and an encrypted 0 to the other, so both pool handles change and nobody can tell which side you took. **A shown side** appears in the bet's event and adds only to that side's pool.
+
+**A failed bet** (not enough balance) becomes an encrypted 0. It looks exactly like a real bet and costs the same gas, so it reveals nothing about your balance.
+
+### How settlement works without revealing the pools
+
+- A winner's payout is *your winning stake × (all money in the market ÷ money on the winning side)*.
+- Zama can divide an encrypted number by a public number, but not by another encrypted number. So the contract works out the multiplier by long division on encrypted values. It does a few steps per transaction until the multiplier is done. Anyone can send these steps (the keeper), and they reveal nothing.
+- The multiplier stays encrypted. Each winner's payout is their encrypted stake × the encrypted multiplier, **rounded down**, so payouts never add up to more than the pool. Any dust stays in the contract.
+- Nobody, including the Cubra team, the oracle and the keeper, ever sees a pool size or the multiplier.
+- **What a winner can work out:** from your own stake and your own payout, you can work out that market's multiplier. That is arithmetic on your own numbers. It gives the ratio between the pools, not their size. With very few bettors it could say more, which is why the minimum rule below exists.
+
+## 4. Phase 1: known leaks and how we handle them (be honest about these)
+
+| Leak | Risk | Mitigation |
+|---|---|---|
+| Your wallet's participation is visible | Anyone can see that your wallet bet in a market (not your side unless you show it, never your size) | Phase 2: bets come from a profile that can't be linked to your wallet |
+| Showing your side | Everyone sees it | Your choice on each bet. Hidden is the default |
+| Very few bettors | A winner can learn more from their own payout. For example, a sole winner learns the whole pool, and if there is only one bettor on the losing side, that bettor's stake | **Minimum rule:** at least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data (each bettor once). If not met at close, the market is cancelled and everyone is refunded their encrypted stake. Only "met / not met" is made public |
+| Puppet accounts | Accounts are free, so one person can run many. Someone holding every other stake in a market could work out yours from their own payouts | The 1 cUSDC minimum makes this cost money. It can't rule it out: large markets are the real protection, and the app warns on markets close to the minimum |
+| Timing between shield, deposit and bet | Can link amounts | Shield ahead of time (the app suggests it). Phase 2 adds deposit rounds |
+| Failed bets or deposits could reveal "not enough balance" | Would leak balance info | Contracts **never revert on encrypted conditions**: a failed amount becomes 0, with the same gas path and the same events |
+| Over-broad decryption permits in the browser | A stolen permit and key could decrypt more | Permits are **scoped to Cubra contracts** and short-lived; private state resets on account or chain switch |
+
+**Trust assumptions (not leaks, but we name them):** the Cubra team multisig posts imported outcomes and decides challenged community outcomes. It can't see any stake, but users trust it to report outcomes honestly. We say this openly and plan a decentralized oracle before mainnet. The Zama KMS is a threshold network.
+
+## 5. Phase 2: private deposits and withdrawals (profile unlinked from wallet)
+
+Phase 2 replaces "your wallet bet in this market" with "your profile bet in this market", and nobody can link the profile to your wallet.
+
+### Your wallet and your profile
+- **Profile key.** Your browser derives it from a one-time signature with your wallet. Your wallet never sends anything on-chain about it, and you can recover it on any device by signing the same message again. The link exists only on your device.
 - **Profile name.** A pseudonym (for example "silentfox"), shown publicly with the profile's address.
-- **The wallet never bets.** It only shields and deposits. Everything else is signed by the profile and sent by the relayer.
-
-## 4. Money in and out
+- **The wallet never bets.** It shields and deposits. The profile bets, claims and withdraws, and the **Cubra relayer** sends those actions and pays their gas, so the profile never needs BNB from your wallet. The relayer can't decrypt anything or move funds: every action needs your profile's signature.
 
 ### In: shield, deposit, claim
 
 | Step | Sent by | What the public sees | What stays hidden |
 |---|---|---|---|
-| 1. Shield USDC → cUSDC (skip it if you already hold cUSDC) | Your wallet, through Zama's wrapper | "Your wallet shielded **5,000 USDC**." The amount is public, as normal USDC always is | This step says nothing about Cubra or your profile |
-| 2. Deposit cUSDC into the Cubra vault | Your wallet | "Your wallet deposited into Cubra, round #12" | The amount, and which profile it is for. Both are encrypted in your browser |
+| 1. Shield USDC → cUSDC (skip it if you hold cUSDC) | Your wallet, through Zama's wrapper | "Your wallet shielded **5,000 USDC**." Public, as normal USDC always is | Nothing about Cubra or your profile |
+| 2. Deposit cUSDC into the Cubra vault | Your wallet | "Your wallet deposited into Cubra, round #12" | The amount, and which profile it is for. Both encrypted in your browser |
 | 3. Claim from the round | Your profile, through the relayer | "silentfox claimed from round #12" | The amount, and which of the round's deposits were silentfox's |
 
-**How step 3 stays private:** the vault checks every deposit in the round against the claiming profile on encrypted data (`FHE.eq` on the encrypted profile address, then `FHE.select`). Matching deposits are added to the profile's encrypted balance and zeroed. The others add 0. The contract never learns which deposit matched, so if 15 wallets deposited in round #12, silentfox could be any of them.
-
-If a deposit asks for more cUSDC than the wallet holds, it moves 0 instead of failing, so a failed deposit doesn't reveal the balance.
+The vault checks every deposit in the round against the claiming profile on encrypted data (`FHE.eq` on the encrypted profile address, then `FHE.select`). Matches are added to the profile's encrypted balance and zeroed; the rest add 0. The contract never learns which deposit matched, so if 15 wallets deposited in round #12, silentfox could be any of them.
 
 ### Out: withdraw, then unshield
 
 | Step | What the public sees | What stays hidden |
 |---|---|---|
-| Withdraw from your profile to an address, in a withdrawal round | "silentfox filed a withdrawal in round #7", then "this address received cUSDC from Cubra" | The amount, and which profile the address was paid from |
+| Withdraw from your profile, in a withdrawal round | "silentfox filed a withdrawal in round #7", then "this address received cUSDC from Cubra" | The amount, and which profile the address was paid from |
 | Unshield cUSDC → USDC at that address | "This address received **7,000 USDC**." Public, as normal USDC always is | Which profile it came from |
 
-**How a withdrawal stays private:** it is the mirror image of a deposit. Your profile files an encrypted request (amount and destination address, both encrypted) into the current withdrawal round. The public sees only "silentfox filed a withdrawal in round #7". When the round closes, each destination claims its funds: the vault checks every request in the round against that address on encrypted data and pays out only the matches. The relayer can submit that claim for any address, since it can only credit that address. So the payout to an address can't be traced to one profile among the round's requests.
+A withdrawal is the mirror image of a deposit: your profile files an encrypted request (amount and destination, both encrypted) into the round, and each destination later claims, matched on encrypted data. The relayer can submit that claim for any address, since it can only credit that address.
 
-Three ways to take money out:
-- **Stealth withdrawal (unlinkable):** to a fresh one-time address that only you control. The relayer pays its gas, because funding it from your wallet would create a link. This is the way that breaks the link.
-- **Split withdrawal (same address):** to your own wallet, in smaller, irregular amounts over time. It hides the amount pattern, but people can see your wallet receiving from Cubra.
+- **Stealth withdrawal (unlinkable):** to a fresh one-time address that only you control (ERC-5564). The relayer pays its gas, because funding it from your wallet would create a link.
+- **Split withdrawal (same address):** to your own wallet, in smaller, irregular amounts over time. It hides the amount pattern, but people see your wallet receiving from Cubra.
 - **Stay shielded:** keep the cUSDC. Nothing is revealed until you unshield.
 
-The app warns about two mistakes: sending from a stealth address straight back to your main wallet (a public transfer that rebuilds the link), and taking out exactly what you put in (a fingerprint).
+The app warns about two mistakes: sending from a stealth address straight back to your main wallet, and taking out exactly what you put in.
 
-## 5. What is encrypted, and who can decrypt it
-
-| Data | Encrypted? | Who can decrypt or see it | When |
-|---|---|---|---|
-| Your profile name and address | ❌ public | Everyone | Always |
-| Which markets your profile entered | ❌ public | Everyone | Always |
-| **Your side (YES/NO) in each market** | ❌ **public** (founder decision, Dec 21) | Everyone | From the moment you bet |
-| How many profiles are on each side | ❌ public (anyone can count the bets) | Everyone | Always |
-| Your stake on each side | ✅ encrypted in your browser before sending | **You** (your profile key) | Any time. **Never revealed to anyone else, even after resolution** |
-| Your Cubra balance | ✅ | **You** | Any time |
-| Your payout | ✅ computed on encrypted data | **You** | After you claim |
-| YES pool and NO pool totals | ✅ | **Nobody** while open. **Everyone** after resolution | Revealed only after the outcome is final and both sides meet the minimum (§6), with a KMS proof verified on-chain |
-| Which wallet is behind your profile | Never on-chain | Only you, on your device | Always |
-| Your deposit amounts, and which profile they fund | ✅ | **You** | Any time |
-| That your wallet deposited into Cubra | ❌ public | Everyone | Always |
-| Shield and unshield amounts | ❌ public (normal USDC) | Everyone | Always. A stealth withdrawal keeps the unshield unlinked from your profile |
-| Market question, close time, outcome | ❌ public | Everyone | Always |
-
-**Who can NOT decrypt your stake, balance or payout:** other bettors, the market creator, the oracle, the relayer, the Cubra team, block explorers, indexers. The contract computes on your stake, but no one can read it except you.
-
-**What a public side does and doesn't show.** A failed bet is an encrypted 0, and it looks exactly like a real bet (that is how failures stay private, §7 rule 2). So a public side shows where a profile entered, not that money is on it. A profile that enters both sides doesn't show which side holds its stake, and the count of profiles on a side says nothing about the money on it. We say this plainly in the app rather than present the head count as a signal.
-
-## 6. Known leaks and how we handle them (be honest about these)
-
+### Phase 2 leaks
 | Leak | Risk | Mitigation |
 |---|---|---|
-| **Few profiles on a side when totals are revealed** | Because sides are public, everyone knows who is on each side. With 1 profile on a side, the revealed total *is* its stake. With 2, each learns the other's | **Minimum per side:** if either side has fewer than N qualifying profiles at close, the market is voided and everyone is refunded their encrypted stakes, **with nothing revealed**. N is at least 3; the exact value is open. Side effect: a small, lopsided market (say 10 on YES, 1 on NO) is voided |
-| **Puppet profiles** | Profiles are free and unlinkable, so one person can run many. Someone who holds every other stake on your side can subtract their own stakes from the revealed total and get yours. Public sides make this cheaper: they only have to fill your side | Only stakes at or above a minimum count toward N. The contract keeps that count as an encrypted counter (each profile counted once) and reveals only "minimum met" or "not met". This raises the cost of the attack but can't rule it out. Large markets are the real protection, so the app warns on markets close to the minimum |
-| Using Cubra is visible from your wallet | People can see that your wallet deposited into Cubra | Deposits hide among the others in the same round. Privacy grows with the number of users: there will be a minimum round size, and the demo uses several wallets |
-| Timing (deposit then claim, resolution then withdrawal) | Can hint at a link | Rounds for deposits and withdrawals; the app suggests waiting. Phase 2 adds bet batching |
-| Withdrawal to your main wallet | Shows your wallet receiving from Cubra | Stealth withdrawal. A split withdrawal hides only the amount pattern |
-| Exact amount in = exact amount out | A fingerprint | App warning; split or round amounts |
-| The relayer sees network metadata | It receives your profile's requests and could log IP addresses, and the app sees your wallet when you deposit. Whoever runs both could try to correlate them | We don't log IPs or tie sessions together. That is a policy, not a cryptographic guarantee, and we say so. Users who need more can use a VPN or Tor |
-| The relayer can refuse to submit | Your profile's actions are delayed | It can't read or move anything. Phase 2 adds a fallback |
-| The app runs in your browser | Changed front-end code could leak the wallet–profile link | The link never leaves your device. The front-end code is published with the submission so anyone can check that |
-| Failed bets could reveal "insufficient balance" | Would leak balance info | Contracts **never revert on encrypted conditions**. Insufficient balance → bet of 0, same gas path, same events |
-| Over-broad decryption permits in the browser | A stolen permit and key could decrypt more | Permits are **scoped to Cubra contracts** and short-lived; private state resets on account or chain switch |
+| Using Cubra is visible from your wallet | People can see your wallet deposited | Your deposit hides among the round's others. Minimum round size (to be set after the round-size test) |
+| Timing (deposit then claim, resolution then withdrawal) | Can hint at a link | Rounds; the app suggests waiting |
+| Withdrawal to your main wallet | Shows your wallet receiving from Cubra | Stealth withdrawal |
+| The relayer sees network metadata | It could log IP addresses, and the app sees your wallet when you deposit | We don't log IPs or tie sessions together. A policy, not a cryptographic guarantee, and we say so. Users who need more can use a VPN or Tor |
+| The relayer can refuse to submit | Your profile's actions are delayed | It can't read or move anything. A fallback comes after Phase 2 |
+| The app runs in your browser | Changed front-end code could leak the wallet–profile link | The link never leaves your device; the front-end code is published so anyone can check |
+
+## 6. Phase 3: choose what to reveal (draft, to be agreed before building)
+
+> **Not final.** This is the starting list from the founder's Dec 21 answers. Before any Phase 3 code is written, the founder and the team agree item by item what can be decrypted, by whom, and what never can.
+
+You decide what becomes public, item by item. Off by default.
+- **Bet sizes:** show how much you staked on a bet, for example after the market resolves.
+- **Track record:** win rate and returns, for opt-in leaderboards, computed from your encrypted history.
+- **Auditor view:** share your bets and payouts with one address you choose (for example an accountant), using OpenZeppelin's ObserverAccess.
+
+**Never revealable:** your shielded balances (your cUSDC balance and your Cubra balance). Pool sizes also stay sealed, because they belong to every bettor in the market, not to one person.
 
 ## 7. Rules for builders (enforced in review and tests)
 
-1. Every new handle gets `FHE.allowThis` and, only if it is the user's own data, `FHE.allow(handle, profile)`. **Never allow pools, deposit-round entries or other users' stakes to anyone.**
+1. Every new handle gets `FHE.allowThis` and, only if it is the user's own data, `FHE.allow(handle, owner)`. **Never allow pools, multipliers, counters, round entries or other users' data to anyone.**
 2. Never branch or revert on an encrypted condition. Use `FHE.select`.
-3. Events carry **no amounts**. A bet event carries the market ID, the profile address, the side (public by design) and handles. A deposit event carries the wallet and the round, never the profile.
-4. Only two kinds of value are ever made publicly decryptable: the pool totals, after the outcome is final and both sides meet the minimum; and the per-side "minimum met" bit, at close.
+3. Events carry **no amounts**. A bet event carries the market ID, the account and the side **only if the bettor chose to show it**.
+4. In Phases 1 and 2, the only value ever made publicly decryptable is each market's "minimum met" bit, at close. Pool sizes, the multiplier and the counts are never made publicly decryptable. Phase 3 adds reveals the user starts, of their own bet sizes and record, never balances.
 5. Every public decryption used on-chain is verified with `FHE.checkSignatures`.
-6. The oracle, admin and relayer roles have **no** ACL rights on any handle.
-7. Encrypted inputs are bound to the Cubra contract and the submitting address (`FHE.fromExternal`). Relayed actions are encrypted for the relayer as submitter, and the profile's signature covers the input handles and a nonce, so nobody can replay or reuse them. *(Confirm the exact binding in the first build spike.)*
-8. Tests assert the ACL: a profile can decrypt its own data; other profiles, the creator, the oracle and the relayer cannot; pools are not decryptable before resolution; a market below the minimum voids without any reveal.
+6. The oracle, admin, keeper and (Phase 2) relayer roles have **no** ACL rights on any handle.
+7. Encrypted inputs are bound to the Cubra contract and the submitting address (`FHE.fromExternal`). For relayed Phase 2 actions, the profile's signature also covers the input handles and a nonce, so nobody can replay or reuse them.
+8. Payouts round down; the sum of payouts never exceeds the pool. Tests check settlement against a plaintext reference model.
+9. Tests assert the ACL: a bettor can decrypt their own data; other bettors, the creator, the oracle and the keeper cannot; pools, the multiplier and the counts are never decryptable; a market below the minimum cancels without any reveal.
 
 ## 8. How we show this to judges
 
-- A **"Who can see what"** panel on every market page and in the docs. It says plainly that your side is public and your stake isn't.
-- A demo moment: open a block explorer on a bet transaction. It shows the relayer as sender, the profile and its side, and only a handle for the amount.
-- A demo moment: a second profile (or the oracle) tries to decrypt someone's stake and is refused.
-- A demo moment: several wallets deposit into one round, and the profile's claim can't be matched to any one of them.
-
-## 9. What ships when
-
-- **Phase 1, if the founder confirms:** everything above, except the Phase 2 items below. Withdrawals go to any address you enter.
-- **Phase 2:** automatic stealth addresses (ERC-5564) with sponsored gas for unshielding, bet batching against timing analysis, the relayer fallback, the Goldsky private portfolio.
-- **If unlinking stays in Phase 2:** in Phase 1 your wallet acts as your profile, so the public sees your wallet, the markets it entered and its side in each. Stakes, balances, payouts and pools stay encrypted either way.
+- A **"Who can see what"** panel on every market page and in the docs.
+- The explorer: a bet with a hidden side shows only handles, and both pool handles change. No amount, no side.
+- A second wallet (or the oracle) tries to decrypt someone's stake and is refused.
+- Settlement: the steps run, the market pays out, and the pools are never decrypted. The winner decrypts only their own payout.
+- Phase 2: several wallets deposit into one round, and the profile's claim can't be matched to any one of them.
