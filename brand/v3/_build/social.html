@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Figtree;src:url(../fonts/figtree-latin-300-normal.woff2);font-weight:300}
+@font-face{font-family:Figtree;src:url(../fonts/figtree-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:Figtree;src:url(../fonts/figtree-latin-500-normal.woff2);font-weight:500}
+*{box-sizing:border-box}html,body{margin:0}
+body{width:var(--w);height:var(--h);position:relative;overflow:hidden;background:#08071A;color:#F4F2FF;font-family:Figtree,sans-serif}
+.f{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sky{position:absolute;inset:0;background:linear-gradient(180deg,#08071A 0%,rgba(8,7,26,.6) 38%,rgba(8,7,26,0) 62%)}
+.ecl{position:absolute;aspect-ratio:1}
+.lock{position:absolute;display:flex;align-items:center;gap:.32em;font-weight:500;letter-spacing:-.02em}
+.lock img{height:1.45em}
+h1{position:absolute;margin:0;font-weight:300;letter-spacing:-.035em;line-height:1.02}
+p{position:absolute;margin:0;color:#9893C2;font-weight:400;line-height:1.4}
+</style></head><body>
+<script>
+const q=new URLSearchParams(location.search),k=q.get('k');
+const S={
+ header:{w:1500,h:500,bg:'../field/field-x-header-1500x500@2x.png',ecl:[1090,-20,250],lock:[80,70,34],h1:['Private prediction markets<br>on BNB Chain',80,150,62],p:null},
+ post:{w:1600,h:900,bg:'../field/field-hero-1600x900@2x.png',ecl:[1120,40,330],lock:[96,90,34],h1:['Size sealed.<br>Wallet unseen.',96,190,112],p:['Prediction markets with encrypted positions, built on Zama FHE.',96,450,28]},
+ cover:{w:1200,h:630,bg:'../field/field-cover-1200x630@2x.png',ecl:[800,10,280],lock:[72,64,30],h1:['Private prediction<br>markets',72,150,80],p:['Encrypted positions on BNB Chain.',72,330,24]},
+ avatar:{w:800,h:800,bg:null,ecl:[0,0,800]},
+}[k];
+document.body.style.setProperty('--w',S.w+'px');document.body.style.setProperty('--h',S.h+'px');
+let html='';
+if(S.bg)html+=`<img class=f src="${S.bg}"><div class=sky></div>`;
+const [ex,ey,es]=S.ecl;html+=`<img class=ecl src="../logo/veilcast-mark-glow-transparent.svg" style="left:${ex}px;top:${ey}px;width:${es}px">`;
+if(S.lock){const[x,y,s]=S.lock;html+=`<div class=lock style="left:${x}px;top:${y}px;font-size:${s}px"><img src="../logo/veilcast-mark-ondark.svg">Veilcast</div>`}
+if(S.h1){const[t,x,y,s]=S.h1;html+=`<h1 style="left:${x}px;top:${y}px;font-size:${s}px">${t}</h1>`}
+if(S.p){const[t,x,y,s]=S.p;html+=`<p style="left:${x}px;top:${y}px;font-size:${s}px">${t}</p>`}
+document.body.insertAdjacentHTML('beforeend',html);
+</script></body></html>

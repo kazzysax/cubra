@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veilcast brand kit</title>
+<meta name="claude:search" content="The Veilcast brand kit: a dark brand guidelines page for a private prediction market. It shows the diamond-ring eclipse logo with its construction grid, the Umbra colour palette, Figtree type scale, a 3D stepped-tile background field, the graded eclipse photo, a motion loop, voice rules, interface mock-ups, social banners and a downloads list. Similar to a company brand book or press kit.">
+<link rel="icon" href="logo/veilcast-favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--night:#08071A;--dusk:#100E26;--block:#16133A;--bevel:#2B2660;--line:#211D4A;--haze:#9893C2;--ink:#F4F2FF;--gold:#FFE14A;--core:#FFF6D6;--violet:#8C7CFF;--deep:#5B4BD6;--ok:#4ADE9B;--no:#FF7A8A;
+--f:Figtree,"Figtree Local",ui-sans-serif,system-ui,sans-serif;--m:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;scroll-behavior:smooth;background:var(--night)}
+body{margin:0;background:var(--night);color:var(--ink);font:16px/1.55 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 0}
+img,video{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+h2{font-weight:300;font-size:clamp(36px,4.6vw,56px);line-height:1.05;letter-spacing:-.03em}
+h3{font-weight:500;font-size:15px;line-height:1.3}
+.lead{color:var(--haze);max-width:34em;margin-top:14px;font-size:17px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+.band{padding:clamp(56px,8vw,112px) 0 0}
+.card{background:var(--dusk);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.cap{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 16px;font-size:13px;color:var(--haze);border-top:1px solid var(--line);flex-wrap:wrap}
+.cap b{font-weight:500;color:var(--ink)}
+.tag{display:inline-flex;gap:6px}.tag a{text-decoration:none;color:var(--haze)}.tag a:hover{color:var(--ink)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border-radius:999px;font:500 15px var(--f);text-decoration:none;border:1px solid transparent;cursor:pointer}
+.pill.p{background:var(--ink);color:var(--night)}
+.pill.g{background:transparent;color:var(--ink);border-color:var(--bevel)}
+.pill:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.grid{display:grid;gap:12px}
+.mono{font-family:var(--m);font-size:13px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--violet);display:inline-block}
+.sealed{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--violet)}
+.note{font-size:13px;color:var(--haze);margin-top:10px}
+/* top bar */
+header{position:sticky;top:0;z-index:20;background:rgba(8,7,26,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:20px;height:64px}
+header .logo img{height:26px;width:auto}
+nav.scroll{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;justify-content:center}
+nav.scroll::-webkit-scrollbar{display:none}
+nav.scroll a{flex:none;text-decoration:none;color:var(--haze);font-size:14px;padding:8px 12px;border-radius:999px}
+nav.scroll a:hover{color:var(--ink)}
+nav.scroll a.on{color:var(--ink);background:var(--block)}
+header .pill{min-height:38px;padding:0 16px;font-size:14px}
+@media(max-width:900px){header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:8px}nav.scroll{order:3;flex-basis:100%;justify-content:flex-start}}
+/* hero */
+.hero{margin:12px;border-radius:28px;position:relative;overflow:hidden;min-height:min(820px,92vh);background:var(--night);border:1px solid var(--line);display:grid}
+.hero>.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--night) 0%,rgba(8,7,26,.55) 34%,rgba(8,7,26,0) 58%);pointer-events:none}
+.hero .ecl{position:absolute;right:4%;top:-2%;width:min(44vw,560px);z-index:1}
+.hero .in{position:relative;z-index:2;padding:clamp(28px,5vw,72px);display:flex;flex-direction:column;justify-content:flex-start;max-width:760px}
+.hero h1{font-weight:300;font-size:clamp(52px,8.4vw,120px);line-height:.98;letter-spacing:-.045em}
+.hero p{color:var(--haze);font-size:18px;max-width:28em;margin-top:22px}
+.hero .cta{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap;align-items:center}
+.hero .meta{font-size:13px;color:var(--haze);margin-left:6px}
+.float{position:absolute;z-index:2;background:rgba(16,14,38,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--bevel);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.f1{right:30%;bottom:9%;width:250px;padding:18px}
+.f2{right:4%;bottom:14%;width:300px;padding:18px}
+.f3{right:12%;bottom:3%;width:330px;display:flex;overflow:hidden;height:54px}
+.f3 i{flex:1}
+@media(max-width:1000px){.hero{min-height:0}.hero .in{order:1}.hero .ecl{order:2;position:relative;right:auto;top:auto;width:min(78vw,460px);justify-self:center;margin:-8% 0 -14%}.float{position:relative;right:auto;bottom:auto}.hero .stack{order:3;display:flex;gap:12px;flex-wrap:wrap;position:relative;z-index:2;padding:0 clamp(28px,5vw,72px) 28px}.f1,.f2,.f3{width:auto;flex:1 1 240px}}
+@media(min-width:1001px){.hero .stack{display:contents}}
+/* logo */
+.lg{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:36px}
+.lg .right{display:grid;gap:12px}
+.stage{display:grid;place-items:center;min-height:200px;padding:28px}
+.stage.light{background:var(--ink)}
+.construct{background:var(--dusk);padding:18px 18px 0}
+.construct svg{width:100%;height:auto;display:block}
+.row4{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.sizes{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;justify-content:center}
+.sizes span{display:block;text-align:center;font-size:12px;color:var(--haze);margin-top:8px}
+.dont .stage{min-height:150px}
+.dont .cap{justify-content:flex-start}
+.dont .cap em{font-style:normal;color:var(--no)}
+@media(max-width:860px){.lg{grid-template-columns:minmax(0,1fr)}.row4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* colour */
+.share{display:flex;height:120px;border-radius:20px;overflow:hidden;margin-top:36px;border:1px solid var(--line)}
+.share div{padding:12px 14px;font-size:13px;display:flex;align-items:flex-end}
+.sw{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:16px}
+.sw .chip{height:110px;border-radius:14px;border:1px solid var(--line)}
+.sw .k{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px}
+.sw .k span{color:var(--haze);font-family:var(--m);font-size:12px}
+.sw p{font-size:13px;color:var(--haze);margin-top:4px;line-height:1.4}
+.sw small{display:block;font-size:12px;color:#6F6A9A;margin-top:4px}
+.sub{font-size:15px;color:var(--haze);margin-top:44px}
+.dd{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:44px;gap:40px;border-top:1px solid var(--line);padding-top:24px}
+.dd ul{margin:10px 0 0;padding:0;list-style:none;color:var(--haze);font-size:15px}
+.dd li{padding:5px 0}
+.dd h3.x{color:var(--no)}
+@media(max-width:980px){.sw{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.sw{grid-template-columns:repeat(2,minmax(0,1fr))}.dd{grid-template-columns:minmax(0,1fr)}}
+/* type */
+.ty{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);margin-top:36px;gap:16px}
+.aa{background:var(--dusk);border:1px solid var(--line);border-radius:20px;padding:28px;display:flex;flex-direction:column;justify-content:space-between;min-height:460px}
+.aa .big{font-weight:300;font-size:clamp(120px,15vw,200px);line-height:.9;letter-spacing:-.04em}
+.aa .w{display:flex;justify-content:space-between;font-size:14px;border-top:1px solid var(--line);padding:10px 0;color:var(--haze)}
+.scale div.r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:baseline;border-top:1px solid var(--line);padding:16px 0}
+.scale .r small{display:block;font-size:12px;color:var(--haze)}
+.scale .r b{font-weight:500;font-size:13px;display:block}
+.scale .r p{overflow-wrap:break-word}
+.rules{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:36px;gap:24px}
+.rules div{border-top:1px solid var(--bevel);padding-top:14px}
+.rules p{color:var(--haze);font-size:14px;margin-top:6px}
+@media(max-width:860px){.ty{grid-template-columns:minmax(0,1fr)}.aa{min-height:0}.rules{grid-template-columns:minmax(0,1fr)}.scale div.r{grid-template-columns:minmax(0,1fr);gap:6px}}
+/* field */
+.fd{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px}
+.fd .side{display:grid;gap:12px}
+.fd img{width:100%;height:100%;object-fit:cover}
+.spec{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:12px}
+.spec div{background:var(--dusk);border:1px solid var(--line);border-radius:14px;padding:14px}
+.spec b{display:block;font-weight:300;font-size:30px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.spec span{font-size:13px;color:var(--haze)}
+@media(max-width:860px){.fd{grid-template-columns:minmax(0,1fr)}.spec{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* photo */
+.ph{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px}
+.ph .side{display:grid;gap:12px;align-content:start}
+.warn{border:1px solid var(--bevel);border-radius:14px;padding:16px;font-size:14px;color:var(--haze)}
+.warn b{color:var(--ink);font-weight:500}
+@media(max-width:860px){.ph{grid-template-columns:minmax(0,1fr)}}
+/* motion */
+.mo{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px}
+.reveal{padding:24px;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.reveal .amt{font-weight:300;font-size:46px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-height:58px;white-space:nowrap}
+.reveal .amt.s{letter-spacing:.06em;color:var(--violet)}
+.reveal button{align-self:flex-start}
+.mrules{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.mrules div{background:var(--dusk);border:1px solid var(--line);border-radius:14px;padding:16px}
+.mrules b{display:block;font-weight:300;font-size:28px;letter-spacing:-.02em}
+.mrules p{font-size:13px;color:var(--haze);margin-top:4px}
+@media(max-width:860px){.mo{grid-template-columns:minmax(0,1fr)}.mrules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* voice */
+.vo{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:36px}
+.vo div{border-top:1px solid var(--bevel);padding-top:14px}
+.vo small{display:block;color:var(--haze);font-size:13px;margin-top:2px}
+.vo q{display:block;font-weight:300;font-size:26px;line-height:1.2;letter-spacing:-.015em;margin-top:18px}
+.say{margin-top:36px}
+.say .h,.say .r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 18px;border-top:1px solid var(--line);font-size:15px}
+.say .h{font-size:13px;color:var(--haze);border-top:0}
+.say .r span:first-child{display:flex;gap:10px;align-items:center}
+.say .r span:first-child::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gold);flex:none}
+.say .r span:last-child{color:var(--haze)}
+@media(max-width:760px){.vo{grid-template-columns:minmax(0,1fr)}}
+/* interface */
+.ui{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:36px;gap:16px}
+.ground{border-radius:24px;padding:clamp(18px,3vw,40px);background:radial-gradient(120% 90% at 85% 0%,#1C1848 0%,var(--dusk) 55%,var(--night) 100%);border:1px solid var(--line);display:grid;gap:14px;align-content:center}
+.mk{background:var(--block);border:1px solid var(--bevel);border-radius:18px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.mk .top{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--haze);align-items:center;flex-wrap:wrap}
+.mk .chip{border:1px solid var(--bevel);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--haze)}
+.mk h4{margin:12px 0 4px;font-weight:400;font-size:20px;line-height:1.3}
+.side2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:16px}
+.side2 button{min-height:48px;border-radius:12px;border:1px solid var(--bevel);background:transparent;color:var(--ink);font:500 15px var(--f);display:flex;align-items:center;justify-content:space-between;padding:0 14px;cursor:pointer}
+.side2 button.yes[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.side2 button.no[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.side2 .yes i{width:8px;height:8px;border-radius:50%;background:var(--gold)}
+.side2 .no i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--ink)}
+.side2 small{color:var(--haze);font-weight:400}
+.field{margin-top:12px;border:1px solid var(--bevel);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.field label{font-size:12px;color:var(--haze);display:block}
+.field input{background:transparent;border:0;color:var(--ink);font:300 26px var(--f);width:100%;padding:0;font-variant-numeric:tabular-nums}
+.field input:focus{outline:none}
+.field:focus-within{border-color:var(--violet)}
+.mk .act{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px}
+.mk .act .pill{width:100%}
+.pub{margin-top:14px;background:var(--dusk);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--haze);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pub b{font-weight:400;color:var(--violet);letter-spacing:.12em}
+.bal .n{font-weight:300;font-size:44px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
+.bal .n small{font-size:16px;color:var(--haze);letter-spacing:0;margin-left:6px}
+.ur{display:grid;align-content:start}
+.ur div{border-top:1px solid var(--line);padding:16px 0}
+.ur p{font-size:14px;color:var(--haze);margin-top:4px}
+@media(max-width:900px){.ui{grid-template-columns:minmax(0,1fr)}}
+/* socials */
+.so{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:36px}
+.so .wide{grid-column:1/-1;position:relative}
+.safe{position:absolute;left:3%;bottom:-6.5%;width:13%;aspect-ratio:1;border:1.5px dashed var(--ink);border-radius:50%;background:rgba(8,7,26,.35)}
+.hdrbox{position:relative;overflow:hidden}
+.av{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;padding:20px}
+.av img{width:120px;height:120px;border-radius:50%}
+@media(max-width:760px){.so{grid-template-columns:minmax(0,1fr)}}
+/* downloads */
+.dl{margin-top:36px}
+.dl .g{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding:16px 0}
+.dl .g h3{font-weight:400;font-size:18px}
+.dl ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 24px}
+.dl li a{display:flex;justify-content:space-between;gap:12px;text-decoration:none;padding:6px 0;font-size:14px;border-bottom:1px solid transparent}
+.dl li a:hover{border-bottom-color:var(--bevel)}
+.dl li span{color:var(--haze);font-variant-numeric:tabular-nums;flex:none}
+@media(max-width:700px){.dl .g{grid-template-columns:minmax(0,1fr)}}
+/* footer */
+footer{margin:clamp(56px,8vw,112px) 12px 12px;border-radius:28px;background:#05040F;border:1px solid var(--line);padding:clamp(28px,5vw,64px)}
+footer .fg{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:32px}
+footer .t{font-weight:300;font-size:30px;line-height:1.15;letter-spacing:-.02em;margin-top:20px;max-width:13em}
+footer h3{color:var(--haze);font-weight:500;font-size:13px}
+footer ul{list-style:none;margin:12px 0 0;padding:0}
+footer li{padding:5px 0}footer li a{text-decoration:none}footer li a:hover{color:var(--gold)}
+footer .base{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--haze);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:860px){footer .fg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}footer .fg>div:first-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Veilcast"><img src="logo/veilcast-lockup-night-transparent.svg" alt="Veilcast" width="77" height="26"></a>
+    <nav class="scroll" id="nav">
+      <a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#field">Field</a><a href="#photo">Photo</a><a href="#motion">Motion</a><a href="#voice">Voice</a><a href="#interface">Interface</a><a href="#socials">Socials</a><a href="#downloads">Downloads</a>
+    </nav>
+    <a class="pill p" href="#downloads">Get the files</a>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <img class="bg" src="web/field-hero.jpg" alt="" fetchpriority="high">
+  <img class="ecl" src="logo/veilcast-mark-glow-transparent.svg" alt="">
+  <div class="in">
+    <h1 id="h1">Veilcast<br>brand kit</h1>
+    <p>The mark, colour, type, field and motion. For anything with our name on it: the app, the site, the posts and the demo video.</p>
+    <div class="cta">
+      <a class="pill p" href="#downloads">Get the files</a>
+      <a class="pill g" href="#logo">Start with the logo</a>
+      <span class="meta" id="meta"></span>
+    </div>
+  </div>
+  <div class="stack">
+    <div class="float f1">
+      <div style="font-weight:300;font-size:64px;line-height:1;letter-spacing:-.04em">Aa</div>
+      <div style="font-size:13px;color:var(--haze);margin-top:10px">Figtree Light, Regular, Medium</div>
+    </div>
+    <div class="float f2">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--haze)">Your position <span class="sealed"><i class="dot"></i>Sealed</span></div>
+      <div style="font-weight:300;font-size:34px;letter-spacing:.08em;color:var(--violet);margin-top:8px">••••••</div>
+      <div style="font-size:13px;color:var(--haze);margin-top:6px">Only your key opens the amount.</div>
+    </div>
+    <div class="float f3" aria-label="Palette strip"><i style="background:#08071A;flex:6"></i><i style="background:#100E26;flex:2"></i><i style="background:#16133A;flex:1.5"></i><i style="background:#F4F2FF;flex:1"></i><i style="background:#8C7CFF;flex:.35"></i><i style="background:#FFE14A;flex:.3"></i></div>
+  </div>
+</section>
+
+<main>
+<!-- LOGO -->
+<section class="band" id="logo"><div class="wrap">
+  <h2>Logo</h2>
+  <p class="lead">A total eclipse at the diamond-ring moment: the moon covers the sun, and one bead of light gets through. Everything sealed, one result revealed. The mark is drawn on a 32-unit tile and pairs with the wordmark in Figtree Medium. Never redraw either.</p>
+  <div class="grid lg">
+    <div class="card">
+      <div class="construct" id="construct"></div>
+      <div class="cap"><span>Built on a 32-unit tile. Bead at 8° above three o'clock, as measured on the reference photo.</span><span>Clear space: one bead (b) on every side</span></div>
+    </div>
+    <div class="right">
+      <div class="card"><div class="stage"><img src="logo/veilcast-lockup-night-transparent.svg" alt="Veilcast lockup on night" style="width:min(300px,80%)"></div><div class="cap"><b>On night</b><span class="tag"><a href="logo/veilcast-lockup-night.svg">SVG</a><a href="logo/veilcast-lockup-night-1882.png">PNG</a></span></div></div>
+      <div class="card"><div class="stage light"><img src="logo/veilcast-lockup-lilac-transparent.svg" alt="Veilcast lockup on lilac white" style="width:min(300px,80%)"></div><div class="cap"><b>On lilac white</b><span class="tag"><a href="logo/veilcast-lockup-lilac.svg">SVG</a><a href="logo/veilcast-lockup-lilac-1882.png">PNG</a></span></div></div>
+    </div>
+  </div>
+  <div class="grid row4">
+    <div class="card"><div class="stage"><img src="logo/veilcast-mark-night.svg" alt="Mark on its night tile" width="112" height="112"></div><div class="cap"><b>Mark</b><span class="tag"><a href="logo/veilcast-mark-night.svg">SVG</a><a href="logo/veilcast-mark-night-1024.png">PNG</a></span></div></div>
+    <div class="card"><div class="stage" style="background:var(--night)"><img src="logo/veilcast-mark-glow-transparent.svg" alt="Glow mark" width="150" height="150"></div><div class="cap"><b>Glow mark</b><span>Hero, avatar, video. Never under 64 px</span></div></div>
+    <div class="card"><div class="stage" style="gap:18px;display:flex;justify-content:center"><img src="logo/veilcast-mark-mono-lilac.svg" alt="One-colour mark, lilac" width="72" height="72"><span style="background:var(--ink);border-radius:14px;padding:8px;display:block"><img src="logo/veilcast-mark-mono-night.svg" alt="One-colour mark, night" width="56" height="56"></span></div><div class="cap"><b>One colour</b><span>Stamps, embossing, partner lists</span></div></div>
+    <div class="card"><div class="stage"><div class="sizes" id="sizes"></div></div><div class="cap"><b>Smallest sizes</b><span>24 px and under use the heavy cut</span></div></div>
+  </div>
+  <div class="grid row4 dont" id="donts"></div>
+</div></section>
+
+<!-- COLOUR -->
+<section class="band" id="colour"><div class="wrap">
+  <h2>Colour</h2>
+  <p class="lead">Umbra. Night and lilac do the work. Yellow is the light from the eclipse: the mark, YES, and focus, at five percent of a screen or under. Violet means sealed and nothing else. Green appears once, when a transaction is confirmed.</p>
+  <div class="share" aria-label="Share of a screen">
+    <div style="flex:60;background:#08071A">Night 60</div>
+    <div style="flex:25;background:#16133A">Dusk and block 25</div>
+    <div style="flex:10;background:#F4F2FF;color:#08071A">Lilac 10</div>
+    <div style="flex:3;background:#8C7CFF;color:#08071A;padding:12px 6px"></div>
+    <div style="flex:2;background:#FFE14A;color:#08071A;padding:12px 6px"></div>
+  </div>
+  <p class="note">The share of any screen. Signals together stay at five percent or under: a dot, a badge, a ring, never a fill behind text.</p>
+  <p class="sub">Neutrals</p>
+  <div class="grid sw" id="neutrals"></div>
+  <p class="sub">Signals</p>
+  <div class="grid sw" id="signals"></div>
+  <div class="grid dd">
+    <div><h3>Do</h3><ul><li>Use violet for a sealed dot, a Sealed badge, a hidden amount.</li><li>Let one lilac pill be the loudest thing on screen.</li><li>Write YES and NO in words beside their colour.</li><li>Keep gold in the sky: the mark, the bead, the eclipse.</li></ul></div>
+    <div><h3 class="x">Don't</h3><ul><li>Fill buttons, panels or headlines with yellow or violet.</li><li>Use violet for NO, links or decoration. It only means sealed.</li><li>Light the tiles with coloured light.</li><li>Use pure black or a neutral grey. Our darks lean violet.</li></ul></div>
+  </div>
+</div></section>
+
+<!-- TYPE -->
+<section class="band" id="type"><div class="wrap">
+  <h2>Type</h2>
+  <p class="lead">One family, Figtree, in three weights. It is free under the SIL Open Font License and close in shape to Aeonik, the paid face Gloam uses: single-storey g, straight-tailed y, open rounds. Large type is light and quiet. Emphasis comes from size and space, not weight.</p>
+  <div class="grid ty">
+    <div class="aa">
+      <div class="big">Aa</div>
+      <div>
+        <div class="w"><span style="font-weight:300;color:var(--ink)">Light 300</span><span>Display, amounts</span></div>
+        <div class="w"><span style="font-weight:400;color:var(--ink)">Regular 400</span><span>Body, titles</span></div>
+        <div class="w"><span style="font-weight:500;color:var(--ink)">Medium 500</span><span>Labels, buttons, wordmark</span></div>
+        <div class="w"><span style="font-family:var(--m);color:var(--ink)">Geist Mono 400</span><span>Ciphertext handles only</span></div>
+      </div>
+    </div>
+    <div class="scale" id="scale"></div>
+  </div>
+  <div class="grid rules">
+    <div><h3>Sentence case</h3><p>Headlines, buttons and labels read like sentences. No title case, no spaced capitals.</p></div>
+    <div><h3>Amounts stay light</h3><p>A balance is the largest thing on screen and the lightest weight, in tabular figures, two decimals.</p></div>
+    <div><h3>Mono means ciphertext</h3><p>Geist Mono marks an encrypted handle or an address. Never an amount, never a heading.</p></div>
+  </div>
+</div></section>
+
+<!-- FIELD -->
+<section class="band" id="field"><div class="wrap">
+  <h2>Field</h2>
+  <p class="lead">A floor of dark tiles, each set one step above or below its neighbour, lit low from the eclipse side. The steps catch the light on their edges and cast short shadows. The floor fades to night before the horizon, leaving the sky for type.</p>
+  <div class="grid fd">
+    <div class="card"><img src="web/field-hero.jpg" alt="Stepped tile field, hero crop"><div class="cap"><b>Hero, 16:9</b><span class="tag"><a href="field/field-hero-1600x900@2x.png">PNG 3200 × 1800</a></span></div></div>
+    <div class="side">
+      <div class="card"><img src="web/field-header.jpg" alt="Stepped tile field, banner crop"><div class="cap"><b>Banner, 3:1</b><span class="tag"><a href="field/field-x-header-1500x500@2x.png">PNG</a></span></div></div>
+      <div class="card"><img src="web/field-square.jpg" alt="Stepped tile field, square crop" style="aspect-ratio:16/10"><div class="cap"><b>Square</b><span class="tag"><a href="field/field-square-1200x1200@2x.png">PNG</a></span></div></div>
+    </div>
+  </div>
+  <div class="spec" id="spec"></div>
+  <p class="note">One field per view. Type sits in the sky, never on the tiles. The tiles take no coloured light: the gold stays in the sky. Rendered in three.js from <span class="mono">brand/v3/_build/blocks.html</span>, so any size can be made again.</p>
+</div></section>
+
+<!-- PHOTO -->
+<section class="band" id="photo"><div class="wrap">
+  <h2>Photo</h2>
+  <p class="lead">The brand photo is a total eclipse in a broken sky, graded to Umbra: shadows to night violet, cloud edges lit gold by the corona. Use it for the hero of the site and the launch thread, one per view.</p>
+  <div class="grid ph">
+    <div class="card"><img src="web/eclipse-umbra.jpg" alt="Total eclipse photo graded to the Umbra palette"><div class="cap"><b>Umbra grade</b><span class="tag"><a href="photo/eclipse-umbra-1476x828.jpg">JPG</a><a href="photo/eclipse-umbra-square-720.jpg">Square</a></span></div></div>
+    <div class="side">
+      <div class="card"><img src="web/eclipse-original.jpg" alt="The reference photo before grading"><div class="cap"><b>Reference, before grade</b></div></div>
+      <div class="warn"><b>Draft use only.</b> The source is 738 × 414 and its owner is unknown. Before launch, replace it with a licensed high-resolution original or a public-domain eclipse image, and run the same grade.</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- MOTION -->
+<section class="band" id="motion"><div class="wrap">
+  <h2>Motion</h2>
+  <p class="lead">Slow and exact. The camera breathes over the field and a thin line of light crosses it, in a six-second loop with no cut. In the product, a sealed value resolves only for its owner, glyph by glyph.</p>
+  <div class="grid mo">
+    <div class="card"><video id="loop" src="motion/veilcast-field-loop-1280x720.mp4" poster="web/field-loop-poster.jpg" autoplay muted loop playsinline aria-label="Field loop video"></video><div class="cap"><b>Field loop, 6 s, 1280 × 720</b><span class="tag"><a href="motion/veilcast-field-loop-1280x720.mp4">MP4</a></span></div></div>
+    <div class="card reveal">
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--haze)">Private balance <span class="sealed" id="rvTag"><i class="dot"></i>Sealed</span></div>
+      <div class="amt s" id="amt">•••••••</div>
+      <button class="pill g" id="rv" type="button">Reveal to owner</button>
+      <p class="note" style="margin:0">Sample amount. The reveal runs 600 ms, left to right.</p>
+    </div>
+  </div>
+  <div class="grid mrules">
+    <div><b>160 ms</b><p>Hover, press, toggle.</p></div>
+    <div><b>600 ms</b><p>Reveal a sealed value. Never on a timer.</p></div>
+    <div><b>6 s</b><p>Field loops. Closed path, no cut.</p></div>
+    <div><b>Ease out</b><p>cubic-bezier(.2, .7, .2, 1). No bounce, no spin.</p></div>
+  </div>
+</div></section>
+
+<!-- VOICE -->
+<section class="band" id="voice"><div class="wrap">
+  <h2>Voice</h2>
+  <p class="lead">Plain, specific, calm. We say what happens to the money and what the public sees, in words a trader would use.</p>
+  <div class="grid vo">
+    <div><h3>Plain</h3><small>Name things by what people recognise.</small><q>Your amount is sealed.</q></div>
+    <div><h3>Specific</h3><small>Real limits, real names, real times.</small><q>Settles when the oracle reports, then pays out in one round.</q></div>
+    <div><h3>Calm</h3><small>No hype, no exclamation marks, no emoji.</small><q>Only your key opens it.</q></div>
+  </div>
+  <div class="card say" id="say"></div>
+  <p class="note">No em dashes. Use a comma, a colon or a full stop.</p>
+</div></section>
+
+<!-- INTERFACE -->
+<section class="band" id="interface"><div class="wrap">
+  <h2>Interface</h2>
+  <p class="lead">The product follows the same rules, so the app and the site feel like one object.</p>
+  <div class="grid ui">
+    <div class="ground">
+      <div class="mk">
+        <div class="top"><span class="chip">Imported market</span><span>Settles Jan 31, by oracle</span></div>
+        <h4>Will BNB close above $900 on Jan 31?</h4>
+        <div style="font-size:13px;color:var(--haze)">Pool sealed until the oracle reports</div>
+        <div class="side2">
+          <button class="yes" type="button" id="sYes" aria-pressed="true"><span style="display:flex;gap:8px;align-items:center"><i></i>Yes</span><small>62¢ ref.</small></button>
+          <button class="no" type="button" id="sNo" aria-pressed="false"><span style="display:flex;gap:8px;align-items:center"><i></i>No</span><small>38¢ ref.</small></button>
+        </div>
+        <div class="field"><div style="flex:1"><label for="amtIn">Amount, sealed on submit</label><input id="amtIn" inputmode="decimal" value="250.00"></div><span style="color:var(--haze);font-size:14px">USDC</span></div>
+        <div class="act"><button class="pill p" type="button">Place private position</button><button class="pill g" type="button">Cancel</button></div>
+        <div class="pub"><span>The public sees</span><span>a profile took a position <b>••••••</b></span></div>
+      </div>
+      <div class="mk bal">
+        <div class="top"><span>Private balance</span><span class="sealed"><i class="dot"></i>Only you</span></div>
+        <div class="n">1,250.00<small>USDC</small></div>
+        <div class="pub"><span>The public sees</span><b>••••••••</b></div>
+        <div class="act"><button class="pill p" type="button">Add funds privately</button><button class="pill g" type="button">Cash out</button></div>
+      </div>
+      <p class="note" style="margin:0">Sample market, prices and amounts.</p>
+    </div>
+    <div class="ur" id="urules"></div>
+  </div>
+</div></section>
+
+<!-- SOCIALS -->
+<section class="band" id="socials"><div class="wrap">
+  <h2>Socials</h2>
+  <p class="lead">Every size we post at, with the field behind and the eclipse in the sky. Headline copy is a draft for the launch thread.</p>
+  <div class="grid so">
+    <div class="card wide"><div class="hdrbox"><img src="web/x-header.jpg" alt="X header banner"><span class="safe" title="Avatar overlap"></span></div><div class="cap"><b>X header, 1500 × 500</b><span>Dashed circle: the avatar covers this corner. Keep it empty.</span><span class="tag"><a href="socials/veilcast-x-header-1500x500@2x.png">PNG @2x</a></span></div></div>
+    <div class="card"><img src="web/x-post.jpg" alt="X post image"><div class="cap"><b>X post, 1600 × 900</b><span class="tag"><a href="socials/veilcast-x-post-1600x900@2x.png">PNG @2x</a></span></div></div>
+    <div class="card"><img src="web/og-cover.jpg" alt="Link preview cover"><div class="cap"><b>Link preview, 1200 × 630</b><span class="tag"><a href="socials/veilcast-og-cover-1200x630@2x.png">PNG @2x</a></span></div></div>
+    <div class="card wide av"><img src="web/avatar.jpg" alt="Avatar"><div><h3>Avatar, 800 × 800</h3><p class="note" style="margin-top:4px">The glow mark on night. Platforms crop it to a circle, so the bead sits well inside the edge.</p><span class="tag" style="margin-top:8px"><a href="socials/veilcast-avatar-800.png">PNG</a></span></div></div>
+  </div>
+</div></section>
+
+<!-- DOWNLOADS -->
+<section class="band" id="downloads"><div class="wrap">
+  <h2>Downloads</h2>
+  <p class="lead">Every file opens in a new tab; save it from there. The same files live in the repo under <span class="mono">brand/v3</span>.</p>
+  <div class="dl" id="dl"></div>
+  <div class="dl"><div class="g"><h3>Fonts</h3><ul><li><a href="https://fonts.google.com/specimen/Figtree" target="_blank" rel="noopener">Figtree, Google Fonts<span>OFL</span></a></li><li><a href="https://fonts.google.com/specimen/Geist+Mono" target="_blank" rel="noopener">Geist Mono, Google Fonts<span>OFL</span></a></li></ul></div></div>
+</div></section>
+</main>
+
+<footer>
+  <div class="fg">
+    <div><img src="logo/veilcast-lockup-night-transparent.svg" alt="Veilcast" style="height:34px;width:auto"><p class="t">Private prediction markets on BNB Chain.</p></div>
+    <div><h3>Brand</h3><ul><li><a href="#logo">Logo</a></li><li><a href="#colour">Colour</a></li><li><a href="#type">Type</a></li><li><a href="#field">Field</a></li></ul></div>
+    <div><h3>Media</h3><ul><li><a href="#photo">Photo</a></li><li><a href="#motion">Motion</a></li><li><a href="#socials">Socials</a></li><li><a href="#downloads">Downloads</a></li></ul></div>
+    <div><h3>Writing and product</h3><ul><li><a href="#voice">Voice</a></li><li><a href="#interface">Interface</a></li></ul></div>
+  </div>
+  <div class="base"><span>Brand kit v0.3, draft, 21 Dec 2026</span><span>Fonts: Figtree and Geist Mono, SIL Open Font License</span></div>
+</footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const C = 16, R = 11, r = 8.6, A = 8 * Math.PI / 180, mid = (R + r) / 2 + 0.15;
+const bx = C + mid * Math.cos(A), by = C - mid * Math.sin(A);
+const glint = (x, y) => `M${x - 4.6},${y} L${x},${y - 0.8} L${x + 5.4},${y} L${x},${y + 0.8}Z`;
+function mark(o = {}) {
+  const ring = o.ring || '#FFE14A', core = o.core || '#FFF6D6', moon = o.moon || '#08071A';
+  const a = (o.angle ?? 8) * Math.PI / 180, x = C + mid * Math.cos(a), y = C - mid * Math.sin(a);
+  if (o.small) {
+    const sx = C + 9.6 * Math.cos(A), sy = C - 9.6 * Math.sin(A);
+    return `<circle cx="${C}" cy="${C}" r="${R + .6}" fill="${ring}"/><circle cx="${C}" cy="${C}" r="${R - 2.6}" fill="${moon}"/><circle cx="${sx}" cy="${sy}" r="3.3" fill="${core}"/>`;
+  }
+  return `<circle cx="${C}" cy="${C}" r="${R}" fill="${ring}"/><circle cx="${C}" cy="${C}" r="${r}" fill="${moon}"/><path d="${glint(x, y)}" fill="${core}"/><circle cx="${x}" cy="${y}" r="2.7" fill="${core}"/>`;
+}
+const svg = (body, w, h = w, extra = '') => `<svg viewBox="0 0 32 32" width="${w}" height="${h}" ${extra}>${body}</svg>`;
+
+// construction drawing
+{
+  const b = 5.4, L = '#3A347A', T = '#9893C2', g = [];
+  for (let i = 0; i <= 32; i += 2) g.push(`<line x1="${i}" y1="0" x2="${i}" y2="32" stroke="#1E1A44" stroke-width=".06"/><line x1="0" y1="${i}" x2="32" y2="${i}" stroke="#1E1A44" stroke-width=".06"/>`);
+  const t = (x, y, s, a = 'middle') => `<text x="${x}" y="${y}" fill="${T}" font-size="1.25" font-family="Figtree,sans-serif" text-anchor="${a}">${s}</text>`;
+  const ax = C + 6 * Math.cos(A), ay = C - 6 * Math.sin(A);
+  $('construct').innerHTML = `<svg viewBox="-7 -7 46 46" role="img" aria-label="Logo construction on a 32-unit grid">
+    <rect x="-${b}" y="-${b}" width="${32 + 2 * b}" height="${32 + 2 * b}" fill="none" stroke="${L}" stroke-width=".08" stroke-dasharray=".5 .4"/>
+    <rect x="-${b}" y="-${b}" width="${b}" height="${b}" fill="#1A1740"/>${t(-b / 2, -b / 2 + .4, 'b')}
+    <rect x="32" y="32" width="${b}" height="${b}" fill="#1A1740"/>${t(32 + b / 2, 32 + b / 2 + .4, 'b')}
+    <rect x="0" y="0" width="32" height="32" fill="#0B0A20" stroke="${L}" stroke-width=".08"/>${g.join('')}
+    <g opacity=".95">${mark()}</g>
+    <circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#8C7CFF" stroke-width=".07" stroke-dasharray=".35 .3"/>
+    <circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="#8C7CFF" stroke-width=".07" stroke-dasharray=".35 .3"/>
+    <circle cx="${C}" cy="${C}" r=".22" fill="#8C7CFF"/>
+    <line x1="${C}" y1="${C}" x2="${C - R * Math.cos(Math.PI / 4)}" y2="${C + R * Math.sin(Math.PI / 4)}" stroke="#8C7CFF" stroke-width=".07"/>${t(C - R * .7071 - .5, C + R * .7071 + 1.2, 'R 11', 'end')}
+    <line x1="${C}" y1="${C}" x2="${C - r}" y2="${C}" stroke="#8C7CFF" stroke-width=".07"/>${t(C - 4.3, C - .6, 'r 8.6')}
+    <line x1="${C}" y1="${C}" x2="${C + 14}" y2="${C}" stroke="${L}" stroke-width=".07" stroke-dasharray=".3 .3"/>
+    <line x1="${C}" y1="${C}" x2="${bx}" y2="${by}" stroke="#8C7CFF" stroke-width=".07"/>
+    <path d="M${C + 6},${C} A6 6 0 0 0 ${ax},${ay}" fill="none" stroke="#FFE14A" stroke-width=".09"/>${t(C + 6.4, C + 1.7, '8°', 'start')}
+    <line x1="${C}" y1="${C - R}" x2="${C}" y2="${C - r}" stroke="#FFE14A" stroke-width=".09"/>${t(C + 1, C - R - .7, '2.4', 'start')}
+    <circle cx="${bx}" cy="${by}" r="2.7" fill="none" stroke="#8C7CFF" stroke-width=".07" stroke-dasharray=".3 .25"/>${t(bx + 2.2, by - 3.6, 'bead 2.7')}
+    <line x1="${bx + 5.4}" y1="${by + .9}" x2="${bx + 5.4}" y2="${by + 5.2}" stroke="#8C7CFF" stroke-width=".06"/>${t(bx + 5.4, by + 6.6, 'glint 10 × 1.6', 'end')}
+    <line x1="${C - R}" y1="30" x2="${C + R}" y2="30" stroke="${T}" stroke-width=".07"/><line x1="${C - R}" y1="29.5" x2="${C - R}" y2="30.5" stroke="${T}" stroke-width=".07"/><line x1="${C + R}" y1="29.5" x2="${C + R}" y2="30.5" stroke="${T}" stroke-width=".07"/>${t(C, 31.6, '22')}
+    ${t(16, 36.3, '32')}
+  </svg>`;
+}
+$('sizes').innerHTML = [[16, 1], [24, 1], [32, 0], [48, 0]].map(([s, sm]) => `<div><div style="background:#08071A;border-radius:${s * .23}px;line-height:0">${svg(mark({ small: !!sm }), s)}</div><span>${s}</span></div>`).join('');
+const donts = [
+  ['recolour the ring', svg(mark({ ring: '#8C7CFF' }), 96)],
+  ['stretch or squash it', svg(mark(), 132, 84, 'preserveAspectRatio="none"')],
+  ['add glows to the flat mark', svg(mark(), 96, 96, 'style="filter:drop-shadow(0 0 10px #FFE14A) drop-shadow(0 0 20px #FFE14A)"')],
+  ['move the bead', svg(mark({ angle: 90 }), 96)],
+];
+$('donts').innerHTML = donts.map(([t, s]) => `<div class="card"><div class="stage">${s}</div><div class="cap"><span><em>Don't</em> ${t}</span></div></div>`).join('');
+
+// colour
+const sw = (list) => list.map(([n, h, role, rgb]) => `<div><div class="chip" style="background:${h}"></div><div class="k">${n}<span>${h}</span></div><p>${role}</p><small>RGB ${rgb}</small></div>`).join('');
+$('neutrals').innerHTML = sw([
+  ['Night', '#08071A', 'The ground. Page, field, moon.', '8 7 26'],
+  ['Dusk', '#100E26', 'Raised panels, footer, inputs.', '16 14 38'],
+  ['Block', '#16133A', 'Cards and tiles.', '22 19 58'],
+  ['Bevel', '#2B2660', 'Hairlines and borders.', '43 38 96'],
+  ['Haze', '#9893C2', 'Secondary text.', '152 147 194'],
+  ['Lilac white', '#F4F2FF', 'Type and the one primary button.', '244 242 255'],
+]);
+$('signals').innerHTML = sw([
+  ['Corona', '#FFE14A', 'The mark, YES, focus rings.', '255 225 74'],
+  ['Corona core', '#FFF6D6', 'The bead and glint. Never type.', '255 246 214'],
+  ['Umbra violet', '#8C7CFF', 'Sealed. An encrypted value.', '140 124 255'],
+  ['Deep violet', '#5B4BD6', 'Sealed, on light grounds.', '91 75 214'],
+  ['Verified', '#4ADE9B', 'Confirmed on chain. Nothing else.', '74 222 155'],
+]);
+
+// type scale
+const scale = [
+  ['Display XL', 'Light 300, 88 / 1.0, −3.5%', 'Private markets', 'font-weight:300;font-size:min(88px,11vw);line-height:1;letter-spacing:-.035em'],
+  ['Display L', 'Light 300, 56 / 1.05, −3%', 'Size sealed, wallet unseen', 'font-weight:300;font-size:min(56px,8vw);line-height:1.05;letter-spacing:-.03em'],
+  ['Display M', 'Light 300, 40 / 1.1, −2%', 'Your private balance', 'font-weight:300;font-size:min(40px,7vw);line-height:1.1;letter-spacing:-.02em'],
+  ['Title', 'Regular 400, 20 / 1.3', 'Will BNB close above $900 on Jan 31?', 'font-size:20px;line-height:1.3'],
+  ['Body', 'Regular 400, 16 / 1.55', 'Your amount is sealed in your browser before it leaves. The market records that a position exists, never its size.', 'font-size:16px;color:#C9C5EA'],
+  ['Label', 'Medium 500, 13 / 1.3', 'Sealed position', 'font-weight:500;font-size:13px'],
+  ['Cipher', 'Geist Mono 400, 13', '0x5a1c…9f3e · euint64 handle', 'font-family:var(--m);font-size:13px;color:#8C7CFF'],
+];
+$('scale').innerHTML = scale.map(([n, s, t, st]) => `<div class="r"><div><b>${n}</b><small>${s}</small></div><p style="${st}">${t}</p></div>`).join('');
+
+// field spec
+$('spec').innerHTML = [['1.0', 'Tile'], ['0.075', 'Gap'], ['0.12', 'One step'], ['28°', 'Grid turn'], ['3.6', 'Camera height'], ['0.06', 'Fog to night']]
+  .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+
+// voice
+const say = [['Private position', 'Encrypted bet, FHE ciphertext'], ['Sealed', 'Encrypted, masked, hidden'], ['Add funds privately', 'Shield, wrap to cUSDC'], ['Cash out', 'Unshield, unwrap'], ['Stealth withdrawal', 'Split unshield across rounds'], ['Fresh-address withdrawal', 'Withdraw to a new EOA'], ['Profile', 'Pseudonymous account'], ['Only you', 'ACL-permitted decryptor'], ['Settles', 'Resolves via oracle callback']];
+$('say').innerHTML = `<div class="h"><span>We say</span><span>Instead of</span></div>` + say.map(([a, b]) => `<div class="r"><span>${a}</span><span>${b}</span></div>`).join('');
+
+// interface rules
+$('urules').innerHTML = [
+  ['One primary action', 'A single lilac pill per screen. Everything else is a ghost pill or a quiet link.'],
+  ['Sealed amounts are dots', 'A short row of violet dots, never black bars or blur. It reads as sealed, not broken.'],
+  ['Sealed is a violet dot and a word', 'Sealed, Only you. Always with the label.'],
+  ['YES is gold, NO is an outline', 'Both carry the word. Colour never stands alone for a side.'],
+  ['Say what the public sees', 'Every form that seals a value shows the public view under it.'],
+  ['Two decimals', 'Amounts show two places, cut down, never rounded up.'],
+].map(([h, p]) => `<div><h3>${h}</h3><p>${p}</p></div>`).join('');
+
+// downloads
+const files=[['Logo','logo/veilcast-mark-night.svg',369],['Logo','logo/veilcast-mark-ondark.svg',315],['Logo','logo/veilcast-mark-onlight.svg',315],['Logo','logo/veilcast-mark-mono-lilac.svg',315],['Logo','logo/veilcast-mark-mono-night.svg',315],['Logo','logo/veilcast-favicon.svg',282],['Logo','logo/veilcast-mark-glow.svg',4751],['Logo','logo/veilcast-mark-glow-transparent.svg',4692],['Logo','logo/veilcast-lockup-night.svg',6788],['Logo','logo/veilcast-lockup-lilac.svg',6788],['Logo','logo/veilcast-lockup-night-transparent.svg',6740],['Logo','logo/veilcast-lockup-lilac-transparent.svg',6740],['Logo','logo/veilcast-wordmark-lilac.svg',6477],['Logo','logo/veilcast-wordmark-night.svg',6477],['Logo','logo/veilcast-mark-night-1024.png',73237],['Logo','logo/veilcast-mark-glow-1024.png',604801],['Logo','logo/veilcast-mark-glow-transparent-1024.png',1026266],['Logo','logo/veilcast-mark-ondark-1024.png',61066],['Logo','logo/veilcast-mark-onlight-1024.png',60585],['Logo','logo/veilcast-favicon-64.png',2835],['Logo','logo/veilcast-lockup-night-1882.png',86386],['Logo','logo/veilcast-lockup-lilac-1882.png',85125],['Logo','logo/veilcast-lockup-night-transparent-1882.png',84329],['Field','field/field-cover-1200x630@2x.png',1094838],['Field','field/field-hero-1600x900@2x.png',1752568],['Field','field/field-square-1200x1200@2x.png',2096583],['Field','field/field-x-header-1500x500@2x.png',1102986],['Motion','motion/veilcast-field-loop-1280x720.mp4',747323],['Photo','photo/eclipse-umbra-1476x828.jpg',91769],['Photo','photo/eclipse-umbra-hero-1200x675.jpg',74479],['Photo','photo/eclipse-umbra-square-720.jpg',57196],['Socials','socials/veilcast-avatar-800.png',386929],['Socials','socials/veilcast-og-cover-1200x630@2x.png',1472366],['Socials','socials/veilcast-x-header-1500x500@2x.png',1413417],['Socials','socials/veilcast-x-post-1600x900@2x.png',2355451]];
+const kb = (n) => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+const groups = [...new Set(files.map((f) => f[0]))];
+$('dl').innerHTML = groups.map((g) => `<div class="g"><h3>${g}</h3><ul>${files.filter((f) => f[0] === g).map(([, p, s]) => `<li><a href="${p}" target="_blank" rel="noopener">${p.split('/').pop()}<span>${kb(s)}</span></a></li>`).join('')}</ul></div>`).join('');
+const total = files.reduce((a, f) => a + f[2], 0);
+$('meta').textContent = `${files.length} files, about ${Math.round(total / 1e6)} MB`;
+
+// section highlight
+const links = [...document.querySelectorAll('#nav a')];
+const navObs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.hash === '#' + e.target.id)); }), { rootMargin: '-40% 0px -55% 0px' });
+links.forEach((a) => { const s = document.querySelector(a.hash); if (s) navObs.observe(s); });
+
+// motion: scramble reveal (off under reduced motion)
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const glyphs = '▚▞▖▗▘▝◆◇⋄∙';
+function scramble(el, text, ms, done) {
+  if (still) { el.textContent = text; done && done(); return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / ms), n = Math.floor(k * text.length);
+    el.textContent = text.slice(0, n) + [...text.slice(n)].map((c) => c === ' ' || c === '\n' ? c : glyphs[(Math.random() * glyphs.length) | 0]).join('');
+    if (k < 1) requestAnimationFrame(step); else { el.textContent = text; done && done(); }
+  };
+  requestAnimationFrame(step);
+}
+let open = false;
+$('rv').addEventListener('click', () => {
+  open = !open; const amt = $('amt');
+  amt.classList.toggle('s', !open);
+  $('rv').textContent = open ? 'Seal again' : 'Reveal to owner';
+  $('rvTag').innerHTML = open ? '<i class="dot"></i>Only you' : '<i class="dot"></i>Sealed';
+  if (open) scramble(amt, '1,250.00 USDC', 600); else amt.textContent = '•••••••';
+});
+// hero headline resolves once, like a sealed value opening
+if (!still) {
+  const h = $('h1'), lines = ['Veilcast', 'brand kit'], t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / 900);
+    h.innerHTML = lines.map((l) => { const n = Math.floor(k * l.length); return l.slice(0, n) + [...l.slice(n)].map((c) => c === ' ' ? c : glyphs[(Math.random() * glyphs.length) | 0]).join(''); }).join('<br>');
+    if (k < 1) requestAnimationFrame(step); else h.innerHTML = 'Veilcast<br>brand kit';
+  };
+  requestAnimationFrame(step);
+  $('loop').play?.().catch(() => {});
+} else { $('loop').removeAttribute('autoplay'); $('loop').pause(); $('loop').controls = true; }
+
+// side toggle in the market mock
+['sYes', 'sNo'].forEach((id) => $(id).addEventListener('click', () => { $('sYes').setAttribute('aria-pressed', id === 'sYes'); $('sNo').setAttribute('aria-pressed', id === 'sNo'); }));
+}
+</script>
+</body>
+</html>
