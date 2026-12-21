@@ -3,387 +3,634 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cubra logo and colour options</title>
-<meta name="claude:search" content="Cubra logo and colour options: the supplied eclipse-and-star logo rebuilt as clean vector geometry, with its construction, small sizes, mono versions and wordmark lockups, plus four colour palette directions (Totality, Noir and Brass, Midnight, Umbra and Gold) each shown on the stepped block field with swatches, a market card and contrast checks, for the founder to choose one. Cubra is a private prediction market on BNB Chain built with Zama FHE.">
+<title>Cubra brand kit</title>
+<meta name="claude:search" content="The Cubra brand kit: a dark brand guidelines page for Cubra, a private prediction market on BNB Chain built with Zama FHE. It shows the eclipse-ring-and-gold-star logo with its construction, the Midnight colour palette (blue-black, frost white, star gold, ice blue for sealed values), Figtree type scale, a 3D stepped-tile background field, Midnight-graded eclipse pictures, a motion loop, voice rules, interface mock-ups, social banners and a downloads list. Similar to a company brand book or press kit.">
 <link rel="icon" href="logo/cubra-favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#060607;--s1:#0E0E10;--s2:#151518;--s3:#1E1E22;--line:#26262B;--mut:#8D8D96;--ink:#F5F4F0;--gold:#F6B414;
---f:Figtree,ui-sans-serif,system-ui,sans-serif;--m:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root{color-scheme:dark;--night:#05070D;--s1:#0B1020;--s2:#11182D;--s3:#18213C;--line:#1E2945;--steel:#8792AE;--frost:#EEF2FA;--gold:#F6B414;--deep:#F39C08;--ice:#8EC5FF;--yes:#3FD28B;--no:#F2615E;
+--f:Figtree,ui-sans-serif,system-ui,sans-serif;--m:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--ease:cubic-bezier(.2,.7,.2,1)}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px;scroll-behavior:smooth;background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
-img{max-width:100%;display:block}
+html{scroll-padding-top:76px;scroll-behavior:smooth;background:var(--night)}
+body{margin:0;background:var(--night);color:var(--frost);font:16px/1.55 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img,video,svg{max-width:100%;display:block}
 a{color:inherit}
 h1,h2,h3,p{margin:0}
-.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
-.eyebrow{font:500 12px/1 var(--m);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);display:flex;gap:12px;align-items:center}
-.eyebrow b{color:var(--gold);font-weight:500}
-h2{font-weight:300;font-size:clamp(34px,4.4vw,54px);line-height:1.05;letter-spacing:-.03em;margin-top:18px}
+h2{font-weight:300;font-size:clamp(36px,4.6vw,56px);line-height:1.05;letter-spacing:-.03em}
 h3{font-weight:500;font-size:15px;line-height:1.3}
-.lead{color:var(--mut);max-width:36em;margin-top:14px;font-size:17px}
-.mono{font-family:var(--m)}
-section{padding:112px 0 0}
-.panel{background:var(--s1);border:1px solid var(--line);border-radius:18px}
-
+.kick{font:500 12px/1 var(--m);letter-spacing:.14em;text-transform:uppercase;color:var(--steel);display:flex;gap:12px;margin-bottom:18px}
+.kick b{color:var(--gold);font-weight:500}
+.lead{color:var(--steel);max-width:36em;margin-top:14px;font-size:17px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+.band{padding:clamp(64px,9vw,128px) 0 0}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.cap{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 16px;font-size:13px;color:var(--steel);border-top:1px solid var(--line);flex-wrap:wrap}
+.cap b{font-weight:500;color:var(--frost)}
+.tag{display:inline-flex;gap:10px}.tag a{text-decoration:none;color:var(--steel)}.tag a:hover{color:var(--frost)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border-radius:999px;font:500 15px var(--f);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .16s var(--ease),border-color .16s var(--ease)}
+.pill.p{background:var(--gold);color:var(--night)}
+.pill.p:hover{background:#FFC633}
+.pill.g{background:transparent;color:var(--frost);border-color:var(--line)}
+.pill.g:hover{border-color:#34446E;background:var(--s2)}
+.pill:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.grid{display:grid;gap:12px}
+.mono{font-family:var(--m);font-size:13px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ice);display:inline-block}
+.sealed{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--ice)}
+.note{font-size:13px;color:var(--steel);margin-top:12px}
 /* top bar */
-.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;align-items:center;gap:28px;height:60px}
-.top .lk{height:30px;width:auto;flex:none;display:block}
-.top nav{display:flex;gap:22px;font-size:14px;color:var(--mut);margin-left:auto}
-.top nav a{text-decoration:none}.top nav a:hover{color:var(--ink)}
-.pill{font:500 11px/1 var(--m);letter-spacing:.08em;text-transform:uppercase;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);color:var(--gold);padding:8px 10px;border-radius:99px;white-space:nowrap}
-
+header{position:sticky;top:0;z-index:20;background:rgba(5,7,13,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:20px;height:64px}
+header .logo svg{height:30px;width:auto}
+nav.scroll{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;justify-content:center}
+nav.scroll::-webkit-scrollbar{display:none}
+nav.scroll a{flex:none;text-decoration:none;color:var(--steel);font-size:14px;padding:8px 12px;border-radius:999px}
+nav.scroll a:hover{color:var(--frost)}
+nav.scroll a.on{color:var(--frost);background:var(--s2)}
+header .pill{min-height:38px;padding:0 16px;font-size:14px}
+@media(max-width:900px){header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:8px}nav.scroll{order:3;flex-basis:100%;justify-content:flex-start}}
 /* hero */
-.hero{position:relative;padding:96px 0 40px;overflow:hidden}
-.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
-.hero h1{font-weight:300;font-size:clamp(48px,7vw,96px);line-height:.98;letter-spacing:-.045em}
-.hero h1 em{font-style:normal;color:var(--mut)}
-.hero .lead{font-size:19px}
-.hero .bigmark{position:relative;aspect-ratio:1;max-width:520px;width:100%;justify-self:end}
-.hero .bigmark::before{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(closest-side,rgba(246,180,20,.10),rgba(246,180,20,.03) 55%,transparent);filter:blur(10px)}
-.hero .bigmark svg{position:relative;width:100%;height:100%}
-.facts{display:flex;gap:28px;flex-wrap:wrap;margin-top:34px;font-size:14px;color:var(--mut)}
-.facts div b{display:block;color:var(--ink);font-weight:500;font-size:15px}
-
+.hero{margin:12px;border-radius:28px;position:relative;overflow:hidden;min-height:min(840px,92vh);background:var(--night);border:1px solid var(--line);display:grid}
+.hero>.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--night) 0%,rgba(5,7,13,.55) 34%,rgba(5,7,13,0) 58%);pointer-events:none}
+.hero .ecl{position:absolute;right:3%;top:-4%;width:min(46vw,600px);z-index:1}
+.hero .in{position:relative;z-index:2;padding:clamp(28px,5vw,72px);display:flex;flex-direction:column;justify-content:flex-start;max-width:760px}
+.hero h1{font-weight:300;font-size:clamp(52px,8.4vw,120px);line-height:.98;letter-spacing:-.045em}
+.hero p{color:var(--steel);font-size:18px;max-width:28em;margin-top:22px}
+.hero .cta{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap;align-items:center}
+.hero .meta{font-size:13px;color:var(--steel);margin-left:6px}
+.float{position:absolute;z-index:2;background:rgba(11,16,32,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.f1{right:31%;bottom:9%;width:250px;padding:18px}
+.f2{right:4%;bottom:14%;width:300px;padding:18px}
+.f3{right:13%;bottom:3%;width:330px;display:flex;overflow:hidden;height:54px}
+.f3 i{flex:1}
+@media(max-width:1000px){.hero{min-height:0}.hero .in{order:1}.hero .ecl{order:2;position:relative;right:auto;top:auto;width:min(80vw,460px);justify-self:center;margin:-6% 0 -12%}.float{position:relative;right:auto;bottom:auto}.hero .stack{order:3;display:flex;gap:12px;flex-wrap:wrap;position:relative;z-index:2;padding:0 clamp(28px,5vw,72px) 28px}.f1,.f2,.f3{width:auto;flex:1 1 240px}}
+@media(min-width:1001px){.hero .stack{display:contents}}
 /* logo */
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px}
-.cmp{padding:22px;display:flex;flex-direction:column;gap:16px}
-.cmp .art{background:#000;border-radius:12px;aspect-ratio:1;display:grid;place-items:center;overflow:hidden}
-.cmp .art img,.cmp .art svg{width:100%;height:100%;object-fit:cover}
-.cap{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mut)}
-.cap b{color:var(--ink);font-weight:500}
-.construct{margin-top:16px;display:grid;grid-template-columns:1.15fr .85fr;gap:0;overflow:hidden}
-.construct .draw{background:#000;padding:20px;border-right:1px solid var(--line)}
-.construct .draw svg{width:100%;height:auto;display:block}
-.rules{padding:28px;display:flex;flex-direction:column;gap:0}
-.rules .r{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:14px 0;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
-.rules .r:first-of-type{border-top:0}
-.rules .r i{font:500 12px/1.6 var(--m);font-style:normal;color:var(--gold)}
-.rules .r b{color:var(--ink);font-weight:500}
-.sizes{margin-top:16px;padding:28px;display:flex;align-items:flex-end;gap:clamp(14px,3vw,40px);flex-wrap:wrap;background:#000}
-.sizes figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px}
-.sizes figcaption{font:400 11px/1 var(--m);color:var(--mut)}
-.variants{margin-top:16px;display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
-.variants figure{margin:0}
-.variants .t{aspect-ratio:1;border-radius:14px;display:grid;place-items:center;border:1px solid var(--line)}
-.variants .t svg{width:62%;height:62%}
-.variants figcaption{font-size:13px;color:var(--mut);margin-top:10px}
-.variants figcaption b{display:block;color:var(--ink);font-weight:500}
-.lockups{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.lockups .t{border-radius:14px;border:1px solid var(--line);padding:clamp(28px,5vw,56px);display:grid;place-items:center}
-.lockups svg{width:100%;max-width:380px;height:auto}
-
-/* palettes */
-.opt{margin-top:56px}
-.opt-h{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:18px}
-.opt-h .L{font:500 13px/1 var(--m);width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none}
-.opt-h h3{font-weight:400;font-size:clamp(26px,3vw,36px);letter-spacing:-.025em}
-.opt-h p{color:var(--mut);font-size:15px;flex-basis:100%;margin-left:52px;margin-top:-6px}
-.stage{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/8.2;min-height:420px}
-.stage img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%}
-.stage .veil{position:absolute;inset:0}
-.stage .in{position:relative;height:100%;display:flex;flex-direction:column;padding:clamp(22px,3.4vw,40px)}
-.stage .bar{display:flex;align-items:center;gap:18px}
-.stage .bar svg{height:34px;width:auto}
-.stage .bar nav{margin-left:auto;display:flex;gap:20px;font-size:13px}
-.stage .bar .cw{font:500 12px/1 var(--f);padding:9px 14px;border-radius:99px}
-.stage .copy{margin-top:auto;max-width:600px}
-.stage .copy h4{margin:0;font-weight:300;font-size:clamp(34px,4.6vw,62px);line-height:1;letter-spacing:-.04em}
-.stage .copy p{margin-top:14px;font-size:16px;max-width:30em}
-.stage .ctas{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
-.btn{font:500 14px/1 var(--f);padding:13px 18px;border-radius:10px;border:1px solid transparent;white-space:nowrap}
-.kit{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-top:16px}
-.sw{padding:22px;border-radius:18px;border:1px solid}
-.share{display:flex;height:40px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.sharecap{display:flex;justify-content:space-between;font:400 11px/1 var(--m);margin:9px 0 18px}
-.share span{display:block}
-.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.chip{border-radius:12px;overflow:hidden;border:1px solid}
-.chip .c{height:54px}
-.chip .n{padding:9px 10px 10px;font-size:12px;line-height:1.35}
-.chip .n b{display:block;font-weight:500;font-size:12.5px}
-.chip .n span{font:400 11px/1.3 var(--m);opacity:.75}
-.mood{margin-top:16px;font-size:14px}
-.cr{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
-.cr span{font:400 11px/1 var(--m);padding:7px 8px;border-radius:7px;border:1px solid}
-/* market card mock */
-.mk{border-radius:18px;border:1px solid;padding:20px;display:flex;flex-direction:column;gap:14px;font-size:14px}
-.mk .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.mk .tag{font:500 11px/1 var(--m);letter-spacing:.06em;text-transform:uppercase;padding:6px 8px;border-radius:6px}
-.mk h5{margin:0;font-weight:500;font-size:19px;line-height:1.25;letter-spacing:-.01em}
-.mk .yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mk .yn div{border-radius:10px;padding:12px;text-align:center;font-weight:500;border:1px solid}
-.mk .kv{border-radius:12px;border:1px solid;padding:4px 14px}
-.mk .kv .row{padding:10px 0}
-.mk .kv .row+.row{border-top:1px solid}
-.mk .ct{font:400 13px/1 var(--m);letter-spacing:.02em}
-.mk .who{font-size:12px}
-.mk .go{border-radius:10px;padding:13px;text-align:center;font-weight:500}
-
-/* compare */
-table{width:100%;border-collapse:collapse;margin-top:40px;font-size:14px}
-th,td{text-align:left;padding:16px 14px;border-top:1px solid var(--line);vertical-align:top}
-th{font:500 11px/1.2 var(--m);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);border-top:0}
-td:first-child{color:var(--mut);font-size:13px;width:150px}
-.dots{display:flex;gap:4px}.dots i{width:18px;height:18px;border-radius:5px;display:block;border:1px solid rgba(255,255,255,.08)}
-.pick{margin-top:28px;padding:26px 28px;display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
-.pick .L{font:500 13px/1 var(--m);width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--gold);color:#0A0A0A}
-.pick p{color:var(--mut);font-size:15px;margin-top:6px;max-width:60em}
-.pick p b{color:var(--ink);font-weight:500}
-.docs{margin-top:40px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.docs .panel{padding:26px}
-.docs ul{margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mut)}
-.docs li{padding:10px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}
-.docs li:first-child{border-top:0}
-.docs li code{font:400 12.5px/1.5 var(--m);color:var(--ink)}
-footer{margin-top:120px;border-top:1px solid var(--line);padding:36px 0 48px;color:var(--mut);font-size:13px}
-footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
-footer svg{height:24px;width:auto}
-
-@media (max-width:980px){
- .hero .wrap,.construct,.kit{grid-template-columns:1fr}
- .hero .bigmark{justify-self:center;max-width:380px}
- .construct .draw{border-right:0;border-bottom:1px solid var(--line)}
- .variants{grid-template-columns:repeat(3,1fr)}
- .stage{aspect-ratio:auto;min-height:520px}
-}
-@media (max-width:640px){
- .top nav{display:none}.top .pill{margin-left:auto}
- .grid2,.lockups,.docs{grid-template-columns:1fr}
- .variants{grid-template-columns:repeat(2,1fr)}
- .chips{grid-template-columns:repeat(2,1fr)}
- .stage .bar nav{display:none}
- .opt-h p{margin-left:0}
- .sharecap span:last-child{display:none}
- table{font-size:13px}td:first-child{width:auto}
- .tbl{overflow-x:auto}
-}
+.lg{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:36px}
+.lg .right{display:grid;gap:12px;grid-auto-rows:1fr}
+.lg .right .card,.fd .card{display:flex;flex-direction:column}.lg .right .stage{flex:1}
+.stage{display:grid;place-items:center;min-height:200px;padding:28px}
+.stage.light{background:var(--frost)}
+.construct{background:var(--s1);padding:18px 18px 0}
+.construct svg{width:100%;height:auto}
+.row4{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.sizes{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;justify-content:center}
+.sizes span{display:block;text-align:center;font-size:12px;color:var(--steel);margin-top:8px}
+.dont .stage{min-height:150px}
+.dont .cap{justify-content:flex-start}
+.dont .cap em{font-style:normal;color:var(--no)}
+.lrules{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.lrules div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:16px}
+.lrules b{display:block;font-weight:300;font-size:26px;letter-spacing:-.02em}
+.lrules p{font-size:13px;color:var(--steel);margin-top:4px}
+@media(max-width:860px){.lg{grid-template-columns:minmax(0,1fr)}.row4,.lrules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* colour */
+.share{display:flex;height:120px;border-radius:20px;overflow:hidden;margin-top:36px;border:1px solid var(--line)}
+.share div{padding:12px 14px;font-size:13px;display:flex;align-items:flex-end;white-space:nowrap;overflow:hidden}
+.sw{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:16px}
+.sw .chip{height:110px;border-radius:14px;border:1px solid var(--line)}
+.sw .k{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px}
+.sw .k span{color:var(--steel);font-family:var(--m);font-size:12px}
+.sw p{font-size:13px;color:var(--steel);margin-top:4px;line-height:1.4}
+.sw small{display:block;font-size:12px;color:#5E6A88;margin-top:4px}
+.sub{font-size:15px;color:var(--steel);margin-top:44px}
+.dd{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:44px;gap:40px;border-top:1px solid var(--line);padding-top:24px}
+.dd ul{margin:10px 0 0;padding:0;list-style:none;color:var(--steel);font-size:15px}
+.dd li{padding:5px 0}
+.dd h3.x{color:var(--no)}
+.contrast{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.contrast span{font:400 12px/1 var(--m);padding:8px 10px;border-radius:8px;border:1px solid var(--line);color:var(--steel)}
+.contrast b{font-weight:500;color:var(--frost)}
+@media(max-width:980px){.sw{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.sw{grid-template-columns:repeat(2,minmax(0,1fr))}.dd{grid-template-columns:minmax(0,1fr)}.share div{font-size:0;padding:0}}
+/* type */
+.ty{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);margin-top:36px;gap:16px}
+.aa{background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:28px;display:flex;flex-direction:column;justify-content:space-between;min-height:460px}
+.aa .big{font-weight:300;font-size:clamp(120px,15vw,200px);line-height:.9;letter-spacing:-.04em}
+.aa .w{display:flex;justify-content:space-between;font-size:14px;border-top:1px solid var(--line);padding:10px 0;color:var(--steel)}
+.scale div.r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:baseline;border-top:1px solid var(--line);padding:16px 0}
+.scale .r small{display:block;font-size:12px;color:var(--steel)}
+.scale .r b{font-weight:500;font-size:13px;display:block}
+.scale .r p{overflow-wrap:break-word}
+.rules{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:36px;gap:24px}
+.rules div{border-top:1px solid var(--s3);padding-top:14px}
+.rules p{color:var(--steel);font-size:14px;margin-top:6px}
+@media(max-width:860px){.ty{grid-template-columns:minmax(0,1fr)}.aa{min-height:0}.rules{grid-template-columns:minmax(0,1fr)}.scale div.r{grid-template-columns:minmax(0,1fr);gap:6px}}
+/* field */
+.fd{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px}
+.fd .side{display:grid;gap:12px}
+.fd img{width:100%;flex:1;min-height:0;object-fit:cover}
+.spec{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:12px}
+.spec div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:14px}
+.spec b{display:block;font-weight:300;font-size:30px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.spec span{font-size:13px;color:var(--steel)}
+@media(max-width:860px){.fd{grid-template-columns:minmax(0,1fr)}.spec{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* photo */
+.ph{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px;align-items:start}
+.ph .side{display:grid;gap:12px;align-content:start}
+.warn{border:1px solid var(--line);border-radius:14px;padding:16px;font-size:14px;color:var(--steel)}
+.warn b{color:var(--frost);font-weight:500}
+@media(max-width:860px){.ph{grid-template-columns:minmax(0,1fr)}}
+/* motion */
+.mo{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px}
+.reveal{padding:24px;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.reveal .amt{font-weight:300;font-size:46px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-height:58px;white-space:nowrap}
+.reveal .amt.s{letter-spacing:.06em;color:var(--ice)}
+.reveal button{align-self:flex-start}
+.mrules{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.mrules div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:16px}
+.mrules b{display:block;font-weight:300;font-size:28px;letter-spacing:-.02em}
+.mrules p{font-size:13px;color:var(--steel);margin-top:4px}
+@media(max-width:860px){.mo{grid-template-columns:minmax(0,1fr)}.mrules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* voice */
+.vo{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:36px}
+.vo div{border-top:1px solid var(--s3);padding-top:14px}
+.vo small{display:block;color:var(--steel);font-size:13px;margin-top:2px}
+.vo q{display:block;font-weight:300;font-size:26px;line-height:1.2;letter-spacing:-.015em;margin-top:18px}
+.say{margin-top:36px}
+.say .h,.say .r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 18px;border-top:1px solid var(--line);font-size:15px}
+.say .h{font-size:13px;color:var(--steel);border-top:0}
+.say .r span:first-child{display:flex;gap:10px;align-items:center}
+.say .r span:first-child::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gold);flex:none}
+.say .r span:last-child{color:var(--steel)}
+@media(max-width:760px){.vo{grid-template-columns:minmax(0,1fr)}}
+/* interface */
+.ui{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:36px;gap:16px}
+.ground{border-radius:24px;padding:clamp(18px,3vw,40px);background:radial-gradient(120% 90% at 85% 0%,#16213F 0%,var(--s1) 55%,var(--night) 100%);border:1px solid var(--line);display:grid;gap:14px;align-content:center}
+.mk{background:var(--s2);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.mk .top{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--steel);align-items:center;flex-wrap:wrap}
+.mk .chip{background:var(--s3);border-radius:6px;padding:5px 8px;font:500 11px/1 var(--m);letter-spacing:.06em;text-transform:uppercase;color:var(--steel)}
+.mk h4{margin:12px 0 4px;font-weight:400;font-size:20px;line-height:1.3}
+.side2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:16px}
+.side2 button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--frost);font:500 15px var(--f);display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;cursor:pointer;transition:all .16s var(--ease)}
+.side2 .yes{color:var(--yes)}.side2 .no{color:var(--no)}
+.side2 .yes[aria-pressed=true]{background:rgba(63,210,139,.1);border-color:rgba(63,210,139,.45)}
+.side2 .no[aria-pressed=true]{background:rgba(242,97,94,.1);border-color:rgba(242,97,94,.45)}
+.fieldin{margin-top:12px;border:1px solid var(--line);background:var(--s1);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.fieldin label{font-size:12px;color:var(--steel);display:block}
+.fieldin input{background:transparent;border:0;color:var(--frost);font:300 26px var(--f);width:100%;padding:0;font-variant-numeric:tabular-nums}
+.fieldin input:focus{outline:none}
+.fieldin:focus-within{border-color:var(--ice)}
+.mk .act{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px}
+.mk .act .pill{width:100%}
+.pub{margin-top:14px;background:var(--s1);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--steel);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pub b{font-weight:400;color:var(--ice);letter-spacing:.12em}
+.bal .n{font-weight:300;font-size:44px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
+.bal .n small{font-size:16px;color:var(--steel);letter-spacing:0;margin-left:6px}
+.ur{display:grid;align-content:start}
+.ur div{border-top:1px solid var(--line);padding:16px 0}
+.ur p{font-size:14px;color:var(--steel);margin-top:4px}
+@media(max-width:900px){.ui{grid-template-columns:minmax(0,1fr)}}
+/* socials */
+.so{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:36px}
+.so .wide{grid-column:1/-1;position:relative}
+.safe{position:absolute;left:3%;bottom:-6.5%;width:13%;aspect-ratio:1;border:1.5px dashed var(--frost);border-radius:50%;background:rgba(5,7,13,.35)}
+.hdrbox{position:relative;overflow:hidden}
+.av{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;padding:20px}
+.av img{width:120px;height:120px;border-radius:50%}
+@media(max-width:760px){.so{grid-template-columns:minmax(0,1fr)}}
+/* downloads */
+.dl{margin-top:36px}
+.dl .g{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding:16px 0}
+.dl .g h3{font-weight:400;font-size:18px}
+.dl ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:4px 24px}
+.dl li a{display:flex;justify-content:space-between;gap:12px;text-decoration:none;padding:6px 0;font-size:14px;border-bottom:1px solid transparent}
+.dl li a:hover{border-bottom-color:var(--s3)}
+.dl li span{color:var(--steel);font-variant-numeric:tabular-nums;flex:none}
+@media(max-width:700px){.dl .g{grid-template-columns:minmax(0,1fr)}}
+/* footer */
+footer{margin:clamp(64px,9vw,128px) 12px 12px;border-radius:28px;background:#03050A;border:1px solid var(--line);padding:clamp(28px,5vw,64px);position:relative;overflow:hidden}
+footer .fg{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:32px;position:relative}
+footer .t{font-weight:300;font-size:30px;line-height:1.15;letter-spacing:-.02em;margin-top:20px;max-width:13em}
+footer h3{color:var(--steel);font-weight:500;font-size:13px}
+footer ul{list-style:none;margin:12px 0 0;padding:0}
+footer li{padding:5px 0}footer li a{text-decoration:none}footer li a:hover{color:var(--gold)}
+footer .base{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--steel);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;position:relative}
+footer .ghost{position:absolute;right:-6%;bottom:-38%;width:min(52vw,620px);opacity:.07;pointer-events:none}
+@media(max-width:860px){footer .fg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}footer .fg>div:first-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <span id="toplk"></span>
-  <nav><a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#compare">Compare</a><a href="#docs">Docs</a></nav>
-  <span class="pill">Palette not chosen</span>
-</div></header>
+<header>
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Cubra" id="toplogo"></a>
+    <nav class="scroll" id="nav">
+      <a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#field">Field</a><a href="#photo">Photo</a><a href="#motion">Motion</a><a href="#voice">Voice</a><a href="#interface">Interface</a><a href="#socials">Socials</a><a href="#downloads">Downloads</a>
+    </nav>
+    <a class="pill p" href="#downloads">Get the files</a>
+  </div>
+</header>
 
-<div class="hero"><div class="wrap">
-  <div>
-    <div class="eyebrow"><b>Cubra</b><span>Logo rebuild and colour options</span></div>
-    <h1 style="margin-top:22px">Your logo, rebuilt clean. <em>Four palettes to choose from.</em></h1>
-    <p class="lead">The eclipse ring and gold star from your image, redrawn from measured geometry so it stays sharp at every size. Below it, four colour directions built around its white and gold. Nothing is applied until you pick one.</p>
-    <div class="facts">
-      <div><b>Name</b>Veilcast → Cubra</div>
-      <div><b>Logo</b>Rebuilt as vector</div>
-      <div><b>Colour</b>4 options, yours to pick</div>
-      <div><b>Type</b>Figtree, unchanged</div>
+<section class="hero" id="top">
+  <img class="bg" src="web/field-hero.jpg" alt="" fetchpriority="high">
+  <img class="ecl" src="logo/cubra-mark-glow-transparent.svg" alt="">
+  <div class="in">
+    <h1 id="h1">Cubra<br>brand kit</h1>
+    <p>The mark, colour, type, field and motion. For anything with our name on it: the app, the site, the posts and the demo video.</p>
+    <div class="cta">
+      <a class="pill p" href="#downloads">Get the files</a>
+      <a class="pill g" href="#logo">Start with the logo</a>
+      <span class="meta" id="meta"></span>
     </div>
   </div>
-  <div class="bigmark" id="bigmark"></div>
-</div></div>
-
-<section id="logo"><div class="wrap">
-  <div class="eyebrow"><b>01</b><span>Logo</span></div>
-  <h2>Built from circles, not traced.</h2>
-  <p class="lead">I measured your image and rebuilt it from two circles, two arcs and one star. The ring and star land where they do in your picture; the edges are now exact, so it scales from a billboard down to a 16 px browser tab.</p>
-
-  <div class="grid2">
-    <div class="panel cmp"><div class="art"><img src="logo/source-supplied-crop.jpg" alt="The logo image you supplied: a white crescent ring with a gold eight-point star at its upper right, on black."></div><div class="cap"><b>Your image</b><span>Raster, zoomed in</span></div></div>
-    <div class="panel cmp"><div class="art" id="cmpvec"></div><div class="cap"><b>Rebuilt</b><span>Vector, same zoom</span></div></div>
+  <div class="stack">
+    <div class="float f1">
+      <div style="font-weight:300;font-size:64px;line-height:1;letter-spacing:-.04em">Aa</div>
+      <div style="font-size:13px;color:var(--steel);margin-top:10px">Figtree Light, Regular, Medium</div>
+    </div>
+    <div class="float f2">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--steel)">Your position <span class="sealed"><i class="dot"></i>Sealed</span></div>
+      <div style="font-weight:300;font-size:34px;letter-spacing:.08em;color:var(--ice);margin-top:8px">••••••</div>
+      <div style="font-size:13px;color:var(--steel);margin-top:6px">Only your key opens the amount.</div>
+    </div>
+    <div class="float f3" aria-label="Palette strip"><i style="background:#05070D;flex:6"></i><i style="background:#0B1020;flex:2"></i><i style="background:#18213C;flex:1.5"></i><i style="background:#EEF2FA;flex:1"></i><i style="background:#8EC5FF;flex:.35"></i><i style="background:#F6B414;flex:.35"></i></div>
   </div>
+</section>
 
-  <div class="panel construct">
-    <div class="draw" id="construct"></div>
-    <div class="rules">
-      <h3 style="margin-bottom:8px">Construction</h3>
-      <div class="r"><i>01</i><div><b>Moon circle, radius r.</b> Everything else is measured from it.</div></div>
-      <div class="r"><i>02</i><div><b>Light circle, 1.013 r,</b> shifted 0.12 r towards 35°. The part of it the moon doesn't cover is the crescent: widest at 35°, tapering to points on both sides.</div></div>
-      <div class="r"><i>03</i><div><b>Rim, 0.02 r,</b> a hairline on the moon's edge that closes the circle, cut by two 18° gaps at 150° and 284°, as in your image.</div></div>
-      <div class="r"><i>04</i><div><b>Star on the light's edge at 45°.</b> Long arms 0.655 r, short arms 0.44 r (two thirds). Each arm is split down its middle: light half counter-clockwise, deeper half clockwise.</div></div>
-      <div class="r"><i>05</i><div><b>Small sizes (32 px and below)</b> use a heavier crescent, a thicker rim and broader arms, so it doesn't fall apart in a browser tab.</div></div>
+<main>
+<!-- LOGO -->
+<section class="band" id="logo"><div class="wrap">
+  <div class="kick"><b>01</b><span>Logo</span></div>
+  <h2>A ring of light and one star.</h2>
+  <p class="lead">The moon covers the sun and only its edge still shows; a gold star flares where the light breaks through. Your position stays covered, and the one thing that gets through is the result. The outer edge is one exact circle. Each half of the ring thins to a soft, rounded tip at the gaps.</p>
+  <div class="grid lg">
+    <div class="card">
+      <div class="construct" id="construct"></div>
+      <div class="cap"><span>Built on a 48-unit box. Outer edge: one circle, radius R.</span><span>Clear space: one short star arm on every side</span></div>
+    </div>
+    <div class="right">
+      <div class="card"><div class="stage" id="lkdark"></div><div class="cap"><b>On Midnight</b><span class="tag"><a href="logo/cubra-lockup-midnight.svg">SVG</a><a href="logo/cubra-lockup-midnight-1638.png">PNG</a></span></div></div>
+      <div class="card"><div class="stage light" id="lklight"></div><div class="cap"><b>On white</b><span class="tag"><a href="logo/cubra-lockup-light.svg">SVG</a><a href="logo/cubra-lockup-light-1638.png">PNG</a></span></div></div>
     </div>
   </div>
-
-  <div class="panel sizes" id="sizes"></div>
-
-  <div class="variants" id="variants"></div>
-  <div class="lockups" id="lockups"></div>
+  <div class="grid row4">
+    <div class="card"><div class="stage"><img src="logo/cubra-app-icon.svg" alt="App icon" width="112" height="112" style="border-radius:26px"></div><div class="cap"><b>App icon</b><span class="tag"><a href="logo/cubra-app-icon.svg">SVG</a><a href="logo/cubra-app-icon-1024.png">PNG</a></span></div></div>
+    <div class="card"><div class="stage" style="background:var(--night)"><img src="logo/cubra-mark-glow-transparent.svg" alt="Glow mark" width="160" height="160"></div><div class="cap"><b>Glow mark</b><span>Hero, avatar, video. Never under 64 px</span></div></div>
+    <div class="card"><div class="stage" id="mono" style="gap:18px;display:flex;justify-content:center"></div><div class="cap"><b>One colour</b><span>Stamps, embossing, partner lists</span></div></div>
+    <div class="card"><div class="stage"><div class="sizes" id="sizes"></div></div><div class="cap"><b>Smallest sizes</b><span>32 px and under use the small cut</span></div></div>
+  </div>
+  <div class="grid lrules">
+    <div><b>0°–360°</b><p>One circle sets the outside edge. Nothing pokes out of it but the star.</p></div>
+    <div><b>150°, 284°</b><p>The two gaps. Each half of the ring thins into them with a rounded tip.</p></div>
+    <div><b>45°</b><p>The star sits on the circle, up and to the right. It never moves.</p></div>
+    <div><b>2 : 3</b><p>Short arms are two thirds of the long ones. Light facets turn counter-clockwise.</p></div>
+  </div>
+  <div class="grid row4 dont" id="donts"></div>
 </div></section>
 
-<section id="colour"><div class="wrap">
-  <div class="eyebrow"><b>02</b><span>Colour options</span></div>
-  <h2>Four directions. Pick one.</h2>
-  <p class="lead">Each palette keeps the logo's white ring and gold star, and the stepped block field from the brand kit, re-lit in that palette. Each one keeps one colour reserved for anything sealed, so "what is encrypted" reads at a glance.</p>
-  <div id="opts"></div>
-</div></section>
-
-<section id="compare"><div class="wrap">
-  <div class="eyebrow"><b>03</b><span>Side by side</span></div>
-  <h2>How they differ.</h2>
-  <div class="tbl"><table id="tbl"></table></div>
-  <div class="panel pick">
-    <div class="L">A</div>
-    <div><h3>My pick: A, Totality</h3>
-      <p>It is your logo exactly as drawn: white and gold on black, nothing added. Gold stays rare, so the star, the main button and a winning payout all carry weight, and it sits closest to the Gloam look you liked. <b>If you want sealed values to stand out more on screen, take C, Midnight:</b> its ice blue sits opposite the gold, and it reads as finance first. B is the most characterful; D keeps continuity with the brand kit you already liked.</p></div>
+<!-- COLOUR -->
+<section class="band" id="colour"><div class="wrap">
+  <div class="kick"><b>02</b><span>Colour</span></div>
+  <h2>Midnight.</h2>
+  <p class="lead">Blue-black grounds that step up like the tiles in the field. Frost white for type and the ring. Star gold is the one warm thing on screen: the star, the main button, a win. Ice blue means sealed and nothing else; it sits opposite the gold, so the two never get mixed up.</p>
+  <div class="share" aria-label="Share of a screen">
+    <div style="flex:58;background:#05070D">Midnight 58</div>
+    <div style="flex:21;background:linear-gradient(90deg,#0B1020,#11182D 50%,#18213C)">Steps 21</div>
+    <div style="flex:12;background:#EEF2FA;color:#05070D">Frost 12</div>
+    <div style="flex:3;background:#8792AE;padding:0"></div>
+    <div style="flex:4;background:#F6B414;padding:0"></div>
+    <div style="flex:2;background:#8EC5FF;padding:0"></div>
+  </div>
+  <p class="note">The share of a typical screen. Gold, ice, yes and no together stay under one tenth of it: a star, a button, a badge, a number. Never a background behind text.</p>
+  <p class="sub">Grounds and type</p>
+  <div class="grid sw" id="neutrals"></div>
+  <p class="sub">Light and signals</p>
+  <div class="grid sw" id="signals"></div>
+  <div class="contrast" id="contrast"></div>
+  <div class="grid dd">
+    <div><h3>Do</h3><ul><li>Use ice for a sealed dot, a Sealed badge, a hidden amount, a ciphertext handle.</li><li>Make one gold pill the loudest thing on screen: the main action.</li><li>Write Yes and No as words beside their green and red.</li><li>Step surfaces up one tone at a time, like the field: Midnight, Step 1, Step 2, Step 3.</li></ul></div>
+    <div><h3 class="x">Don't</h3><ul><li>Use ice for links, charts or decoration. It only means sealed.</li><li>Fill panels or headlines with gold.</li><li>Use green or red for anything but the two sides and profit or loss.</li><li>Recolour the star or the ring. Gold star, frost or white ring, always.</li></ul></div>
   </div>
 </div></section>
 
-<section id="docs"><div class="wrap">
-  <div class="eyebrow"><b>04</b><span>Docs</span></div>
-  <h2>Renamed to Cubra.</h2>
-  <div class="docs">
-    <div class="panel"><h3>Updated</h3><ul>
-      <li><code>docs/PROJECT_BRIEF.md</code><span>6</span></li>
-      <li><code>docs/CONFIDENTIALITY.md</code><span>6</span></li>
-      <li><code>launch/UNVEIL_PLAN.md</code><span>10</span></li>
-      <li><code>launch/ROADMAP.md</code><span>12</span></li>
-      <li><code>launch/POSTS.md</code><span>66, all 84 posts still under 280</span></li>
-      <li><code>launch/VIDEO_SCRIPT.md</code><span>7</span></li>
-      <li><code>brand/motion/PITCH_STORYBOARD.md</code><span>2</span></li>
-      <li><code>brand/BRAND.md</code><span>new Cubra section on top</span></li>
-    </ul></div>
-    <div class="panel"><h3>Also changed</h3><ul>
-      <li><span>Alt text and asset briefs that described a yellow veil now describe the new mark</span></li>
-      <li><span>"Brand colour is yellow" now reads "white and gold on black, palette being chosen"</span></li>
-      <li><span>Old Veilcast asset files keep their file names, so links to them still work</span></li>
-      <li><span>Still to do: a trademark and domain check on "Cubra"</span></li>
-    </ul></div>
+<!-- TYPE -->
+<section class="band" id="type"><div class="wrap">
+  <div class="kick"><b>03</b><span>Type</span></div>
+  <h2>Figtree, light and quiet.</h2>
+  <p class="lead">One family in three weights. It is free under the SIL Open Font License and close in shape to Aeonik, the paid face Gloam uses: single-storey g, straight-tailed y, open rounds. The wordmark is Figtree Regular, spaced out slightly to sit with the fine lines of the ring.</p>
+  <div class="grid ty">
+    <div class="aa">
+      <div class="big">Aa</div>
+      <div>
+        <div class="w"><span style="font-weight:300;color:var(--frost)">Light 300</span><span>Display, amounts</span></div>
+        <div class="w"><span style="font-weight:400;color:var(--frost)">Regular 400</span><span>Body, titles, wordmark</span></div>
+        <div class="w"><span style="font-weight:500;color:var(--frost)">Medium 500</span><span>Labels, buttons</span></div>
+        <div class="w"><span style="font-family:var(--m);color:var(--frost)">Geist Mono 400</span><span>Ciphertext handles only</span></div>
+      </div>
+    </div>
+    <div class="scale" id="scale"></div>
+  </div>
+  <div class="grid rules">
+    <div><h3>Sentence case</h3><p>Headlines, buttons and labels read like sentences. No title case, no spaced capitals in product copy.</p></div>
+    <div><h3>Amounts stay light</h3><p>A balance is the largest thing on screen and the lightest weight, in tabular figures, two decimals.</p></div>
+    <div><h3>Mono means ciphertext</h3><p>Geist Mono marks an encrypted handle or an address. Never an amount, never a heading.</p></div>
   </div>
 </div></section>
 
-<footer><div class="wrap"><span id="footlk"></span><span>Cubra logo and colour options, draft, 21 Dec 2026. Fonts: Figtree and Geist Mono, SIL Open Font License.</span></div></footer>
+<!-- FIELD -->
+<section class="band" id="field"><div class="wrap">
+  <div class="kick"><b>04</b><span>Field</span></div>
+  <h2>Stepped tiles, lit cold.</h2>
+  <p class="lead">A floor of blue-black tiles, each set one step above or below its neighbour, lit low and cool from the eclipse side. The steps catch the light on their edges and cast short shadows, and a thin line of ice crosses the floor. It fades to Midnight before the horizon, leaving the sky for type.</p>
+  <div class="grid fd">
+    <div class="card"><img src="web/field-hero.jpg" alt="Stepped tile field, hero crop"><div class="cap"><b>Hero, 16:9</b><span class="tag"><a href="field/field-hero-1600x900@2x.png">PNG 3200 × 1800</a></span></div></div>
+    <div class="side">
+      <div class="card"><img src="web/field-header.jpg" alt="Stepped tile field, banner crop"><div class="cap"><b>Banner, 3:1</b><span class="tag"><a href="field/field-x-header-1500x500@2x.png">PNG</a></span></div></div>
+      <div class="card"><img src="web/field-square.jpg" alt="Stepped tile field, square crop" style="aspect-ratio:16/10"><div class="cap"><b>Square</b><span class="tag"><a href="field/field-square-1200x1200@2x.png">PNG</a></span></div></div>
+    </div>
+  </div>
+  <div class="spec" id="spec"></div>
+  <p class="note">One field per view. Type sits in the sky, never on the tiles. The tiles take only cool light: the gold stays with the star. Rendered in three.js from <span class="mono">brand/cubra/_build/field.html</span>, so any size can be made again.</p>
+</div></section>
+
+<!-- PHOTO -->
+<section class="band" id="photo"><div class="wrap">
+  <div class="kick"><b>05</b><span>Photo</span></div>
+  <h2>The eclipse, graded to Midnight.</h2>
+  <p class="lead">A total eclipse at the diamond-ring moment, graded so shadows fall to Midnight, clouds go steel blue and only the very brightest light turns warm. Use one per view: the site hero, the launch thread, the video's opening.</p>
+  <div class="grid ph">
+    <div class="card"><img src="web/eclipse-rendered-midnight.jpg" alt="Rendered diamond-ring eclipse in a dark cloudy sky, graded to Midnight"><div class="cap"><b>Rendered eclipse, Midnight grade</b><span>Ours to use: drawn in code, no photo rights</span><span class="tag"><a href="photo/eclipse-rendered-midnight-2400x1350.jpg">JPG 2400 × 1350</a></span></div></div>
+    <div class="side">
+      <div class="card"><img src="web/eclipse-photo-midnight.jpg" alt="Your reference eclipse photo, graded to Midnight"><div class="cap"><b>Reference photo, same grade</b><span class="tag"><a href="photo/eclipse-photo-midnight-1476x828.jpg">JPG</a></span></div></div>
+      <div class="warn"><b>Draft use only.</b> The reference photo is 738 × 414 and its owner is unknown. Use the rendered eclipse for anything public, or replace the photo with a licensed or public-domain original and run the same grade (<span class="mono">_build/grade.py</span>).</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- MOTION -->
+<section class="band" id="motion"><div class="wrap">
+  <div class="kick"><b>06</b><span>Motion</span></div>
+  <h2>Slow and exact.</h2>
+  <p class="lead">The camera breathes over the field and a thin line of ice crosses it, in a six-second loop with no cut. In the product, a sealed value opens only for its owner, glyph by glyph.</p>
+  <div class="grid mo">
+    <div class="card"><video id="loop" src="motion/cubra-field-loop-1280x720.mp4" poster="web/field-loop-poster.jpg" autoplay muted loop playsinline aria-label="Field loop video"></video><div class="cap"><b>Field loop, 6 s, 1280 × 720</b><span class="tag"><a href="motion/cubra-field-loop-1280x720.mp4">MP4</a></span></div></div>
+    <div class="card reveal">
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--steel)">Private balance <span class="sealed" id="rvTag"><i class="dot"></i>Sealed</span></div>
+      <div class="amt s" id="amt">•••••••</div>
+      <button class="pill g" id="rv" type="button">Reveal to owner</button>
+      <p class="note" style="margin:0">Sample amount. The reveal runs 600 ms, left to right.</p>
+    </div>
+  </div>
+  <div class="grid mrules">
+    <div><b>160 ms</b><p>Hover, press, toggle.</p></div>
+    <div><b>600 ms</b><p>Reveal a sealed value. Never on a timer.</p></div>
+    <div><b>6 s</b><p>Field loops. Closed path, no cut.</p></div>
+    <div><b>Ease out</b><p>cubic-bezier(.2, .7, .2, 1). No bounce, no spin.</p></div>
+  </div>
+</div></section>
+
+<!-- VOICE -->
+<section class="band" id="voice"><div class="wrap">
+  <div class="kick"><b>07</b><span>Voice</span></div>
+  <h2>Plain, specific, calm.</h2>
+  <p class="lead">We say what happens to the money and what the public sees, in words a trader would use.</p>
+  <div class="grid vo">
+    <div><h3>Plain</h3><small>Name things by what people recognise.</small><q>Your amount is sealed.</q></div>
+    <div><h3>Specific</h3><small>Real limits, real names, real times.</small><q>Settles when the oracle reports, then pays out in one round.</q></div>
+    <div><h3>Calm</h3><small>No hype, no exclamation marks, no emoji.</small><q>Only your key opens it.</q></div>
+  </div>
+  <div class="card say" id="say"></div>
+  <p class="note">No em dashes. Use a comma, a colon or a full stop.</p>
+</div></section>
+
+<!-- INTERFACE -->
+<section class="band" id="interface"><div class="wrap">
+  <div class="kick"><b>08</b><span>Interface</span></div>
+  <h2>The app follows the same rules.</h2>
+  <p class="lead">Surfaces step up one tone at a time, sealed values are ice, and the one gold pill is the thing to press.</p>
+  <div class="grid ui">
+    <div class="ground">
+      <div class="mk">
+        <div class="top"><span class="chip">Crypto · Imported</span><span>Settles 31 Jan, by oracle</span></div>
+        <h4>Will BNB close above $900 on 31 Jan?</h4>
+        <div style="font-size:13px;color:var(--steel)">Pool sealed until the oracle reports</div>
+        <div class="side2">
+          <button class="yes" type="button" id="sYes" aria-pressed="true">Yes</button>
+          <button class="no" type="button" id="sNo" aria-pressed="false">No</button>
+        </div>
+        <div class="fieldin"><div style="flex:1"><label for="amtIn">Amount, sealed on submit</label><input id="amtIn" inputmode="decimal" value="250.00"></div><span style="color:var(--steel);font-size:14px">USDC</span></div>
+        <div class="act"><button class="pill p" type="button">Place sealed position</button><button class="pill g" type="button">Cancel</button></div>
+        <div class="pub"><span>The public sees</span><span>a profile took a position <b>••••••</b></span></div>
+      </div>
+      <div class="mk bal">
+        <div class="top"><span>Private balance</span><span class="sealed"><i class="dot"></i>Only you</span></div>
+        <div class="n">1,250.00<small>USDC</small></div>
+        <div class="pub"><span>The public sees</span><b>••••••••</b></div>
+        <div class="act"><button class="pill g" type="button">Add funds privately</button><button class="pill g" type="button">Cash out</button></div>
+      </div>
+      <p class="note" style="margin:0">Sample market and amounts.</p>
+    </div>
+    <div class="ur" id="urules"></div>
+  </div>
+</div></section>
+
+<!-- SOCIALS -->
+<section class="band" id="socials"><div class="wrap">
+  <div class="kick"><b>09</b><span>Socials</span></div>
+  <h2>Every size we post at.</h2>
+  <p class="lead">The field behind, the glow mark in the sky. Headline copy is a draft for the launch thread.</p>
+  <div class="grid so">
+    <div class="card wide"><div class="hdrbox"><img src="web/x-header.jpg" alt="X header banner"><span class="safe" title="Avatar overlap"></span></div><div class="cap"><b>X header, 1500 × 500</b><span>Dashed circle: the avatar covers this corner. Keep it empty.</span><span class="tag"><a href="socials/cubra-x-header-1500x500@2x.png">PNG @2x</a></span></div></div>
+    <div class="card"><img src="web/x-post.jpg" alt="X post image"><div class="cap"><b>X post, 1600 × 900</b><span class="tag"><a href="socials/cubra-x-post-1600x900@2x.png">PNG @2x</a></span></div></div>
+    <div class="card"><img src="web/og-cover.jpg" alt="Link preview cover"><div class="cap"><b>Link preview, 1200 × 630</b><span class="tag"><a href="socials/cubra-og-cover-1200x630@2x.png">PNG @2x</a></span></div></div>
+    <div class="card wide av"><img src="web/avatar.jpg" alt="Avatar"><div><h3>Avatar, 800 × 800</h3><p class="note" style="margin-top:4px">The glow mark on Midnight. Platforms crop it to a circle, so the star's tips sit well inside the edge.</p><span class="tag" style="margin-top:8px"><a href="socials/cubra-avatar-800.png">PNG</a></span></div></div>
+  </div>
+</div></section>
+
+<!-- DOWNLOADS -->
+<section class="band" id="downloads"><div class="wrap">
+  <div class="kick"><b>10</b><span>Downloads</span></div>
+  <h2>The files.</h2>
+  <p class="lead">Every file opens in a new tab; save it from there. The same files live in the repo under <span class="mono">brand/cubra</span>.</p>
+  <div class="dl" id="dl"></div>
+  <div class="dl"><div class="g"><h3>Fonts</h3><ul><li><a href="https://fonts.google.com/specimen/Figtree" target="_blank" rel="noopener">Figtree, Google Fonts<span>OFL</span></a></li><li><a href="https://fonts.google.com/specimen/Geist+Mono" target="_blank" rel="noopener">Geist Mono, Google Fonts<span>OFL</span></a></li></ul></div></div>
+</div></section>
+</main>
+
+<footer>
+  <img class="ghost" src="logo/cubra-mark-mono-white.svg" alt="">
+  <div class="fg">
+    <div><span id="footlogo"></span><p class="t">Private prediction markets on BNB Chain.</p></div>
+    <div><h3>Brand</h3><ul><li><a href="#logo">Logo</a></li><li><a href="#colour">Colour</a></li><li><a href="#type">Type</a></li><li><a href="#field">Field</a></li></ul></div>
+    <div><h3>Media</h3><ul><li><a href="#photo">Photo</a></li><li><a href="#motion">Motion</a></li><li><a href="#socials">Socials</a></li><li><a href="#downloads">Downloads</a></li></ul></div>
+    <div><h3>Writing and product</h3><ul><li><a href="#voice">Voice</a></li><li><a href="#interface">Interface</a></li></ul></div>
+  </div>
+  <div class="base"><span>Cubra brand kit v1.0, draft, 21 Dec 2026</span><span>Fonts: Figtree and Geist Mono, SIL Open Font License</span></div>
+</footer>
 
 <script>
-const GEO = {"m":[20.21402202474336,27.78597797525664],"L":[21.89484010441994,26.609056485507928],"lr":17.226100000000002,"r":17.0,"S":[33.82097797525664,14.17902202474336],"spec":{"light_off":0.1207,"light_ang":35.0,"light_r":1.0133,"rim_w":0.02,"gaps":[150.0,284.0],"gap_w":18.0,"star_ang":45.0,"long":0.655,"long_base":0.122,"short":0.44,"short_base":0.098,"base_ang":22.5},"gold":{"long_light":"#FBCC0A","long_deep":"#F39C08","short_light":"#F8C52F","short_deep":"#E7A619","flat":"#F6B414"},"crescent":"M29.248,42.187A17.226,17.226 0 1,0 9.771,14.371A17,17 0 1,1 29.248,42.187Z","rim":"M4.343,21.694A17,17 0 0,0 21.696,44.721M26.856,43.435A17,17 0 1,0 7.003,17.088","rim_w":0.34,"star":[["short","light","M33.821,14.179L34.459,12.64L39.11,8.89Z"],["short","deep","M33.821,14.179L39.11,8.89L35.36,13.541Z"],["short","light","M33.821,14.179L32.282,13.541L28.532,8.89Z"],["short","deep","M33.821,14.179L28.532,8.89L33.183,12.64Z"],["short","light","M33.821,14.179L33.183,15.718L28.532,19.468Z"],["short","deep","M33.821,14.179L28.532,19.468L32.282,14.817Z"],["short","light","M33.821,14.179L35.36,14.817L39.11,19.468Z"],["short","deep","M33.821,14.179L39.11,19.468L34.459,15.718Z"],["long","light","M33.821,14.179L35.737,13.385L44.956,14.179Z"],["long","deep","M33.821,14.179L44.956,14.179L35.737,14.973Z"],["long","light","M33.821,14.179L33.027,12.263L33.821,3.044Z"],["long","deep","M33.821,14.179L33.821,3.044L34.615,12.263Z"],["long","light","M33.821,14.179L31.905,14.973L22.686,14.179Z"],["long","deep","M33.821,14.179L22.686,14.179L31.905,13.385Z"],["long","light","M33.821,14.179L34.615,16.095L33.821,25.314Z"],["long","deep","M33.821,14.179L33.821,25.314L33.027,16.095Z"]],"small_g":{"crescent":"M29.625,41.897A17.34,17.34 0 1,0 10.134,14.061A17,17 0 1,1 29.625,41.897Z","rim":"M4.183,22.396A17,17 0 0,0 20.944,44.639M27.803,42.929A17,17 0 1,0 7.717,16.274","rim_w":1.02,"star":[["short","light","M34.619,13.381L35.498,11.26L39.187,8.813Z"],["short","deep","M34.619,13.381L39.187,8.813L36.74,12.502Z"],["short","light","M34.619,13.381L32.499,12.502L30.051,8.813Z"],["short","deep","M34.619,13.381L30.051,8.813L33.741,11.26Z"],["short","light","M34.619,13.381L33.741,15.501L30.051,17.949Z"],["short","deep","M34.619,13.381L30.051,17.949L32.499,14.259Z"],["short","light","M34.619,13.381L36.74,14.259L39.187,17.949Z"],["short","deep","M34.619,13.381L39.187,17.949L35.498,15.501Z"],["long","light","M34.619,13.381L37.289,12.275L45.159,13.381Z"],["long","deep","M34.619,13.381L45.159,13.381L37.289,14.487Z"],["long","light","M34.619,13.381L33.513,10.711L34.619,2.841Z"],["long","deep","M34.619,13.381L34.619,2.841L35.725,10.711Z"],["long","light","M34.619,13.381L31.949,14.487L24.079,13.381Z"],["long","deep","M34.619,13.381L24.079,13.381L31.949,12.275Z"],["long","light","M34.619,13.381L35.725,16.051L34.619,23.921Z"],["long","deep","M34.619,13.381L34.619,23.921L33.513,16.051Z"]]},"word":{"d":"M38.8 1.2Q28.8 1.2 21.1 -3.45Q13.4 -8.1 9 -16.25Q4.6 -24.4 4.6 -35Q4.6 -45.6 8.95 -53.75Q13.3 -61.9 20.95 -66.55Q28.6 -71.2 38.5 -71.2Q44.8 -71.2 50.6 -68.95Q56.4 -66.7 61 -62.65Q65.6 -58.6 68.1 -53.3L60.8 -49.6Q58.8 -53.8 55.3 -56.9Q51.8 -60 47.5 -61.75Q43.2 -63.5 38.5 -63.5Q31.2 -63.5 25.4 -59.85Q19.6 -56.2 16.35 -49.8Q13.1 -43.4 13.1 -35Q13.1 -26.6 16.4 -20.1Q19.7 -13.6 25.55 -9.95Q31.4 -6.3 38.8 -6.3Q43.6 -6.3 47.9 -8.25Q52.2 -10.2 55.65 -13.6Q59.1 -17 61.1 -21.4L68.5 -17.7Q65.9 -12.2 61.35 -7.9Q56.8 -3.6 50.95 -1.2Q45.1 1.2 38.8 1.2Z M99.2 1.2Q93.4 1.2 89.05 -1.15Q84.7 -3.5 82.25 -8.65Q79.8 -13.8 79.8 -22V-50H87.8V-24.4Q87.8 -17 89.5 -13.1Q91.2 -9.2 94.25 -7.75Q97.3 -6.3 101.1 -6.3Q107.6 -6.3 111.25 -11Q114.9 -15.7 114.9 -24.1V-50H122.9V0H115.4L115 -7.5Q112.5 -3.3 108.5 -1.05Q104.5 1.2 99.2 1.2Z M163.8 1.2Q158.3 1.2 154 -1.4Q149.7 -4 146.9 -8.5L146.5 0H138.9V-70H146.9V-41.6Q149.7 -46.1 154 -48.65Q158.3 -51.2 163.8 -51.2Q170.5 -51.2 175.6 -47.9Q180.7 -44.6 183.55 -38.7Q186.4 -32.8 186.4 -25Q186.4 -17.3 183.55 -11.35Q180.7 -5.4 175.6 -2.1Q170.5 1.2 163.8 1.2ZM162 -6.1Q166.7 -6.1 170.35 -8.5Q174 -10.9 176.15 -15.2Q178.3 -19.5 178.3 -25Q178.3 -30.5 176.25 -34.8Q174.2 -39.1 170.5 -41.5Q166.8 -43.9 162.1 -43.9Q157.7 -43.9 154.25 -41.5Q150.8 -39.1 148.85 -34.8Q146.9 -30.5 146.9 -25Q146.9 -19.5 148.85 -15.2Q150.8 -10.9 154.2 -8.5Q157.6 -6.1 162 -6.1Z M199.5 0V-50H207.5V-41.1Q210.5 -45.8 215.25 -48Q220 -50.2 225.2 -50.2V-42.7Q220.8 -42.7 216.75 -41.25Q212.7 -39.8 210.1 -36.5Q207.5 -33.2 207.5 -27.5V0Z M251.1 1.2Q242.3 1.2 237.35 -2.85Q232.4 -6.9 232.4 -14.1Q232.4 -21.7 237.45 -25.75Q242.5 -29.8 251.6 -29.8H265.5Q265 -36.9 262 -40.45Q259 -44 253 -44Q248.9 -44 245.95 -42.35Q243 -40.7 241.1 -37.1L233.9 -39.9Q235.8 -43.4 238.5 -45.95Q241.2 -48.5 244.8 -49.85Q248.4 -51.2 253 -51.2Q260 -51.2 264.55 -48.45Q269.1 -45.7 271.4 -40.35Q273.7 -35 273.6 -27.1L273.5 0H266.1L265.7 -6.7Q263.5 -2.9 259.8 -0.85Q256.1 1.2 251.1 1.2ZM251.5 -5.8Q255.8 -5.8 259 -7.65Q262.2 -9.5 263.95 -12.9Q265.7 -16.3 265.7 -21.1V-23.1H253.4Q246.4 -23.1 243.45 -20.8Q240.5 -18.5 240.5 -14.2Q240.5 -10.3 243.4 -8.05Q246.3 -5.8 251.5 -5.8Z","adv":279.3,"cap":70.0}};
-const PAL = [{"id":"a","name":"Totality","tag":"The logo as drawn: black, bone white and one gold.","field":"field-a-totality.jpg","mood":"Quiet and expensive. Closest to Gloam. Gold is the only colour, so every gold pixel means something: the star, the main button, a win.","c":{"night":"#08080A","s1":"#0F0F12","s2":"#17171B","s3":"#212126","line":"#2A2A30","muted":"#8D8D96","text":"#F5F4F0","gold":"#F6B414","deep":"#F39C08","sealed":"#C3C8D2","yes":"#3FD28B","no":"#F25F5C"},"names":{"night":"Night","s1":"Step 1","s2":"Step 2","s3":"Step 3","line":"Line","muted":"Ash","text":"Bone","gold":"Star Gold","deep":"Facet","sealed":"Silver (sealed)","yes":"Yes","no":"No"},"contrast":{"text_on_night":18.2,"muted_on_s1":5.8,"gold_on_night":10.9,"night_on_gold":10.9,"sealed_on_s1":11.4,"yes_on_s1":9.8,"no_on_s1":6.0}},{"id":"b","name":"Noir & Brass","tag":"Warm black, ivory and brass, with patina for anything sealed.","field":"field-b-brass.jpg","mood":"Warm and crafted, like an old observatory instrument. Patina is what brass turns into under cover, which gives the sealed colour a story.","c":{"night":"#0B0907","s1":"#14110D","s2":"#1D1914","s3":"#27221B","line":"#332C23","muted":"#A0968A","text":"#F4EDE0","gold":"#ECAD1F","deep":"#D98E10","sealed":"#5FBDC9","yes":"#57CF8E","no":"#EE6A5B"},"names":{"night":"Noir","s1":"Step 1","s2":"Step 2","s3":"Step 3","line":"Line","muted":"Taupe","text":"Ivory","gold":"Brass","deep":"Brass Deep","sealed":"Patina (sealed)","yes":"Yes","no":"No"},"contrast":{"text_on_night":17.1,"muted_on_s1":6.5,"gold_on_night":10.0,"night_on_gold":10.0,"sealed_on_s1":8.6,"yes_on_s1":9.6,"no_on_s1":6.1}},{"id":"c","name":"Midnight","tag":"Blue-black and frost white with gold, ice blue for sealed.","field":"field-c-midnight.jpg","mood":"Cool, precise, trustworthy: reads as finance first. Ice blue for sealed sits opposite the gold on the colour wheel, so the two never get confused.","c":{"night":"#05070D","s1":"#0B1020","s2":"#11182D","s3":"#18213C","line":"#1E2945","muted":"#8792AE","text":"#EEF2FA","gold":"#F6B414","deep":"#F39C08","sealed":"#8EC5FF","yes":"#3FD28B","no":"#F2615E"},"names":{"night":"Midnight","s1":"Step 1","s2":"Step 2","s3":"Step 3","line":"Line","muted":"Steel","text":"Frost","gold":"Star Gold","deep":"Facet","sealed":"Ice (sealed)","yes":"Yes","no":"No"},"contrast":{"text_on_night":18.0,"muted_on_s1":6.1,"gold_on_night":11.0,"night_on_gold":11.0,"sealed_on_s1":10.4,"yes_on_s1":9.7,"no_on_s1":6.0}},{"id":"d","name":"Umbra + Gold","tag":"The indigo you liked before, re-keyed to the new gold.","field":"field-d-umbra.jpg","mood":"The most distinctive of the four and already built into the brand kit. Violet stays reserved for sealed values; the star's gold replaces the old lemon yellow.","c":{"night":"#08071A","s1":"#100E26","s2":"#16133A","s3":"#1F1B4A","line":"#2B2660","muted":"#9893C2","text":"#F4F2FF","gold":"#F6B414","deep":"#F39C08","sealed":"#8C7CFF","yes":"#4ADE9B","no":"#F2667A"},"names":{"night":"Night","s1":"Dusk","s2":"Block","s3":"Raised","line":"Bevel","muted":"Haze","text":"Lilac White","gold":"Star Gold","deep":"Facet","sealed":"Umbra (sealed)","yes":"Yes","no":"No"},"contrast":{"text_on_night":18.0,"muted_on_s1":6.5,"gold_on_night":10.9,"night_on_gold":10.9,"sealed_on_s1":5.8,"yes_on_s1":11.0,"no_on_s1":6.3}}];
+const GEO = {"c":[21.00706032555838,26.99293967444162],"R":17.6,"S":[33.45213967444162,14.547860325558382],"spec":{"gaps":[150.0,284.0],"gap_w":18.0,"a_max":0.13,"a_p":1.4,"b_max":0.03,"b_p":1.0,"w_end":0.009,"star_ang":45.0,"long":0.633,"long_base":0.118,"short":0.425,"short_base":0.095,"base_ang":22.5},"gold":{"long_light":"#FBCC0A","long_deep":"#F39C08","short_light":"#F8C52F","short_deep":"#E7A619","flat":"#F6B414"},"ring":"M27.884,43.194A17.6,17.6 0 1,0 7.329,15.917A0.079,0.079 0 0,0 7.452,16.017L7.651,15.786L7.856,15.561L8.066,15.341L8.282,15.126L8.502,14.917L8.726,14.712L8.955,14.512L9.187,14.317L9.423,14.128L9.663,13.943L9.906,13.763L10.152,13.589L10.402,13.419L10.654,13.255L10.91,13.095L11.168,12.941L11.429,12.792L11.692,12.649L11.957,12.51L12.225,12.377L12.495,12.249L12.766,12.126L13.04,12.009L13.315,11.897L13.592,11.79L13.87,11.688L14.15,11.592L14.431,11.501L14.713,11.416L14.997,11.335L15.281,11.26L15.566,11.19L15.851,11.126L16.138,11.066L16.425,11.012L16.712,10.963L16.999,10.919L17.287,10.881L17.575,10.847L17.863,10.819L18.151,10.796L18.439,10.777L18.726,10.764L19.013,10.756L19.3,10.752L19.586,10.754L19.872,10.76L20.157,10.772L20.441,10.788L20.725,10.809L21.007,10.834L21.289,10.865L21.569,10.9L21.848,10.939L22.127,10.983L22.403,11.032L22.679,11.085L22.953,11.143L23.226,11.204L23.497,11.271L23.767,11.341L24.035,11.416L24.301,11.495L24.566,11.578L24.829,11.665L25.09,11.757L25.349,11.852L25.606,11.951L25.861,12.054L26.114,12.161L26.365,12.272L26.614,12.387L26.861,12.505L27.105,12.627L27.347,12.753L27.587,12.882L27.825,13.015L28.06,13.151L28.293,13.29L28.523,13.434L28.751,13.58L28.976,13.73L29.199,13.883L29.419,14.039L29.637,14.198L29.852,14.361L30.064,14.527L30.274,14.695L30.481,14.867L30.685,15.042L30.886,15.22L31.085,15.4L31.28,15.583L31.473,15.77L31.663,15.959L31.85,16.15L32.034,16.345L32.214,16.542L32.392,16.742L32.567,16.944L32.739,17.149L32.908,17.356L33.073,17.566L33.236,17.778L33.395,17.993L33.551,18.21L33.704,18.429L33.853,18.65L34,18.874L34.142,19.1L34.282,19.329L34.418,19.559L34.551,19.792L34.68,20.026L34.806,20.263L34.929,20.501L35.047,20.742L35.163,20.984L35.274,21.229L35.382,21.475L35.487,21.723L35.588,21.972L35.685,22.224L35.778,22.477L35.867,22.732L35.953,22.988L36.035,23.246L36.113,23.505L36.187,23.766L36.257,24.029L36.323,24.292L36.385,24.557L36.443,24.824L36.497,25.091L36.547,25.36L36.593,25.629L36.635,25.9L36.672,26.172L36.705,26.445L36.734,26.718L36.758,26.993L36.779,27.268L36.794,27.544L36.806,27.821L36.813,28.098L36.815,28.376L36.813,28.654L36.807,28.933L36.796,29.212L36.78,29.491L36.76,29.771L36.735,30.05L36.705,30.33L36.671,30.609L36.632,30.889L36.588,31.168L36.54,31.447L36.486,31.725L36.428,32.004L36.365,32.281L36.298,32.558L36.225,32.835L36.148,33.11L36.066,33.385L35.979,33.659L35.887,33.931L35.79,34.203L35.688,34.473L35.581,34.742L35.47,35.01L35.353,35.276L35.232,35.54L35.106,35.803L34.975,36.064L34.839,36.322L34.698,36.579L34.552,36.834L34.401,37.086L34.246,37.336L34.086,37.584L33.921,37.829L33.752,38.072L33.577,38.311L33.398,38.548L33.215,38.782L33.026,39.012L32.834,39.24L32.636,39.464L32.434,39.684L32.228,39.901L32.017,40.115L31.802,40.324L31.583,40.53L31.36,40.731L31.132,40.929L30.9,41.122L30.664,41.311L30.425,41.495L30.181,41.674L29.933,41.849L29.682,42.019L29.427,42.183L29.169,42.342L28.906,42.496L28.641,42.644L28.371,42.786L28.099,42.921L27.822,43.048A0.079,0.079 0 0,0 27.884,43.194ZM4.576,20.686A17.6,17.6 0 0,0 22.541,44.526A0.079,0.079 0 0,0 22.527,44.368L22.223,44.382L21.919,44.391L21.615,44.394L21.311,44.392L21.007,44.385L20.704,44.372L20.401,44.354L20.098,44.331L19.797,44.303L19.496,44.27L19.195,44.231L18.896,44.187L18.597,44.139L18.3,44.085L18.004,44.026L17.709,43.962L17.415,43.893L17.122,43.819L16.832,43.74L16.542,43.656L16.254,43.568L15.968,43.474L15.684,43.376L15.401,43.273L15.121,43.165L14.842,43.053L14.566,42.936L14.291,42.814L14.019,42.688L13.749,42.557L13.482,42.422L13.217,42.283L12.954,42.139L12.694,41.99L12.436,41.838L12.182,41.681L11.929,41.52L11.68,41.355L11.434,41.186L11.19,41.013L10.95,40.836L10.712,40.655L10.478,40.47L10.247,40.281L10.019,40.088L9.794,39.892L9.573,39.692L9.355,39.488L9.14,39.281L8.929,39.071L8.722,38.857L8.518,38.639L8.318,38.419L8.121,38.195L7.928,37.967L7.739,37.737L7.554,37.504L7.373,37.267L7.195,37.028L7.022,36.785L6.853,36.54L6.687,36.292L6.526,36.042L6.369,35.788L6.217,35.532L6.068,35.274L5.924,35.013L5.784,34.75L5.648,34.484L5.517,34.216L5.39,33.946L5.268,33.674L5.15,33.399L5.037,33.123L4.928,32.845L4.824,32.565L4.725,32.283L4.63,32L4.54,31.715L4.455,31.428L4.375,31.14L4.299,30.85L4.228,30.559L4.162,30.267L4.101,29.974L4.045,29.679L3.994,29.384L3.948,29.088L3.906,28.79L3.87,28.492L3.839,28.193L3.813,27.894L3.792,27.594L3.775,27.294L3.765,26.993L3.759,26.692L3.758,26.391L3.762,26.089L3.772,25.788L3.786,25.486L3.806,25.185L3.831,24.884L3.861,24.583L3.897,24.283L3.937,23.983L3.983,23.684L4.034,23.385L4.09,23.087L4.151,22.79L4.218,22.494L4.289,22.199L4.366,21.905L4.448,21.612L4.535,21.321L4.627,21.031L4.724,20.742A0.079,0.079 0 0,0 4.576,20.686Z","star":[["short","light","M33.452,14.548L34.092,13.003L38.741,9.259Z"],["short","deep","M33.452,14.548L38.741,9.259L34.997,13.908Z"],["short","light","M33.452,14.548L31.907,13.908L28.163,9.259Z"],["short","deep","M33.452,14.548L28.163,9.259L32.812,13.003Z"],["short","light","M33.452,14.548L32.812,16.093L28.163,19.837Z"],["short","deep","M33.452,14.548L28.163,19.837L31.907,15.188Z"],["short","light","M33.452,14.548L34.997,15.188L38.741,19.837Z"],["short","deep","M33.452,14.548L38.741,19.837L34.092,16.093Z"],["long","light","M33.452,14.548L35.371,13.753L44.593,14.548Z"],["long","deep","M33.452,14.548L44.593,14.548L35.371,15.343Z"],["long","light","M33.452,14.548L32.657,12.629L33.452,3.407Z"],["long","deep","M33.452,14.548L33.452,3.407L34.247,12.629Z"],["long","light","M33.452,14.548L31.533,15.343L22.311,14.548Z"],["long","deep","M33.452,14.548L22.311,14.548L31.533,13.753Z"],["long","light","M33.452,14.548L34.247,16.467L33.452,25.689Z"],["long","deep","M33.452,14.548L33.452,25.689L32.657,16.467Z"]],"small_g":{"ring":"M29.013,42.521A17.6,17.6 0 1,0 8.218,14.926A0.352,0.352 0 0,0 8.741,15.397L8.948,15.186L9.162,14.983L9.38,14.785L9.603,14.593L9.831,14.406L10.062,14.224L10.296,14.047L10.535,13.876L10.776,13.709L11.02,13.548L11.267,13.392L11.517,13.241L11.769,13.095L12.024,12.954L12.281,12.818L12.54,12.688L12.801,12.562L13.064,12.442L13.329,12.327L13.596,12.218L13.864,12.113L14.133,12.014L14.404,11.92L14.676,11.83L14.949,11.747L15.223,11.668L15.498,11.594L15.773,11.526L16.05,11.462L16.327,11.404L16.604,11.35L16.881,11.302L17.159,11.259L17.437,11.221L17.715,11.187L17.994,11.159L18.271,11.135L18.549,11.117L18.827,11.103L19.104,11.094L19.38,11.09L19.657,11.09L19.932,11.095L20.207,11.105L20.481,11.119L20.754,11.138L21.026,11.162L21.297,11.19L21.568,11.222L21.837,11.259L22.105,11.3L22.371,11.346L22.637,11.396L22.901,11.45L23.163,11.508L23.424,11.57L23.684,11.637L23.942,11.707L24.198,11.781L24.452,11.86L24.705,11.942L24.956,12.028L25.205,12.118L25.453,12.212L25.698,12.309L25.941,12.41L26.183,12.514L26.422,12.623L26.659,12.734L26.894,12.849L27.127,12.968L27.358,13.09L27.587,13.215L27.813,13.344L28.037,13.476L28.259,13.611L28.478,13.749L28.695,13.89L28.909,14.035L29.121,14.182L29.331,14.332L29.538,14.486L29.742,14.642L29.944,14.801L30.144,14.963L30.34,15.128L30.535,15.296L30.726,15.466L30.915,15.639L31.101,15.814L31.285,15.993L31.465,16.174L31.643,16.357L31.818,16.543L31.991,16.731L32.16,16.922L32.327,17.115L32.49,17.311L32.651,17.509L32.809,17.709L32.964,17.911L33.116,18.116L33.265,18.323L33.411,18.532L33.554,18.743L33.693,18.957L33.83,19.172L33.964,19.39L34.094,19.609L34.221,19.831L34.345,20.054L34.466,20.28L34.583,20.507L34.698,20.736L34.809,20.967L34.916,21.2L35.02,21.435L35.121,21.671L35.218,21.909L35.312,22.149L35.403,22.39L35.489,22.633L35.573,22.877L35.652,23.123L35.729,23.371L35.801,23.62L35.87,23.87L35.935,24.122L35.996,24.375L36.053,24.629L36.107,24.884L36.157,25.141L36.203,25.399L36.245,25.657L36.283,25.917L36.317,26.178L36.347,26.44L36.372,26.703L36.394,26.966L36.412,27.23L36.426,27.495L36.435,27.761L36.44,28.027L36.441,28.294L36.437,28.562L36.43,28.829L36.418,29.097L36.401,29.366L36.38,29.634L36.355,29.903L36.325,30.172L36.291,30.441L36.252,30.71L36.209,30.978L36.161,31.247L36.109,31.515L36.052,31.783L35.99,32.05L35.924,32.317L35.853,32.583L35.777,32.849L35.697,33.114L35.612,33.377L35.522,33.64L35.428,33.902L35.328,34.163L35.224,34.422L35.116,34.681L35.002,34.937L34.884,35.192L34.761,35.446L34.633,35.698L34.501,35.948L34.364,36.196L34.222,36.442L34.075,36.686L33.924,36.928L33.768,37.167L33.608,37.404L33.443,37.638L33.273,37.87L33.098,38.098L32.919,38.324L32.736,38.547L32.548,38.767L32.355,38.984L32.159,39.197L31.957,39.407L31.752,39.613L31.542,39.815L31.328,40.013L31.11,40.208L30.887,40.398L30.661,40.584L30.43,40.766L30.196,40.942L29.957,41.114L29.715,41.281L29.468,41.443L29.218,41.599L28.963,41.748L28.704,41.889A0.352,0.352 0 0,0 29.013,42.521ZM4.559,21.264A17.6,17.6 0 0,0 21.912,44.292A0.352,0.352 0 0,0 21.887,43.588L21.592,43.565L21.297,43.545L21.004,43.522L20.711,43.495L20.419,43.465L20.128,43.429L19.838,43.39L19.548,43.346L19.26,43.297L18.973,43.244L18.687,43.187L18.402,43.125L18.118,43.058L17.836,42.987L17.556,42.911L17.276,42.83L16.999,42.746L16.723,42.656L16.449,42.563L16.176,42.465L15.905,42.362L15.637,42.255L15.37,42.144L15.105,42.029L14.843,41.909L14.582,41.785L14.324,41.657L14.068,41.525L13.815,41.389L13.563,41.248L13.315,41.104L13.069,40.956L12.825,40.803L12.584,40.647L12.346,40.487L12.11,40.323L11.877,40.156L11.648,39.985L11.421,39.81L11.197,39.631L10.976,39.449L10.758,39.263L10.543,39.074L10.331,38.882L10.123,38.686L9.918,38.487L9.716,38.284L9.517,38.079L9.322,37.87L9.13,37.658L8.942,37.443L8.758,37.225L8.577,37.004L8.399,36.78L8.225,36.553L8.055,36.324L7.889,36.091L7.726,35.856L7.568,35.619L7.413,35.379L7.262,35.136L7.115,34.891L6.972,34.643L6.833,34.393L6.698,34.141L6.567,33.887L6.441,33.63L6.318,33.372L6.2,33.111L6.086,32.849L5.976,32.584L5.87,32.318L5.769,32.049L5.672,31.78L5.579,31.508L5.491,31.235L5.408,30.96L5.328,30.684L5.254,30.407L5.183,30.128L5.118,29.848L5.057,29.566L5,29.284L4.948,29L4.901,28.716L4.858,28.43L4.82,28.144L4.787,27.857L4.758,27.569L4.734,27.281L4.715,26.992L4.701,26.703L4.691,26.413L4.686,26.122L4.686,25.832L4.69,25.541L4.699,25.25L4.713,24.959L4.732,24.669L4.756,24.378L4.784,24.087L4.817,23.797L4.854,23.506L4.896,23.216L4.943,22.927L4.994,22.638L5.049,22.349L5.107,22.06L5.169,21.772L5.228,21.481A0.352,0.352 0 0,0 4.559,21.264Z","star":[["short","light","M33.743,14.257L34.618,12.144L38.347,9.653Z"],["short","deep","M33.743,14.257L38.347,9.653L35.856,13.382Z"],["short","light","M33.743,14.257L31.629,13.382L29.138,9.653Z"],["short","deep","M33.743,14.257L29.138,9.653L32.867,12.144Z"],["short","light","M33.743,14.257L32.867,16.371L29.138,18.862Z"],["short","deep","M33.743,14.257L29.138,18.862L31.629,15.133Z"],["short","light","M33.743,14.257L35.856,15.133L38.347,18.862Z"],["short","deep","M33.743,14.257L38.347,18.862L34.618,16.371Z"],["long","light","M33.743,14.257L36.425,13.146L44.303,14.257Z"],["long","deep","M33.743,14.257L44.303,14.257L36.425,15.369Z"],["long","light","M33.743,14.257L32.631,11.575L33.743,3.697Z"],["long","deep","M33.743,14.257L33.743,3.697L34.854,11.575Z"],["long","light","M33.743,14.257L31.06,15.369L23.183,14.257Z"],["long","deep","M33.743,14.257L23.183,14.257L31.06,13.146Z"],["long","light","M33.743,14.257L34.854,16.94L33.743,24.817Z"],["long","deep","M33.743,14.257L33.743,24.817L32.631,16.94Z"]]},"word":{"d":"M38.8 1.2Q28.8 1.2 21.1 -3.45Q13.4 -8.1 9 -16.25Q4.6 -24.4 4.6 -35Q4.6 -45.6 8.95 -53.75Q13.3 -61.9 20.95 -66.55Q28.6 -71.2 38.5 -71.2Q44.8 -71.2 50.6 -68.95Q56.4 -66.7 61 -62.65Q65.6 -58.6 68.1 -53.3L60.8 -49.6Q58.8 -53.8 55.3 -56.9Q51.8 -60 47.5 -61.75Q43.2 -63.5 38.5 -63.5Q31.2 -63.5 25.4 -59.85Q19.6 -56.2 16.35 -49.8Q13.1 -43.4 13.1 -35Q13.1 -26.6 16.4 -20.1Q19.7 -13.6 25.55 -9.95Q31.4 -6.3 38.8 -6.3Q43.6 -6.3 47.9 -8.25Q52.2 -10.2 55.65 -13.6Q59.1 -17 61.1 -21.4L68.5 -17.7Q65.9 -12.2 61.35 -7.9Q56.8 -3.6 50.95 -1.2Q45.1 1.2 38.8 1.2Z M99.2 1.2Q93.4 1.2 89.05 -1.15Q84.7 -3.5 82.25 -8.65Q79.8 -13.8 79.8 -22V-50H87.8V-24.4Q87.8 -17 89.5 -13.1Q91.2 -9.2 94.25 -7.75Q97.3 -6.3 101.1 -6.3Q107.6 -6.3 111.25 -11Q114.9 -15.7 114.9 -24.1V-50H122.9V0H115.4L115 -7.5Q112.5 -3.3 108.5 -1.05Q104.5 1.2 99.2 1.2Z M163.8 1.2Q158.3 1.2 154 -1.4Q149.7 -4 146.9 -8.5L146.5 0H138.9V-70H146.9V-41.6Q149.7 -46.1 154 -48.65Q158.3 -51.2 163.8 -51.2Q170.5 -51.2 175.6 -47.9Q180.7 -44.6 183.55 -38.7Q186.4 -32.8 186.4 -25Q186.4 -17.3 183.55 -11.35Q180.7 -5.4 175.6 -2.1Q170.5 1.2 163.8 1.2ZM162 -6.1Q166.7 -6.1 170.35 -8.5Q174 -10.9 176.15 -15.2Q178.3 -19.5 178.3 -25Q178.3 -30.5 176.25 -34.8Q174.2 -39.1 170.5 -41.5Q166.8 -43.9 162.1 -43.9Q157.7 -43.9 154.25 -41.5Q150.8 -39.1 148.85 -34.8Q146.9 -30.5 146.9 -25Q146.9 -19.5 148.85 -15.2Q150.8 -10.9 154.2 -8.5Q157.6 -6.1 162 -6.1Z M199.5 0V-50H207.5V-41.1Q210.5 -45.8 215.25 -48Q220 -50.2 225.2 -50.2V-42.7Q220.8 -42.7 216.75 -41.25Q212.7 -39.8 210.1 -36.5Q207.5 -33.2 207.5 -27.5V0Z M251.1 1.2Q242.3 1.2 237.35 -2.85Q232.4 -6.9 232.4 -14.1Q232.4 -21.7 237.45 -25.75Q242.5 -29.8 251.6 -29.8H265.5Q265 -36.9 262 -40.45Q259 -44 253 -44Q248.9 -44 245.95 -42.35Q243 -40.7 241.1 -37.1L233.9 -39.9Q235.8 -43.4 238.5 -45.95Q241.2 -48.5 244.8 -49.85Q248.4 -51.2 253 -51.2Q260 -51.2 264.55 -48.45Q269.1 -45.7 271.4 -40.35Q273.7 -35 273.6 -27.1L273.5 0H266.1L265.7 -6.7Q263.5 -2.9 259.8 -0.85Q256.1 1.2 251.1 1.2ZM251.5 -5.8Q255.8 -5.8 259 -7.65Q262.2 -9.5 263.95 -12.9Q265.7 -16.3 265.7 -21.1V-23.1H253.4Q246.4 -23.1 243.45 -20.8Q240.5 -18.5 240.5 -14.2Q240.5 -10.3 243.4 -8.05Q246.3 -5.8 251.5 -5.8Z","adv":279.3,"cap":70.0}};
+const FILES = [["Logo","logo/cubra-app-icon.svg",5332],["Logo","logo/cubra-favicon.svg",5292],["Logo","logo/cubra-lockup-dark-transparent.svg",7685],["Logo","logo/cubra-lockup-dark.svg",7735],["Logo","logo/cubra-lockup-light-transparent.svg",7685],["Logo","logo/cubra-lockup-light.svg",7735],["Logo","logo/cubra-lockup-midnight-transparent.svg",7685],["Logo","logo/cubra-lockup-midnight.svg",7735],["Logo","logo/cubra-mark-flat.svg",5392],["Logo","logo/cubra-mark-glow-transparent.svg",6164],["Logo","logo/cubra-mark-glow.svg",6223],["Logo","logo/cubra-mark-midnight.svg",5518],["Logo","logo/cubra-mark-mono-black.svg",5392],["Logo","logo/cubra-mark-mono-white.svg",5392],["Logo","logo/cubra-mark-on-black.svg",5518],["Logo","logo/cubra-mark-small.svg",5239],["Logo","logo/cubra-mark.svg",5473],["Logo","logo/cubra-wordmark.svg",2256],["Logo","logo/cubra-app-icon-1024.png",50109],["Logo","logo/cubra-favicon-64.png",3047],["Logo","logo/cubra-lockup-light-1638.png",80525],["Logo","logo/cubra-lockup-midnight-1638.png",83784],["Logo","logo/cubra-lockup-midnight-transparent-1638.png",82681],["Logo","logo/cubra-mark-1024.png",74726],["Logo","logo/cubra-mark-glow-1024.png",398556],["Logo","logo/cubra-mark-glow-transparent-1024.png",701197],["Logo","logo/cubra-mark-midnight-1024.png",70923],["Logo","logo/cubra-mark-on-black-1024.png",69685],["Field","field/field-cover-1200x630@2x.png",1109353],["Field","field/field-hero-1600x900@2x.png",1781952],["Field","field/field-square-1200x1200@2x.png",2119238],["Field","field/field-x-header-1500x500@2x.png",1115035],["Motion","motion/cubra-field-loop-1280x720.mp4",1114658],["Photo","photo/eclipse-photo-midnight-1476x828.jpg",71246],["Photo","photo/eclipse-rendered-midnight-2400x1350.jpg",116829],["Socials","socials/cubra-avatar-800.png",192264],["Socials","socials/cubra-og-cover-1200x630@2x.png",1780033],["Socials","socials/cubra-x-header-1500x500@2x.png",1612233],["Socials","socials/cubra-x-post-1600x900@2x.png",2983473]];
 {
 const $ = (id) => document.getElementById(id);
 const F = (v) => (+v).toFixed(3).replace(/\.?0+$/, '');
-const STAR = GEO.gold;
-// mark body in the 48-unit box
+const STAR = GEO.gold, FROST = '#EEF2FA', NIGHT = '#05070D';
 function markBody(o = {}) {
   const g = o.small ? GEO.small_g : GEO;
-  const ring = o.ring || '#FFFFFF';
-  let s = `<path d="${g.crescent}" fill="${ring}"/>`;
-  s += `<path d="${g.rim}" fill="none" stroke="${ring}" stroke-width="${F(g.rim_w)}"/>`;
-  if (o.star && typeof o.star === 'string') s += `<path d="${g.star.map(p => p[2]).join('')}" fill="${o.star}"/>`;
+  let s = `<path d="${g.ring}" fill="${o.ring || FROST}"/>`;
+  if (typeof o.star === 'string') s += `<path d="${g.star.map(p => p[2]).join('')}" fill="${o.star}"/>`;
   else {
-    const c = Object.assign({}, STAR, o.star || {});
     const grp = {};
     g.star.forEach(([k, side, d]) => { (grp[k + '_' + side] = grp[k + '_' + side] || []).push(d); });
-    ['short_light', 'short_deep', 'long_light', 'long_deep'].forEach(k => s += `<path d="${grp[k].join('')}" fill="${c[k]}"/>`);
+    ['short_light', 'short_deep', 'long_light', 'long_deep'].forEach(k => s += `<path d="${grp[k].join('')}" fill="${STAR[k]}"/>`);
   }
   return s;
 }
 const svg = (body, vb = '0 0 48 48', attr = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" ${attr}>${body}</svg>`;
 function lockup(o = {}) {
   const W = GEO.word, sc = 48 * 0.34 / W.cap, gap = 48 * 0.14, Wd = 48 + gap + W.adv * sc + 3, base = 24 + W.cap * sc / 2;
-  const bg = o.bg ? `<rect width="${F(Wd)}" height="48" fill="${o.bg}"/>` : '';
-  return svg(bg + markBody(o) + `<path transform="translate(${F(48 + gap)},${F(base)}) scale(${sc.toFixed(5)})" d="${W.d}" fill="${o.ink || '#FFFFFF'}"/>`, `0 0 ${F(Wd)} 48`, `role="img" aria-label="Cubra" ${o.attr || ''}`);
+  return svg(markBody(o) + `<path transform="translate(${F(48 + gap)},${F(base)}) scale(${sc.toFixed(5)})" d="${W.d}" fill="${o.ink || FROST}"/>`, `0 0 ${F(Wd)} 48`, `role="img" aria-label="Cubra" ${o.attr || ''}`);
 }
-$('toplk').innerHTML = lockup({ attr: 'class="lk"', small: true, star: STAR.flat });
-$('footlk').innerHTML = lockup({ ink: '#8D8D96', ring: '#8D8D96', star: '#8D8D96', small: true });
-$('bigmark').innerHTML = svg(markBody(), '0 0 48 48', 'role="img" aria-label="Cubra mark"');
-
-// comparison: same framing as the source image (moon centre at 500.83, 517.94 of 1024; r = 130.35 px)
-{ const k = 130.35 / GEO.r, [mx, my] = GEO.m, vx = mx - (500.83 - 318) / k, vy = my - (517.94 - 278) / k, vw = 420 / k;
-  $('cmpvec').innerHTML = svg(`<rect x="-200" y="-200" width="500" height="500" fill="#000"/>` + markBody(), `${F(vx)} ${F(vy)} ${F(vw)} ${F(vw)}`, 'role="img" aria-label="Rebuilt Cubra mark"'); }
+$('toplogo').innerHTML = lockup({ small: true, star: STAR.flat });
+$('footlogo').innerHTML = lockup({ small: true, star: STAR.flat, attr: 'style="height:36px;width:auto"' });
+$('lkdark').innerHTML = lockup({ attr: 'style="width:min(320px,82%);height:auto"' });
+$('lklight').innerHTML = lockup({ ring: '#0A0E1A', ink: '#0A0E1A', attr: 'style="width:min(320px,82%);height:auto"' });
+$('mono').innerHTML = svg(markBody({ ring: FROST, star: FROST }), '0 0 48 48', 'width="84" height="84" aria-label="One-colour mark, frost"') +
+  `<span style="background:var(--frost);border-radius:14px;padding:8px;display:block">${svg(markBody({ ring: NIGHT, star: NIGHT }), '0 0 48 48', 'width="64" height="64" aria-label="One-colour mark, midnight"')}</span>`;
 
 // construction drawing
-{ const [mx, my] = GEO.m, [lx, ly] = GEO.L, r = GEO.r, lr = GEO.lr, [sx, sy] = GEO.S, sp = GEO.spec;
-  const P = (a, rad, cx = mx, cy = my) => [cx + rad * Math.cos(a * Math.PI / 180), cy - rad * Math.sin(a * Math.PI / 180)];
-  const G = 'rgba(255,255,255,.28)', A = '#F6B414', T = 'font-family:Geist Mono,monospace;font-size:1.05px;fill:#8D8D96';
-  let s = `<rect x="-2" y="-2" width="52" height="52" fill="#000"/>`;
-  for (let i = 0; i <= 48; i += 4) s += `<path d="M${i},-2V50M-2,${i}H50" stroke="rgba(255,255,255,.05)" stroke-width=".06"/>`;
-  s += `<g opacity=".9">` + markBody({ ring: 'rgba(255,255,255,.88)' }) + `</g>`;
-  s += `<circle cx="${F(mx)}" cy="${F(my)}" r="${F(r)}" fill="none" stroke="${G}" stroke-width=".07" stroke-dasharray=".5 .35"/>`;
-  s += `<circle cx="${F(lx)}" cy="${F(ly)}" r="${F(lr)}" fill="none" stroke="${A}" stroke-opacity=".55" stroke-width=".07" stroke-dasharray=".5 .35"/>`;
-  const [ax, ay] = P(sp.light_ang, r + 6); s += `<path d="M${F(mx)},${F(my)}L${F(ax)},${F(ay)}" stroke="${A}" stroke-opacity=".6" stroke-width=".07"/>`;
-  const [bx, by] = P(sp.star_ang, r + 9); s += `<path d="M${F(mx)},${F(my)}L${F(bx)},${F(by)}" stroke="${G}" stroke-width=".07"/>`;
-  s += `<circle cx="${F(mx)}" cy="${F(my)}" r=".35" fill="#fff"/><circle cx="${F(lx)}" cy="${F(ly)}" r=".35" fill="${A}"/>`;
-  sp.gaps.forEach(gA => { const [gx, gy] = P(gA, r); const [tx, ty] = P(gA, r - 3.2); s += `<circle cx="${F(gx)}" cy="${F(gy)}" r="1.25" fill="none" stroke="${A}" stroke-width=".08"/><text x="${F(tx)}" y="${F(ty)}" text-anchor="middle" style="${T}">${gA}°</text>`; });
-  const [rx, ry] = P(215, r / 2); s += `<path d="M${F(mx)},${F(my)}L${F(P(215, r)[0])},${F(P(215, r)[1])}" stroke="${G}" stroke-width=".07"/><text x="${F(rx - .6)}" y="${F(ry - .6)}" style="${T}">r</text>`;
-  const [lt, lu] = P(sp.light_ang - 4, r * .62); s += `<text x="${F(lt)}" y="${F(lu)}" style="${T};fill:${A}">35°</text>`;
-  const [st, su] = P(sp.star_ang + 5, r * .62); s += `<text x="${F(st - 1.6)}" y="${F(su)}" style="${T}">45°</text>`;
-  s += `<circle cx="${F(sx)}" cy="${F(sy)}" r="${F(sp.long * r)}" fill="none" stroke="${G}" stroke-width=".06" stroke-dasharray=".3 .3"/>`;
-  s += `<circle cx="${F(sx)}" cy="${F(sy)}" r="${F(sp.short * r)}" fill="none" stroke="${G}" stroke-width=".06" stroke-dasharray=".3 .3"/>`;
-  s += `<text x="${F(sx + sp.long * r - 3.3)}" y="${F(sy + 1.7)}" style="${T}">0.655r</text><text x="${F(sx - sp.short * r * .72 - 3.6)}" y="${F(sy - sp.short * r * .72 - .4)}" style="${T}">0.44r</text>`;
-  s += `<text x="${F(mx - 4.5)}" y="${F(my + 1.6)}" style="${T}">moon</text><text x="${F(lx + .8)}" y="${F(ly + 1.6)}" style="${T};fill:${A}">light</text>`;
-  $('construct').innerHTML = svg(s, '-2 -2 52 52', 'role="img" aria-label="Construction drawing of the Cubra mark"');
+{
+  const [cx, cy] = GEO.c, R = GEO.R, [sx, sy] = GEO.S, sp = GEO.spec;
+  const P = (a, rad, x0 = cx, y0 = cy) => [x0 + rad * Math.cos(a * Math.PI / 180), y0 - rad * Math.sin(a * Math.PI / 180)];
+  const I = '#8EC5FF', Gd = '#F6B414', L = '#24325A', T = 'font-family:Geist Mono,monospace;font-size:1.15px;fill:#8792AE';
+  const t = (x, y, s, a = 'middle', c = '') => `<text x="${F(x)}" y="${F(y)}" text-anchor="${a}" style="${T}${c ? ';fill:' + c : ''}">${s}</text>`;
+  const b = sp.short * R; // clear space
+  let s = `<rect x="${F(-b)}" y="${F(-b)}" width="${F(48 + 2 * b)}" height="${F(48 + 2 * b)}" fill="none" stroke="${L}" stroke-width=".08" stroke-dasharray=".5 .4"/>`;
+  s += `<rect x="${F(-b)}" y="${F(-b)}" width="${F(b)}" height="${F(b)}" fill="#0E1528"/>${t(-b / 2, -b / 2 + .4, 'b')}`;
+  s += `<rect x="48" y="48" width="${F(b)}" height="${F(b)}" fill="#0E1528"/>${t(48 + b / 2, 48 + b / 2 + .4, 'b')}`;
+  s += `<rect width="48" height="48" fill="#070A14" stroke="${L}" stroke-width=".08"/>`;
+  for (let i = 0; i <= 48; i += 2) s += `<path d="M${i},0V48M0,${i}H48" stroke="#111A30" stroke-width=".05"/>`;
+  s += `<g opacity=".96">${markBody()}</g>`;
+  s += `<circle cx="${F(cx)}" cy="${F(cy)}" r="${F(R)}" fill="none" stroke="${I}" stroke-width=".07" stroke-dasharray=".4 .3"/>`;
+  s += `<circle cx="${F(cx)}" cy="${F(cy)}" r=".28" fill="${I}"/>`;
+  const [rx, ry] = P(205, R); s += `<path d="M${F(cx)},${F(cy)}L${F(rx)},${F(ry)}" stroke="${I}" stroke-width=".07"/>` + t(...P(212, R * .55), 'R');
+  // gaps
+  sp.gaps.forEach(gA => { const [x1, y1] = P(gA, R - 3.4), [x2, y2] = P(gA, R + 2.6); s += `<path d="M${F(cx)},${F(cy)}L${F(x2)},${F(y2)}" stroke="${L}" stroke-width=".06" stroke-dasharray=".3 .3"/>` + t(...P(gA, R + 4.1), gA + '°'); });
+  // widths
+  const [ax, ay] = P(8, R + .6), [bx2, by2] = P(8, R + 3.2);
+  s += `<path d="M${F(ax)},${F(ay)}L${F(bx2)},${F(by2)}" stroke="${Gd}" stroke-width=".08"/>` + t(...P(6, R + 4.2), 'up to 0.13R', 'start', Gd);
+  const [qx, qy] = P(217, R - 2.6); s += t(qx + .4, qy, '0.03R', 'middle', Gd);
+  // star
+  const [lx, ly] = P(45, R + 8); s += `<path d="M${F(cx)},${F(cy)}L${F(lx)},${F(ly)}" stroke="${L}" stroke-width=".07"/>` + t(...P(52, R * .5), '45°');
+  s += `<circle cx="${F(sx)}" cy="${F(sy)}" r="${F(sp.long * R)}" fill="none" stroke="${L}" stroke-width=".07" stroke-dasharray=".3 .3"/>`;
+  s += `<circle cx="${F(sx)}" cy="${F(sy)}" r="${F(sp.short * R)}" fill="none" stroke="${L}" stroke-width=".07" stroke-dasharray=".3 .3"/>`;
+  s += t(sx + .9, sy - sp.long * R + 1.2, '0.633R', 'start') + t(sx - sp.short * R * .72 - .4, sy - sp.short * R * .72 - .6, '0.425R', 'end');
+  s += t(24, 50.6, '48');
+  $('construct').innerHTML = svg(s, `${F(-b - 1)} ${F(-b - 1)} ${F(48 + 2 * b + 2)} ${F(48 + 2 * b + 2)}`, 'role="img" aria-label="Logo construction on a 48-unit box"');
 }
-
-// sizes
-{ const list = [[256, 0], [128, 0], [64, 0], [48, 0], [32, 1], [24, 1], [16, 1]];
-  $('sizes').innerHTML = list.map(([px, sm]) => `<figure>${svg(markBody({ small: !!sm, star: sm ? STAR.flat : null }), '0 0 48 48', `width="${px}" height="${px}" aria-hidden="true"`)}<figcaption>${px}px${sm ? ' · small' : ''}</figcaption></figure>`).join(''); }
-
-// variants
-{ const v = [
-  ['#000', markBody(), 'Full colour', 'Faceted star, on black'],
-  ['#000', markBody({ star: STAR.flat }), 'Flat gold', 'One gold, for print and embroidery'],
-  ['#000', markBody({ ring: '#FFFFFF', star: '#FFFFFF' }), 'Mono white', 'On photos and dark colour'],
-  ['#F5F4F0', markBody({ ring: '#0A0A0A', star: '#0A0A0A' }), 'Mono black', 'On light grounds and documents'],
-  ['#0E0E10', `<rect x="2" y="2" width="44" height="44" rx="10" fill="#000"/>` + `<g transform="translate(6.5,6.5) scale(.73)">${markBody({ small: true, star: STAR.flat })}</g>`, 'App icon', 'Small-size drawing in a tile'],
+$('sizes').innerHTML = [[16, 1], [24, 1], [32, 1], [48, 0]].map(([s, sm]) => `<div><div style="background:${NIGHT};border-radius:${s * .22}px;line-height:0;padding:${s > 32 ? 0 : 0}px">${svg(markBody({ small: !!sm, star: sm ? STAR.flat : null }), '0 0 48 48', `width="${s}" height="${s}" aria-hidden="true"`)}</div><span>${s}</span></div>`).join('');
+const donts = [
+  ['recolour the ring or the star', svg(markBody({ ring: STAR.flat, star: '#8EC5FF' }), '0 0 48 48', 'width="96" height="96"')],
+  ['stretch or squash it', svg(markBody(), '0 0 48 48', 'width="132" height="84" preserveAspectRatio="none"')],
+  ['close the gaps or even out the ring', svg(`<circle cx="${F(GEO.c[0])}" cy="${F(GEO.c[1])}" r="${F(GEO.R - .9)}" fill="none" stroke="${FROST}" stroke-width="1.8"/>` + markBody().replace(/^<path[^>]*\/>/, ''), '0 0 48 48', 'width="96" height="96"')],
+  ['move the star', svg(`<g transform="rotate(-135 ${F(GEO.c[0])} ${F(GEO.c[1])})">${markBody()}</g>`, '0 0 48 48', 'width="96" height="96"')],
 ];
-  $('variants').innerHTML = v.map(([bg, b, t, d]) => `<figure><div class="t" style="background:${bg}">${svg(b, '0 0 48 48', 'aria-hidden="true"')}</div><figcaption><b>${t}</b>${d}</figcaption></figure>`).join(''); }
-$('lockups').innerHTML = `<div class="t" style="background:#000">${lockup()}</div><div class="t" style="background:#F5F4F0">${lockup({ ring: '#0A0A0A', ink: '#0A0A0A' })}</div>`;
+$('donts').innerHTML = donts.map(([t, s]) => `<div class="card"><div class="stage">${s}</div><div class="cap"><span><em>Don't</em> ${t}</span></div></div>`).join('');
 
-// palettes
-const mix = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
-$('opts').innerHTML = PAL.map(p => {
-  const c = p.c, n = p.names;
-  const order = ['night', 's1', 's2', 's3', 'line', 'muted', 'text', 'gold', 'deep', 'sealed', 'yes', 'no'];
-  const role = { night: 'Page ground', s1: 'Cards, lowest stair', s2: 'Raised, middle stair', s3: 'Inputs, top stair', line: 'Borders, dividers', muted: 'Secondary text', text: 'Text, logo ring', gold: 'Star, main action', deep: 'Star facet, pressed', sealed: 'Encrypted values only', yes: 'Yes side', no: 'No side' };
-  const share = [['night', 58], ['s1', 9], ['s2', 7], ['s3', 5], ['line', 3], ['text', 9], ['muted', 3], ['gold', 4], ['sealed', 2]];
-  const cr = p.contrast;
-  const cipher = '0x7f3a·9c1e·44b0·d2';
-  return `<article class="opt" id="opt-${p.id}">
-  <div class="opt-h"><span class="L" style="background:${c.gold};color:${c.night}">${p.id.toUpperCase()}</span><h3>${p.name}</h3><p>${p.tag}</p></div>
-  <div class="stage" style="background:${c.night}">
-    <img class="bg" src="options/${p.field}" alt="Stepped dark blocks lit in the ${p.name} palette">
-    <div class="veil" style="background:linear-gradient(180deg,${mix(c.night, .92)} 0%,${mix(c.night, .35)} 38%,${mix(c.night, .1)} 60%,${mix(c.night, .75)} 100%),linear-gradient(90deg,${mix(c.night, .7)},transparent 60%)"></div>
-    <div class="in">
-      <div class="bar">${lockup({ ring: c.text, ink: c.text, small: true, star: c.gold })}<nav style="color:${c.muted}"><span>Markets</span><span>Portfolio</span><span>How it works</span></nav><span class="cw" style="background:${mix(c.text, .08)};color:${c.text};border:1px solid ${mix(c.text, .14)}">Connect wallet</span></div>
-      <div class="copy"><h4 style="color:${c.text}">Make your call.<br>Keep it to yourself.</h4>
-        <p style="color:${c.muted}">Private prediction markets on BNB Chain. Your stake stays sealed; only you can read it.</p>
-        <div class="ctas"><span class="btn" style="background:${c.gold};color:${c.night}">Explore markets</span><span class="btn" style="color:${c.text};border-color:${mix(c.text, .2)};background:${mix(c.night, .4)}">How sealing works</span></div></div>
-    </div>
-  </div>
-  <div class="kit">
-    <div class="sw" style="background:${c.s1};border-color:${c.line};color:${c.text}">
-      <div class="share" style="border:1px solid ${c.line}">${share.map(([k, w]) => `<span style="background:${c[k]};flex:${w}" title="${n[k]} ${w}%"></span>`).join('')}</div>
-      <div class="sharecap" style="color:${c.muted}"><span>Share of a typical screen</span><span>${n.night} 58% · steps 21% · text 12% · gold 4% · sealed 2%</span></div>
-      <div class="chips">${order.map(k => `<div class="chip" style="border-color:${c.line};background:${c.night}"><div class="c" style="background:${c[k]}"></div><div class="n"><b>${n[k]}</b><span>${c[k]}</span><br><span style="opacity:.6">${role[k]}</span></div></div>`).join('')}</div>
-      <p class="mood" style="color:${c.muted}">${p.mood}</p>
-      <div class="cr">${[['Text', cr.text_on_night], ['Secondary', cr.muted_on_s1], ['Gold', cr.gold_on_night], ['Sealed', cr.sealed_on_s1], ['No', cr.no_on_s1]].map(([t, v]) => `<span style="border-color:${c.line};color:${c.muted}">${t} ${v}:1</span>`).join('')}</div>
-    </div>
-    <div class="mk" style="background:${c.s1};border-color:${c.line};color:${c.text}">
-      <div class="row"><span class="tag" style="background:${c.s3};color:${c.muted}">Crypto · Imported</span><span style="color:${c.muted};font-size:13px">Ends 31 Jan</span></div>
-      <h5>Will BTC close above $150k on 31 Jan?</h5>
-      <div class="yn"><div style="background:${mix(c.yes, .1)};border-color:${mix(c.yes, .35)};color:${c.yes}">Yes</div><div style="background:${mix(c.no, .1)};border-color:${mix(c.no, .35)};color:${c.no}">No</div></div>
-      <div class="kv" style="background:${c.s2};border-color:${c.line}">
-        <div class="row"><span style="color:${c.muted}">Your stake</span><span class="ct" style="color:${c.sealed}">${cipher}</span></div>
-        <div class="row" style="border-color:${c.line}"><span style="color:${c.muted}">Pool total</span><span class="ct" style="color:${c.sealed}">sealed</span></div>
-        <div class="row" style="border-color:${c.line}"><span style="color:${c.muted}">Entries</span><span>128 profiles</span></div>
-      </div>
-      <div class="who" style="color:${c.muted}"><span style="color:${c.sealed}">■</span> Only you can decrypt your stake. The pool total is revealed after the market resolves.</div>
-      <div class="go" style="background:${c.gold};color:${c.night}">Place sealed position</div>
-    </div>
-  </div>
-</article>`; }).join('');
+// colour
+const rgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' ');
+const sw = (list) => list.map(([n, h, role]) => `<div><div class="chip" style="background:${h}"></div><div class="k">${n}<span>${h}</span></div><p>${role}</p><small>RGB ${rgb(h)}</small></div>`).join('');
+$('neutrals').innerHTML = sw([
+  ['Midnight', '#05070D', 'The ground. Page, field, moon.'],
+  ['Step 1', '#0B1020', 'Cards and panels: the lowest stair.'],
+  ['Step 2', '#11182D', 'Raised cards, menus.'],
+  ['Step 3', '#18213C', 'Inputs, chips, hover: the top stair.'],
+  ['Line', '#1E2945', 'Hairlines and borders.'],
+  ['Steel', '#8792AE', 'Secondary text.'],
+]);
+$('signals').innerHTML = sw([
+  ['Frost', '#EEF2FA', 'Type and the logo ring.'],
+  ['Star gold', '#F6B414', 'The star, the main button, a win.'],
+  ['Facet', '#F39C08', 'The star\'s deep facets, pressed buttons.'],
+  ['Ice', '#8EC5FF', 'Sealed. An encrypted value, nothing else.'],
+  ['Yes', '#3FD28B', 'The Yes side, profit.'],
+  ['No', '#F2615E', 'The No side, loss.'],
+]);
+$('contrast').innerHTML = [['Frost on Midnight', '18.0'], ['Steel on Step 1', '6.1'], ['Gold on Midnight', '11.0'], ['Midnight on gold', '11.0'], ['Ice on Step 1', '10.4'], ['Yes on Step 1', '9.7'], ['No on Step 1', '6.0']]
+  .map(([a, b]) => `<span>${a} <b>${b}:1</b></span>`).join('') + `<span>All pass WCAG AA for text</span>`;
 
-// compare table
-{ const rows = [
-  ['Colours', p => `<div class="dots">${['night', 's2', 'text', 'gold', 'sealed'].map(k => `<i style="background:${p.c[k]}"></i>`).join('')}</div>`],
-  ['Ground', p => ({ a: 'Neutral black', b: 'Warm black', c: 'Blue-black', d: 'Indigo' })[p.id]],
-  ['Sealed colour', p => p.names.sealed.replace(' (sealed)', '')],
-  ['Feels', p => ({ a: 'Premium, editorial, calm', b: 'Crafted, warm, distinctive', c: 'Precise, finance-first', d: 'Cosmic, ownable, continuous' })[p.id]],
-  ['Watch out for', p => ({ a: 'Silver is subtle; sealed values need the mono font and motion to stand out', b: 'Warm grounds can look muddy on cheap screens', c: 'Blue-black is common in crypto; the gold has to carry identity', d: 'Indigo competes with the gold more than the others' })[p.id]],
+// type scale
+const scale = [
+  ['Display XL', 'Light 300, 88 / 1.0, −3.5%', 'Private markets', 'font-weight:300;font-size:min(88px,11vw);line-height:1;letter-spacing:-.035em'],
+  ['Display L', 'Light 300, 56 / 1.05, −3%', 'Size sealed, wallet unseen', 'font-weight:300;font-size:min(56px,8vw);line-height:1.05;letter-spacing:-.03em'],
+  ['Display M', 'Light 300, 40 / 1.1, −2%', 'Your private balance', 'font-weight:300;font-size:min(40px,7vw);line-height:1.1;letter-spacing:-.02em'],
+  ['Title', 'Regular 400, 20 / 1.3', 'Will BNB close above $900 on 31 Jan?', 'font-size:20px;line-height:1.3'],
+  ['Body', 'Regular 400, 16 / 1.55', 'Your amount is sealed in your browser before it leaves. The market records that a position exists, never its size.', 'font-size:16px;color:#C4CCDE'],
+  ['Label', 'Medium 500, 13 / 1.3', 'Sealed position', 'font-weight:500;font-size:13px'],
+  ['Cipher', 'Geist Mono 400, 13', '0x5a1c…9f3e · euint64 handle', 'font-family:var(--m);font-size:13px;color:#8EC5FF'],
 ];
-  $('tbl').innerHTML = `<tr><th></th>${PAL.map(p => `<th>${p.id.toUpperCase()} · ${p.name}</th>`).join('')}</tr>` + rows.map(([t, fn]) => `<tr><td>${t}</td>${PAL.map(p => `<td>${fn(p)}</td>`).join('')}</tr>`).join(''); }
+$('scale').innerHTML = scale.map(([n, s, t, st]) => `<div class="r"><div><b>${n}</b><small>${s}</small></div><p style="${st}">${t}</p></div>`).join('');
+
+// field spec
+$('spec').innerHTML = [['1.0', 'Tile'], ['0.075', 'Gap'], ['0.12', 'One step'], ['28°', 'Grid turn'], ['3.6', 'Camera height'], ['0.06', 'Fog to Midnight']]
+  .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+
+// voice
+const say = [['Sealed position', 'Encrypted bet, FHE ciphertext'], ['Sealed', 'Encrypted, masked, hidden'], ['Add funds privately', 'Shield, wrap to cUSDC'], ['Cash out', 'Unshield, unwrap'], ['Stealth withdrawal', 'Split unshield across rounds'], ['Fresh-address withdrawal', 'Withdraw to a new EOA'], ['Profile', 'Pseudonymous account'], ['Only you', 'ACL-permitted decryptor'], ['Settles', 'Resolves via oracle callback']];
+$('say').innerHTML = `<div class="h"><span>We say</span><span>Instead of</span></div>` + say.map(([a, b]) => `<div class="r"><span>${a}</span><span>${b}</span></div>`).join('');
+
+// interface rules
+$('urules').innerHTML = [
+  ['One gold pill per screen', 'The main action. Everything else is a ghost pill or a quiet link.'],
+  ['Surfaces step up', 'Midnight, then Step 1, 2 and 3. Each layer one tone lighter, like the stairs in the field.'],
+  ['Sealed amounts are ice dots', 'A short row of ice dots, never black bars or blur. It reads as sealed, not broken.'],
+  ['Sealed is an ice dot and a word', 'Sealed, Only you. Always with the label.'],
+  ['Yes and No carry the word', 'Green and red, always with Yes and No written. Colour never stands alone for a side.'],
+  ['Say what the public sees', 'Every form that seals a value shows the public view under it.'],
+].map(([h, p]) => `<div><h3>${h}</h3><p>${p}</p></div>`).join('');
+
+// downloads
+const kb = (n) => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+const groups = [...new Set(FILES.map((f) => f[0]))];
+$('dl').innerHTML = groups.map((g) => `<div class="g"><h3>${g}</h3><ul>${FILES.filter((f) => f[0] === g).map(([, p, s]) => `<li><a href="${p}" target="_blank" rel="noopener">${p.split('/').pop()}<span>${kb(s)}</span></a></li>`).join('')}</ul></div>`).join('');
+const total = FILES.reduce((a, f) => a + f[2], 0);
+$('meta').textContent = `${FILES.length} files, about ${Math.round(total / 1e6)} MB`;
+
+// section highlight
+const links = [...document.querySelectorAll('#nav a')];
+const navObs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.hash === '#' + e.target.id)); }), { rootMargin: '-40% 0px -55% 0px' });
+links.forEach((a) => { const s = document.querySelector(a.hash); if (s) navObs.observe(s); });
+
+// motion: scramble reveal (off under reduced motion)
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const glyphs = '▚▞▖▗▘▝◆◇⋄∙';
+function scramble(el, text, ms) {
+  if (still) { el.textContent = text; return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / ms), n = Math.floor(k * text.length);
+    el.textContent = text.slice(0, n) + [...text.slice(n)].map((c) => c === ' ' ? c : glyphs[(Math.random() * glyphs.length) | 0]).join('');
+    if (k < 1) requestAnimationFrame(step); else el.textContent = text;
+  };
+  requestAnimationFrame(step);
+}
+let open = false;
+$('rv').addEventListener('click', () => {
+  open = !open; const amt = $('amt');
+  amt.classList.toggle('s', !open);
+  $('rv').textContent = open ? 'Seal again' : 'Reveal to owner';
+  $('rvTag').innerHTML = open ? '<i class="dot"></i>Only you' : '<i class="dot"></i>Sealed';
+  if (open) scramble(amt, '1,250.00 USDC', 600); else amt.textContent = '•••••••';
+});
+// hero headline resolves once, like a sealed value opening
+if (!still) {
+  const h = $('h1'), lines = ['Cubra', 'brand kit'], t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / 900);
+    h.innerHTML = lines.map((l) => { const n = Math.floor(k * l.length); return l.slice(0, n) + [...l.slice(n)].map((c) => c === ' ' ? c : glyphs[(Math.random() * glyphs.length) | 0]).join(''); }).join('<br>');
+    if (k < 1) requestAnimationFrame(step); else h.innerHTML = 'Cubra<br>brand kit';
+  };
+  requestAnimationFrame(step);
+  $('loop').play?.().catch(() => {});
+} else { $('loop').removeAttribute('autoplay'); $('loop').pause(); $('loop').controls = true; }
+
+// side toggle in the market mock
+['sYes', 'sNo'].forEach((id) => $(id).addEventListener('click', () => { $('sYes').setAttribute('aria-pressed', id === 'sYes'); $('sNo').setAttribute('aria-pressed', id === 'sNo'); }));
 }
 </script>
 </body>

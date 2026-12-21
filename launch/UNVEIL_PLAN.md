@@ -256,7 +256,7 @@ Each beat lists: **Goal · Channel · Asset from design · Depends on (build) ·
 
 ## 6. Asset request list for design (handoff)
 
-Delivery folder suggestion: `brand/launch-assets/<A#>-<slug>.<ext>`. Brand colours: the logo's white and gold on black; the full palette is being chosen (options in `brand/cubra/`). Every image needs alt text (drafted in POSTS.md). Never use third-party logos or UI (including Polymarket's). Show **testnet** clearly on every product screenshot.
+Delivery folder suggestion: `brand/launch-assets/<A#>-<slug>.<ext>`. Brand colours: the logo's white and gold on black; the palette is Midnight (blue-black grounds, frost text, gold for the one main action, ice blue only for sealed values; see `brand/BRAND.md` and `brand/cubra/index.html`). Every image needs alt text (drafted in POSTS.md). Never use third-party logos or UI (including Polymarket's). Show **testnet** clearly on every product screenshot.
 
 | ID | Asset | Format | Needed by | For beat |
 |---|---|---|---|---|

@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cubra brand kit</title>
+<meta name="claude:search" content="The Cubra brand kit: a dark brand guidelines page for Cubra, a private prediction market on BNB Chain built with Zama FHE. It shows the eclipse-ring-and-gold-star logo with its construction, the Midnight colour palette (blue-black, frost white, star gold, ice blue for sealed values), Figtree type scale, a 3D stepped-tile background field, Midnight-graded eclipse pictures, a motion loop, voice rules, interface mock-ups, social banners and a downloads list. Similar to a company brand book or press kit.">
+<link rel="icon" href="logo/cubra-favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--night:#05070D;--s1:#0B1020;--s2:#11182D;--s3:#18213C;--line:#1E2945;--steel:#8792AE;--frost:#EEF2FA;--gold:#F6B414;--deep:#F39C08;--ice:#8EC5FF;--yes:#3FD28B;--no:#F2615E;
+--f:Figtree,ui-sans-serif,system-ui,sans-serif;--m:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--ease:cubic-bezier(.2,.7,.2,1)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px;scroll-behavior:smooth;background:var(--night)}
+body{margin:0;background:var(--night);color:var(--frost);font:16px/1.55 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img,video,svg{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+h2{font-weight:300;font-size:clamp(36px,4.6vw,56px);line-height:1.05;letter-spacing:-.03em}
+h3{font-weight:500;font-size:15px;line-height:1.3}
+.kick{font:500 12px/1 var(--m);letter-spacing:.14em;text-transform:uppercase;color:var(--steel);display:flex;gap:12px;margin-bottom:18px}
+.kick b{color:var(--gold);font-weight:500}
+.lead{color:var(--steel);max-width:36em;margin-top:14px;font-size:17px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+.band{padding:clamp(64px,9vw,128px) 0 0}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.cap{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 16px;font-size:13px;color:var(--steel);border-top:1px solid var(--line);flex-wrap:wrap}
+.cap b{font-weight:500;color:var(--frost)}
+.tag{display:inline-flex;gap:10px}.tag a{text-decoration:none;color:var(--steel)}.tag a:hover{color:var(--frost)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border-radius:999px;font:500 15px var(--f);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .16s var(--ease),border-color .16s var(--ease)}
+.pill.p{background:var(--gold);color:var(--night)}
+.pill.p:hover{background:#FFC633}
+.pill.g{background:transparent;color:var(--frost);border-color:var(--line)}
+.pill.g:hover{border-color:#34446E;background:var(--s2)}
+.pill:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.grid{display:grid;gap:12px}
+.mono{font-family:var(--m);font-size:13px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ice);display:inline-block}
+.sealed{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--ice)}
+.note{font-size:13px;color:var(--steel);margin-top:12px}
+/* top bar */
+header{position:sticky;top:0;z-index:20;background:rgba(5,7,13,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:20px;height:64px}
+header .logo svg{height:30px;width:auto}
+nav.scroll{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;justify-content:center}
+nav.scroll::-webkit-scrollbar{display:none}
+nav.scroll a{flex:none;text-decoration:none;color:var(--steel);font-size:14px;padding:8px 12px;border-radius:999px}
+nav.scroll a:hover{color:var(--frost)}
+nav.scroll a.on{color:var(--frost);background:var(--s2)}
+header .pill{min-height:38px;padding:0 16px;font-size:14px}
+@media(max-width:900px){header .wrap{height:auto;flex-wrap:wrap;padding-block:10px;gap:8px}nav.scroll{order:3;flex-basis:100%;justify-content:flex-start}}
+/* hero */
+.hero{margin:12px;border-radius:28px;position:relative;overflow:hidden;min-height:min(840px,92vh);background:var(--night);border:1px solid var(--line);display:grid}
+.hero>.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--night) 0%,rgba(5,7,13,.55) 34%,rgba(5,7,13,0) 58%);pointer-events:none}
+.hero .ecl{position:absolute;right:3%;top:-4%;width:min(46vw,600px);z-index:1}
+.hero .in{position:relative;z-index:2;padding:clamp(28px,5vw,72px);display:flex;flex-direction:column;justify-content:flex-start;max-width:760px}
+.hero h1{font-weight:300;font-size:clamp(52px,8.4vw,120px);line-height:.98;letter-spacing:-.045em}
+.hero p{color:var(--steel);font-size:18px;max-width:28em;margin-top:22px}
+.hero .cta{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap;align-items:center}
+.hero .meta{font-size:13px;color:var(--steel);margin-left:6px}
+.float{position:absolute;z-index:2;background:rgba(11,16,32,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.f1{right:31%;bottom:9%;width:250px;padding:18px}
+.f2{right:4%;bottom:14%;width:300px;padding:18px}
+.f3{right:13%;bottom:3%;width:330px;display:flex;overflow:hidden;height:54px}
+.f3 i{flex:1}
+@media(max-width:1000px){.hero{min-height:0}.hero .in{order:1}.hero .ecl{order:2;position:relative;right:auto;top:auto;width:min(80vw,460px);justify-self:center;margin:-6% 0 -12%}.float{position:relative;right:auto;bottom:auto}.hero .stack{order:3;display:flex;gap:12px;flex-wrap:wrap;position:relative;z-index:2;padding:0 clamp(28px,5vw,72px) 28px}.f1,.f2,.f3{width:auto;flex:1 1 240px}}
+@media(min-width:1001px){.hero .stack{display:contents}}
+/* logo */
+.lg{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:36px}
+.lg .right{display:grid;gap:12px;grid-auto-rows:1fr}
+.lg .right .card,.fd .card{display:flex;flex-direction:column}.lg .right .stage{flex:1}
+.stage{display:grid;place-items:center;min-height:200px;padding:28px}
+.stage.light{background:var(--frost)}
+.construct{background:var(--s1);padding:18px 18px 0}
+.construct svg{width:100%;height:auto}
+.row4{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.sizes{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;justify-content:center}
+.sizes span{display:block;text-align:center;font-size:12px;color:var(--steel);margin-top:8px}
+.dont .stage{min-height:150px}
+.dont .cap{justify-content:flex-start}
+.dont .cap em{font-style:normal;color:var(--no)}
+.lrules{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.lrules div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:16px}
+.lrules b{display:block;font-weight:300;font-size:26px;letter-spacing:-.02em}
+.lrules p{font-size:13px;color:var(--steel);margin-top:4px}
+@media(max-width:860px){.lg{grid-template-columns:minmax(0,1fr)}.row4,.lrules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* colour */
+.share{display:flex;height:120px;border-radius:20px;overflow:hidden;margin-top:36px;border:1px solid var(--line)}
+.share div{padding:12px 14px;font-size:13px;display:flex;align-items:flex-end;white-space:nowrap;overflow:hidden}
+.sw{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:16px}
+.sw .chip{height:110px;border-radius:14px;border:1px solid var(--line)}
+.sw .k{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px}
+.sw .k span{color:var(--steel);font-family:var(--m);font-size:12px}
+.sw p{font-size:13px;color:var(--steel);margin-top:4px;line-height:1.4}
+.sw small{display:block;font-size:12px;color:#5E6A88;margin-top:4px}
+.sub{font-size:15px;color:var(--steel);margin-top:44px}
+.dd{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:44px;gap:40px;border-top:1px solid var(--line);padding-top:24px}
+.dd ul{margin:10px 0 0;padding:0;list-style:none;color:var(--steel);font-size:15px}
+.dd li{padding:5px 0}
+.dd h3.x{color:var(--no)}
+.contrast{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.contrast span{font:400 12px/1 var(--m);padding:8px 10px;border-radius:8px;border:1px solid var(--line);color:var(--steel)}
+.contrast b{font-weight:500;color:var(--frost)}
+@media(max-width:980px){.sw{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.sw{grid-template-columns:repeat(2,minmax(0,1fr))}.dd{grid-template-columns:minmax(0,1fr)}.share div{font-size:0;padding:0}}
+/* type */
+.ty{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);margin-top:36px;gap:16px}
+.aa{background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:28px;display:flex;flex-direction:column;justify-content:space-between;min-height:460px}
+.aa .big{font-weight:300;font-size:clamp(120px,15vw,200px);line-height:.9;letter-spacing:-.04em}
+.aa .w{display:flex;justify-content:space-between;font-size:14px;border-top:1px solid var(--line);padding:10px 0;color:var(--steel)}
+.scale div.r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:baseline;border-top:1px solid var(--line);padding:16px 0}
+.scale .r small{display:block;font-size:12px;color:var(--steel)}
+.scale .r b{font-weight:500;font-size:13px;display:block}
+.scale .r p{overflow-wrap:break-word}
+.rules{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:36px;gap:24px}
+.rules div{border-top:1px solid var(--s3);padding-top:14px}
+.rules p{color:var(--steel);font-size:14px;margin-top:6px}
+@media(max-width:860px){.ty{grid-template-columns:minmax(0,1fr)}.aa{min-height:0}.rules{grid-template-columns:minmax(0,1fr)}.scale div.r{grid-template-columns:minmax(0,1fr);gap:6px}}
+/* field */
+.fd{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px}
+.fd .side{display:grid;gap:12px}
+.fd img{width:100%;flex:1;min-height:0;object-fit:cover}
+.spec{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:12px}
+.spec div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:14px}
+.spec b{display:block;font-weight:300;font-size:30px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.spec span{font-size:13px;color:var(--steel)}
+@media(max-width:860px){.fd{grid-template-columns:minmax(0,1fr)}.spec{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* photo */
+.ph{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px;align-items:start}
+.ph .side{display:grid;gap:12px;align-content:start}
+.warn{border:1px solid var(--line);border-radius:14px;padding:16px;font-size:14px;color:var(--steel)}
+.warn b{color:var(--frost);font-weight:500}
+@media(max-width:860px){.ph{grid-template-columns:minmax(0,1fr)}}
+/* motion */
+.mo{grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:36px}
+.reveal{padding:24px;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.reveal .amt{font-weight:300;font-size:46px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-height:58px;white-space:nowrap}
+.reveal .amt.s{letter-spacing:.06em;color:var(--ice)}
+.reveal button{align-self:flex-start}
+.mrules{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px}
+.mrules div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:16px}
+.mrules b{display:block;font-weight:300;font-size:28px;letter-spacing:-.02em}
+.mrules p{font-size:13px;color:var(--steel);margin-top:4px}
+@media(max-width:860px){.mo{grid-template-columns:minmax(0,1fr)}.mrules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* voice */
+.vo{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:36px}
+.vo div{border-top:1px solid var(--s3);padding-top:14px}
+.vo small{display:block;color:var(--steel);font-size:13px;margin-top:2px}
+.vo q{display:block;font-weight:300;font-size:26px;line-height:1.2;letter-spacing:-.015em;margin-top:18px}
+.say{margin-top:36px}
+.say .h,.say .r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 18px;border-top:1px solid var(--line);font-size:15px}
+.say .h{font-size:13px;color:var(--steel);border-top:0}
+.say .r span:first-child{display:flex;gap:10px;align-items:center}
+.say .r span:first-child::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gold);flex:none}
+.say .r span:last-child{color:var(--steel)}
+@media(max-width:760px){.vo{grid-template-columns:minmax(0,1fr)}}
+/* interface */
+.ui{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:36px;gap:16px}
+.ground{border-radius:24px;padding:clamp(18px,3vw,40px);background:radial-gradient(120% 90% at 85% 0%,#16213F 0%,var(--s1) 55%,var(--night) 100%);border:1px solid var(--line);display:grid;gap:14px;align-content:center}
+.mk{background:var(--s2);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.mk .top{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--steel);align-items:center;flex-wrap:wrap}
+.mk .chip{background:var(--s3);border-radius:6px;padding:5px 8px;font:500 11px/1 var(--m);letter-spacing:.06em;text-transform:uppercase;color:var(--steel)}
+.mk h4{margin:12px 0 4px;font-weight:400;font-size:20px;line-height:1.3}
+.side2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:16px}
+.side2 button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--frost);font:500 15px var(--f);display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;cursor:pointer;transition:all .16s var(--ease)}
+.side2 .yes{color:var(--yes)}.side2 .no{color:var(--no)}
+.side2 .yes[aria-pressed=true]{background:rgba(63,210,139,.1);border-color:rgba(63,210,139,.45)}
+.side2 .no[aria-pressed=true]{background:rgba(242,97,94,.1);border-color:rgba(242,97,94,.45)}
+.fieldin{margin-top:12px;border:1px solid var(--line);background:var(--s1);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.fieldin label{font-size:12px;color:var(--steel);display:block}
+.fieldin input{background:transparent;border:0;color:var(--frost);font:300 26px var(--f);width:100%;padding:0;font-variant-numeric:tabular-nums}
+.fieldin input:focus{outline:none}
+.fieldin:focus-within{border-color:var(--ice)}
+.mk .act{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px}
+.mk .act .pill{width:100%}
+.pub{margin-top:14px;background:var(--s1);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--steel);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pub b{font-weight:400;color:var(--ice);letter-spacing:.12em}
+.bal .n{font-weight:300;font-size:44px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
+.bal .n small{font-size:16px;color:var(--steel);letter-spacing:0;margin-left:6px}
+.ur{display:grid;align-content:start}
+.ur div{border-top:1px solid var(--line);padding:16px 0}
+.ur p{font-size:14px;color:var(--steel);margin-top:4px}
+@media(max-width:900px){.ui{grid-template-columns:minmax(0,1fr)}}
+/* socials */
+.so{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:36px}
+.so .wide{grid-column:1/-1;position:relative}
+.safe{position:absolute;left:3%;bottom:-6.5%;width:13%;aspect-ratio:1;border:1.5px dashed var(--frost);border-radius:50%;background:rgba(5,7,13,.35)}
+.hdrbox{position:relative;overflow:hidden}
+.av{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;padding:20px}
+.av img{width:120px;height:120px;border-radius:50%}
+@media(max-width:760px){.so{grid-template-columns:minmax(0,1fr)}}
+/* downloads */
+.dl{margin-top:36px}
+.dl .g{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding:16px 0}
+.dl .g h3{font-weight:400;font-size:18px}
+.dl ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:4px 24px}
+.dl li a{display:flex;justify-content:space-between;gap:12px;text-decoration:none;padding:6px 0;font-size:14px;border-bottom:1px solid transparent}
+.dl li a:hover{border-bottom-color:var(--s3)}
+.dl li span{color:var(--steel);font-variant-numeric:tabular-nums;flex:none}
+@media(max-width:700px){.dl .g{grid-template-columns:minmax(0,1fr)}}
+/* footer */
+footer{margin:clamp(64px,9vw,128px) 12px 12px;border-radius:28px;background:#03050A;border:1px solid var(--line);padding:clamp(28px,5vw,64px);position:relative;overflow:hidden}
+footer .fg{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:32px;position:relative}
+footer .t{font-weight:300;font-size:30px;line-height:1.15;letter-spacing:-.02em;margin-top:20px;max-width:13em}
+footer h3{color:var(--steel);font-weight:500;font-size:13px}
+footer ul{list-style:none;margin:12px 0 0;padding:0}
+footer li{padding:5px 0}footer li a{text-decoration:none}footer li a:hover{color:var(--gold)}
+footer .base{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--steel);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;position:relative}
+footer .ghost{position:absolute;right:-6%;bottom:-38%;width:min(52vw,620px);opacity:.07;pointer-events:none}
+@media(max-width:860px){footer .fg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}footer .fg>div:first-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Cubra" id="toplogo"></a>
+    <nav class="scroll" id="nav">
+      <a href="#logo">Logo</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#field">Field</a><a href="#photo">Photo</a><a href="#motion">Motion</a><a href="#voice">Voice</a><a href="#interface">Interface</a><a href="#socials">Socials</a><a href="#downloads">Downloads</a>
+    </nav>
+    <a class="pill p" href="#downloads">Get the files</a>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <img class="bg" src="web/field-hero.jpg" alt="" fetchpriority="high">
+  <img class="ecl" src="logo/cubra-mark-glow-transparent.svg" alt="">
+  <div class="in">
+    <h1 id="h1">Cubra<br>brand kit</h1>
+    <p>The mark, colour, type, field and motion. For anything with our name on it: the app, the site, the posts and the demo video.</p>
+    <div class="cta">
+      <a class="pill p" href="#downloads">Get the files</a>
+      <a class="pill g" href="#logo">Start with the logo</a>
+      <span class="meta" id="meta"></span>
+    </div>
+  </div>
+  <div class="stack">
+    <div class="float f1">
+      <div style="font-weight:300;font-size:64px;line-height:1;letter-spacing:-.04em">Aa</div>
+      <div style="font-size:13px;color:var(--steel);margin-top:10px">Figtree Light, Regular, Medium</div>
+    </div>
+    <div class="float f2">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--steel)">Your position <span class="sealed"><i class="dot"></i>Sealed</span></div>
+      <div style="font-weight:300;font-size:34px;letter-spacing:.08em;color:var(--ice);margin-top:8px">••••••</div>
+      <div style="font-size:13px;color:var(--steel);margin-top:6px">Only your key opens the amount.</div>
+    </div>
+    <div class="float f3" aria-label="Palette strip"><i style="background:#05070D;flex:6"></i><i style="background:#0B1020;flex:2"></i><i style="background:#18213C;flex:1.5"></i><i style="background:#EEF2FA;flex:1"></i><i style="background:#8EC5FF;flex:.35"></i><i style="background:#F6B414;flex:.35"></i></div>
+  </div>
+</section>
+
+<main>
+<!-- LOGO -->
+<section class="band" id="logo"><div class="wrap">
+  <div class="kick"><b>01</b><span>Logo</span></div>
+  <h2>A ring of light and one star.</h2>
+  <p class="lead">The moon covers the sun and only its edge still shows; a gold star flares where the light breaks through. Your position stays covered, and the one thing that gets through is the result. The outer edge is one exact circle. Each half of the ring thins to a soft, rounded tip at the gaps.</p>
+  <div class="grid lg">
+    <div class="card">
+      <div class="construct" id="construct"></div>
+      <div class="cap"><span>Built on a 48-unit box. Outer edge: one circle, radius R.</span><span>Clear space: one short star arm on every side</span></div>
+    </div>
+    <div class="right">
+      <div class="card"><div class="stage" id="lkdark"></div><div class="cap"><b>On Midnight</b><span class="tag"><a href="logo/cubra-lockup-midnight.svg">SVG</a><a href="logo/cubra-lockup-midnight-1638.png">PNG</a></span></div></div>
+      <div class="card"><div class="stage light" id="lklight"></div><div class="cap"><b>On white</b><span class="tag"><a href="logo/cubra-lockup-light.svg">SVG</a><a href="logo/cubra-lockup-light-1638.png">PNG</a></span></div></div>
+    </div>
+  </div>
+  <div class="grid row4">
+    <div class="card"><div class="stage"><img src="logo/cubra-app-icon.svg" alt="App icon" width="112" height="112" style="border-radius:26px"></div><div class="cap"><b>App icon</b><span class="tag"><a href="logo/cubra-app-icon.svg">SVG</a><a href="logo/cubra-app-icon-1024.png">PNG</a></span></div></div>
+    <div class="card"><div class="stage" style="background:var(--night)"><img src="logo/cubra-mark-glow-transparent.svg" alt="Glow mark" width="160" height="160"></div><div class="cap"><b>Glow mark</b><span>Hero, avatar, video. Never under 64 px</span></div></div>
+    <div class="card"><div class="stage" id="mono" style="gap:18px;display:flex;justify-content:center"></div><div class="cap"><b>One colour</b><span>Stamps, embossing, partner lists</span></div></div>
+    <div class="card"><div class="stage"><div class="sizes" id="sizes"></div></div><div class="cap"><b>Smallest sizes</b><span>32 px and under use the small cut</span></div></div>
+  </div>
+  <div class="grid lrules">
+    <div><b>0°–360°</b><p>One circle sets the outside edge. Nothing pokes out of it but the star.</p></div>
+    <div><b>150°, 284°</b><p>The two gaps. Each half of the ring thins into them with a rounded tip.</p></div>
+    <div><b>45°</b><p>The star sits on the circle, up and to the right. It never moves.</p></div>
+    <div><b>2 : 3</b><p>Short arms are two thirds of the long ones. Light facets turn counter-clockwise.</p></div>
+  </div>
+  <div class="grid row4 dont" id="donts"></div>
+</div></section>
+
+<!-- COLOUR -->
+<section class="band" id="colour"><div class="wrap">
+  <div class="kick"><b>02</b><span>Colour</span></div>
+  <h2>Midnight.</h2>
+  <p class="lead">Blue-black grounds that step up like the tiles in the field. Frost white for type and the ring. Star gold is the one warm thing on screen: the star, the main button, a win. Ice blue means sealed and nothing else; it sits opposite the gold, so the two never get mixed up.</p>
+  <div class="share" aria-label="Share of a screen">
+    <div style="flex:58;background:#05070D">Midnight 58</div>
+    <div style="flex:21;background:linear-gradient(90deg,#0B1020,#11182D 50%,#18213C)">Steps 21</div>
+    <div style="flex:12;background:#EEF2FA;color:#05070D">Frost 12</div>
+    <div style="flex:3;background:#8792AE;padding:0"></div>
+    <div style="flex:4;background:#F6B414;padding:0"></div>
+    <div style="flex:2;background:#8EC5FF;padding:0"></div>
+  </div>
+  <p class="note">The share of a typical screen. Gold, ice, yes and no together stay under one tenth of it: a star, a button, a badge, a number. Never a background behind text.</p>
+  <p class="sub">Grounds and type</p>
+  <div class="grid sw" id="neutrals"></div>
+  <p class="sub">Light and signals</p>
+  <div class="grid sw" id="signals"></div>
+  <div class="contrast" id="contrast"></div>
+  <div class="grid dd">
+    <div><h3>Do</h3><ul><li>Use ice for a sealed dot, a Sealed badge, a hidden amount, a ciphertext handle.</li><li>Make one gold pill the loudest thing on screen: the main action.</li><li>Write Yes and No as words beside their green and red.</li><li>Step surfaces up one tone at a time, like the field: Midnight, Step 1, Step 2, Step 3.</li></ul></div>
+    <div><h3 class="x">Don't</h3><ul><li>Use ice for links, charts or decoration. It only means sealed.</li><li>Fill panels or headlines with gold.</li><li>Use green or red for anything but the two sides and profit or loss.</li><li>Recolour the star or the ring. Gold star, frost or white ring, always.</li></ul></div>
+  </div>
+</div></section>
+
+<!-- TYPE -->
+<section class="band" id="type"><div class="wrap">
+  <div class="kick"><b>03</b><span>Type</span></div>
+  <h2>Figtree, light and quiet.</h2>
+  <p class="lead">One family in three weights. It is free under the SIL Open Font License and close in shape to Aeonik, the paid face Gloam uses: single-storey g, straight-tailed y, open rounds. The wordmark is Figtree Regular, spaced out slightly to sit with the fine lines of the ring.</p>
+  <div class="grid ty">
+    <div class="aa">
+      <div class="big">Aa</div>
+      <div>
+        <div class="w"><span style="font-weight:300;color:var(--frost)">Light 300</span><span>Display, amounts</span></div>
+        <div class="w"><span style="font-weight:400;color:var(--frost)">Regular 400</span><span>Body, titles, wordmark</span></div>
+        <div class="w"><span style="font-weight:500;color:var(--frost)">Medium 500</span><span>Labels, buttons</span></div>
+        <div class="w"><span style="font-family:var(--m);color:var(--frost)">Geist Mono 400</span><span>Ciphertext handles only</span></div>
+      </div>
+    </div>
+    <div class="scale" id="scale"></div>
+  </div>
+  <div class="grid rules">
+    <div><h3>Sentence case</h3><p>Headlines, buttons and labels read like sentences. No title case, no spaced capitals in product copy.</p></div>
+    <div><h3>Amounts stay light</h3><p>A balance is the largest thing on screen and the lightest weight, in tabular figures, two decimals.</p></div>
+    <div><h3>Mono means ciphertext</h3><p>Geist Mono marks an encrypted handle or an address. Never an amount, never a heading.</p></div>
+  </div>
+</div></section>
+
+<!-- FIELD -->
+<section class="band" id="field"><div class="wrap">
+  <div class="kick"><b>04</b><span>Field</span></div>
+  <h2>Stepped tiles, lit cold.</h2>
+  <p class="lead">A floor of blue-black tiles, each set one step above or below its neighbour, lit low and cool from the eclipse side. The steps catch the light on their edges and cast short shadows, and a thin line of ice crosses the floor. It fades to Midnight before the horizon, leaving the sky for type.</p>
+  <div class="grid fd">
+    <div class="card"><img src="web/field-hero.jpg" alt="Stepped tile field, hero crop"><div class="cap"><b>Hero, 16:9</b><span class="tag"><a href="field/field-hero-1600x900@2x.png">PNG 3200 × 1800</a></span></div></div>
+    <div class="side">
+      <div class="card"><img src="web/field-header.jpg" alt="Stepped tile field, banner crop"><div class="cap"><b>Banner, 3:1</b><span class="tag"><a href="field/field-x-header-1500x500@2x.png">PNG</a></span></div></div>
+      <div class="card"><img src="web/field-square.jpg" alt="Stepped tile field, square crop" style="aspect-ratio:16/10"><div class="cap"><b>Square</b><span class="tag"><a href="field/field-square-1200x1200@2x.png">PNG</a></span></div></div>
+    </div>
+  </div>
+  <div class="spec" id="spec"></div>
+  <p class="note">One field per view. Type sits in the sky, never on the tiles. The tiles take only cool light: the gold stays with the star. Rendered in three.js from <span class="mono">brand/cubra/_build/field.html</span>, so any size can be made again.</p>
+</div></section>
+
+<!-- PHOTO -->
+<section class="band" id="photo"><div class="wrap">
+  <div class="kick"><b>05</b><span>Photo</span></div>
+  <h2>The eclipse, graded to Midnight.</h2>
+  <p class="lead">A total eclipse at the diamond-ring moment, graded so shadows fall to Midnight, clouds go steel blue and only the very brightest light turns warm. Use one per view: the site hero, the launch thread, the video's opening.</p>
+  <div class="grid ph">
+    <div class="card"><img src="web/eclipse-rendered-midnight.jpg" alt="Rendered diamond-ring eclipse in a dark cloudy sky, graded to Midnight"><div class="cap"><b>Rendered eclipse, Midnight grade</b><span>Ours to use: drawn in code, no photo rights</span><span class="tag"><a href="photo/eclipse-rendered-midnight-2400x1350.jpg">JPG 2400 × 1350</a></span></div></div>
+    <div class="side">
+      <div class="card"><img src="web/eclipse-photo-midnight.jpg" alt="Your reference eclipse photo, graded to Midnight"><div class="cap"><b>Reference photo, same grade</b><span class="tag"><a href="photo/eclipse-photo-midnight-1476x828.jpg">JPG</a></span></div></div>
+      <div class="warn"><b>Draft use only.</b> The reference photo is 738 × 414 and its owner is unknown. Use the rendered eclipse for anything public, or replace the photo with a licensed or public-domain original and run the same grade (<span class="mono">_build/grade.py</span>).</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- MOTION -->
+<section class="band" id="motion"><div class="wrap">
+  <div class="kick"><b>06</b><span>Motion</span></div>
+  <h2>Slow and exact.</h2>
+  <p class="lead">The camera breathes over the field and a thin line of ice crosses it, in a six-second loop with no cut. In the product, a sealed value opens only for its owner, glyph by glyph.</p>
+  <div class="grid mo">
+    <div class="card"><video id="loop" src="motion/cubra-field-loop-1280x720.mp4" poster="web/field-loop-poster.jpg" autoplay muted loop playsinline aria-label="Field loop video"></video><div class="cap"><b>Field loop, 6 s, 1280 × 720</b><span class="tag"><a href="motion/cubra-field-loop-1280x720.mp4">MP4</a></span></div></div>
+    <div class="card reveal">
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--steel)">Private balance <span class="sealed" id="rvTag"><i class="dot"></i>Sealed</span></div>
+      <div class="amt s" id="amt">•••••••</div>
+      <button class="pill g" id="rv" type="button">Reveal to owner</button>
+      <p class="note" style="margin:0">Sample amount. The reveal runs 600 ms, left to right.</p>
+    </div>
+  </div>
+  <div class="grid mrules">
+    <div><b>160 ms</b><p>Hover, press, toggle.</p></div>
+    <div><b>600 ms</b><p>Reveal a sealed value. Never on a timer.</p></div>
+    <div><b>6 s</b><p>Field loops. Closed path, no cut.</p></div>
+    <div><b>Ease out</b><p>cubic-bezier(.2, .7, .2, 1). No bounce, no spin.</p></div>
+  </div>
+</div></section>
+
+<!-- VOICE -->
+<section class="band" id="voice"><div class="wrap">
+  <div class="kick"><b>07</b><span>Voice</span></div>
+  <h2>Plain, specific, calm.</h2>
+  <p class="lead">We say what happens to the money and what the public sees, in words a trader would use.</p>
+  <div class="grid vo">
+    <div><h3>Plain</h3><small>Name things by what people recognise.</small><q>Your amount is sealed.</q></div>
+    <div><h3>Specific</h3><small>Real limits, real names, real times.</small><q>Settles when the oracle reports, then pays out in one round.</q></div>
+    <div><h3>Calm</h3><small>No hype, no exclamation marks, no emoji.</small><q>Only your key opens it.</q></div>
+  </div>
+  <div class="card say" id="say"></div>
+  <p class="note">No em dashes. Use a comma, a colon or a full stop.</p>
+</div></section>
+
+<!-- INTERFACE -->
+<section class="band" id="interface"><div class="wrap">
+  <div class="kick"><b>08</b><span>Interface</span></div>
+  <h2>The app follows the same rules.</h2>
+  <p class="lead">Surfaces step up one tone at a time, sealed values are ice, and the one gold pill is the thing to press.</p>
+  <div class="grid ui">
+    <div class="ground">
+      <div class="mk">
+        <div class="top"><span class="chip">Crypto · Imported</span><span>Settles 31 Jan, by oracle</span></div>
+        <h4>Will BNB close above $900 on 31 Jan?</h4>
+        <div style="font-size:13px;color:var(--steel)">Pool sealed until the oracle reports</div>
+        <div class="side2">
+          <button class="yes" type="button" id="sYes" aria-pressed="true">Yes</button>
+          <button class="no" type="button" id="sNo" aria-pressed="false">No</button>
+        </div>
+        <div class="fieldin"><div style="flex:1"><label for="amtIn">Amount, sealed on submit</label><input id="amtIn" inputmode="decimal" value="250.00"></div><span style="color:var(--steel);font-size:14px">USDC</span></div>
+        <div class="act"><button class="pill p" type="button">Place sealed position</button><button class="pill g" type="button">Cancel</button></div>
+        <div class="pub"><span>The public sees</span><span>a profile took a position <b>••••••</b></span></div>
+      </div>
+      <div class="mk bal">
+        <div class="top"><span>Private balance</span><span class="sealed"><i class="dot"></i>Only you</span></div>
+        <div class="n">1,250.00<small>USDC</small></div>
+        <div class="pub"><span>The public sees</span><b>••••••••</b></div>
+        <div class="act"><button class="pill g" type="button">Add funds privately</button><button class="pill g" type="button">Cash out</button></div>
+      </div>
+      <p class="note" style="margin:0">Sample market and amounts.</p>
+    </div>
+    <div class="ur" id="urules"></div>
+  </div>
+</div></section>
+
+<!-- SOCIALS -->
+<section class="band" id="socials"><div class="wrap">
+  <div class="kick"><b>09</b><span>Socials</span></div>
+  <h2>Every size we post at.</h2>
+  <p class="lead">The field behind, the glow mark in the sky. Headline copy is a draft for the launch thread.</p>
+  <div class="grid so">
+    <div class="card wide"><div class="hdrbox"><img src="web/x-header.jpg" alt="X header banner"><span class="safe" title="Avatar overlap"></span></div><div class="cap"><b>X header, 1500 × 500</b><span>Dashed circle: the avatar covers this corner. Keep it empty.</span><span class="tag"><a href="socials/cubra-x-header-1500x500@2x.png">PNG @2x</a></span></div></div>
+    <div class="card"><img src="web/x-post.jpg" alt="X post image"><div class="cap"><b>X post, 1600 × 900</b><span class="tag"><a href="socials/cubra-x-post-1600x900@2x.png">PNG @2x</a></span></div></div>
+    <div class="card"><img src="web/og-cover.jpg" alt="Link preview cover"><div class="cap"><b>Link preview, 1200 × 630</b><span class="tag"><a href="socials/cubra-og-cover-1200x630@2x.png">PNG @2x</a></span></div></div>
+    <div class="card wide av"><img src="web/avatar.jpg" alt="Avatar"><div><h3>Avatar, 800 × 800</h3><p class="note" style="margin-top:4px">The glow mark on Midnight. Platforms crop it to a circle, so the star's tips sit well inside the edge.</p><span class="tag" style="margin-top:8px"><a href="socials/cubra-avatar-800.png">PNG</a></span></div></div>
+  </div>
+</div></section>
+
+<!-- DOWNLOADS -->
+<section class="band" id="downloads"><div class="wrap">
+  <div class="kick"><b>10</b><span>Downloads</span></div>
+  <h2>The files.</h2>
+  <p class="lead">Every file opens in a new tab; save it from there. The same files live in the repo under <span class="mono">brand/cubra</span>.</p>
+  <div class="dl" id="dl"></div>
+  <div class="dl"><div class="g"><h3>Fonts</h3><ul><li><a href="https://fonts.google.com/specimen/Figtree" target="_blank" rel="noopener">Figtree, Google Fonts<span>OFL</span></a></li><li><a href="https://fonts.google.com/specimen/Geist+Mono" target="_blank" rel="noopener">Geist Mono, Google Fonts<span>OFL</span></a></li></ul></div></div>
+</div></section>
+</main>
+
+<footer>
+  <img class="ghost" src="logo/cubra-mark-mono-white.svg" alt="">
+  <div class="fg">
+    <div><span id="footlogo"></span><p class="t">Private prediction markets on BNB Chain.</p></div>
+    <div><h3>Brand</h3><ul><li><a href="#logo">Logo</a></li><li><a href="#colour">Colour</a></li><li><a href="#type">Type</a></li><li><a href="#field">Field</a></li></ul></div>
+    <div><h3>Media</h3><ul><li><a href="#photo">Photo</a></li><li><a href="#motion">Motion</a></li><li><a href="#socials">Socials</a></li><li><a href="#downloads">Downloads</a></li></ul></div>
+    <div><h3>Writing and product</h3><ul><li><a href="#voice">Voice</a></li><li><a href="#interface">Interface</a></li></ul></div>
+  </div>
+  <div class="base"><span>Cubra brand kit v1.0, draft, 21 Dec 2026</span><span>Fonts: Figtree and Geist Mono, SIL Open Font License</span></div>
+</footer>
+
+<script>
+const GEO = /*GEO*/null;
+const FILES = /*FILES*/null;
+{
+const $ = (id) => document.getElementById(id);
+const F = (v) => (+v).toFixed(3).replace(/\.?0+$/, '');
+const STAR = GEO.gold, FROST = '#EEF2FA', NIGHT = '#05070D';
+function markBody(o = {}) {
+  const g = o.small ? GEO.small_g : GEO;
+  let s = `<path d="${g.ring}" fill="${o.ring || FROST}"/>`;
+  if (typeof o.star === 'string') s += `<path d="${g.star.map(p => p[2]).join('')}" fill="${o.star}"/>`;
+  else {
+    const grp = {};
+    g.star.forEach(([k, side, d]) => { (grp[k + '_' + side] = grp[k + '_' + side] || []).push(d); });
+    ['short_light', 'short_deep', 'long_light', 'long_deep'].forEach(k => s += `<path d="${grp[k].join('')}" fill="${STAR[k]}"/>`);
+  }
+  return s;
+}
+const svg = (body, vb = '0 0 48 48', attr = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" ${attr}>${body}</svg>`;
+function lockup(o = {}) {
+  const W = GEO.word, sc = 48 * 0.34 / W.cap, gap = 48 * 0.14, Wd = 48 + gap + W.adv * sc + 3, base = 24 + W.cap * sc / 2;
+  return svg(markBody(o) + `<path transform="translate(${F(48 + gap)},${F(base)}) scale(${sc.toFixed(5)})" d="${W.d}" fill="${o.ink || FROST}"/>`, `0 0 ${F(Wd)} 48`, `role="img" aria-label="Cubra" ${o.attr || ''}`);
+}
+$('toplogo').innerHTML = lockup({ small: true, star: STAR.flat });
+$('footlogo').innerHTML = lockup({ small: true, star: STAR.flat, attr: 'style="height:36px;width:auto"' });
+$('lkdark').innerHTML = lockup({ attr: 'style="width:min(320px,82%);height:auto"' });
+$('lklight').innerHTML = lockup({ ring: '#0A0E1A', ink: '#0A0E1A', attr: 'style="width:min(320px,82%);height:auto"' });
+$('mono').innerHTML = svg(markBody({ ring: FROST, star: FROST }), '0 0 48 48', 'width="84" height="84" aria-label="One-colour mark, frost"') +
+  `<span style="background:var(--frost);border-radius:14px;padding:8px;display:block">${svg(markBody({ ring: NIGHT, star: NIGHT }), '0 0 48 48', 'width="64" height="64" aria-label="One-colour mark, midnight"')}</span>`;
+
+// construction drawing
+{
+  const [cx, cy] = GEO.c, R = GEO.R, [sx, sy] = GEO.S, sp = GEO.spec;
+  const P = (a, rad, x0 = cx, y0 = cy) => [x0 + rad * Math.cos(a * Math.PI / 180), y0 - rad * Math.sin(a * Math.PI / 180)];
+  const I = '#8EC5FF', Gd = '#F6B414', L = '#24325A', T = 'font-family:Geist Mono,monospace;font-size:1.15px;fill:#8792AE';
+  const t = (x, y, s, a = 'middle', c = '') => `<text x="${F(x)}" y="${F(y)}" text-anchor="${a}" style="${T}${c ? ';fill:' + c : ''}">${s}</text>`;
+  const b = sp.short * R; // clear space
+  let s = `<rect x="${F(-b)}" y="${F(-b)}" width="${F(48 + 2 * b)}" height="${F(48 + 2 * b)}" fill="none" stroke="${L}" stroke-width=".08" stroke-dasharray=".5 .4"/>`;
+  s += `<rect x="${F(-b)}" y="${F(-b)}" width="${F(b)}" height="${F(b)}" fill="#0E1528"/>${t(-b / 2, -b / 2 + .4, 'b')}`;
+  s += `<rect x="48" y="48" width="${F(b)}" height="${F(b)}" fill="#0E1528"/>${t(48 + b / 2, 48 + b / 2 + .4, 'b')}`;
+  s += `<rect width="48" height="48" fill="#070A14" stroke="${L}" stroke-width=".08"/>`;
+  for (let i = 0; i <= 48; i += 2) s += `<path d="M${i},0V48M0,${i}H48" stroke="#111A30" stroke-width=".05"/>`;
+  s += `<g opacity=".96">${markBody()}</g>`;
+  s += `<circle cx="${F(cx)}" cy="${F(cy)}" r="${F(R)}" fill="none" stroke="${I}" stroke-width=".07" stroke-dasharray=".4 .3"/>`;
+  s += `<circle cx="${F(cx)}" cy="${F(cy)}" r=".28" fill="${I}"/>`;
+  const [rx, ry] = P(205, R); s += `<path d="M${F(cx)},${F(cy)}L${F(rx)},${F(ry)}" stroke="${I}" stroke-width=".07"/>` + t(...P(212, R * .55), 'R');
+  // gaps
+  sp.gaps.forEach(gA => { const [x1, y1] = P(gA, R - 3.4), [x2, y2] = P(gA, R + 2.6); s += `<path d="M${F(cx)},${F(cy)}L${F(x2)},${F(y2)}" stroke="${L}" stroke-width=".06" stroke-dasharray=".3 .3"/>` + t(...P(gA, R + 4.1), gA + '°'); });
+  // widths
+  const [ax, ay] = P(8, R + .6), [bx2, by2] = P(8, R + 3.2);
+  s += `<path d="M${F(ax)},${F(ay)}L${F(bx2)},${F(by2)}" stroke="${Gd}" stroke-width=".08"/>` + t(...P(6, R + 4.2), 'up to 0.13R', 'start', Gd);
+  const [qx, qy] = P(217, R - 2.6); s += t(qx + .4, qy, '0.03R', 'middle', Gd);
+  // star
+  const [lx, ly] = P(45, R + 8); s += `<path d="M${F(cx)},${F(cy)}L${F(lx)},${F(ly)}" stroke="${L}" stroke-width=".07"/>` + t(...P(52, R * .5), '45°');
+  s += `<circle cx="${F(sx)}" cy="${F(sy)}" r="${F(sp.long * R)}" fill="none" stroke="${L}" stroke-width=".07" stroke-dasharray=".3 .3"/>`;
+  s += `<circle cx="${F(sx)}" cy="${F(sy)}" r="${F(sp.short * R)}" fill="none" stroke="${L}" stroke-width=".07" stroke-dasharray=".3 .3"/>`;
+  s += t(sx + .9, sy - sp.long * R + 1.2, '0.633R', 'start') + t(sx - sp.short * R * .72 - .4, sy - sp.short * R * .72 - .6, '0.425R', 'end');
+  s += t(24, 50.6, '48');
+  $('construct').innerHTML = svg(s, `${F(-b - 1)} ${F(-b - 1)} ${F(48 + 2 * b + 2)} ${F(48 + 2 * b + 2)}`, 'role="img" aria-label="Logo construction on a 48-unit box"');
+}
+$('sizes').innerHTML = [[16, 1], [24, 1], [32, 1], [48, 0]].map(([s, sm]) => `<div><div style="background:${NIGHT};border-radius:${s * .22}px;line-height:0;padding:${s > 32 ? 0 : 0}px">${svg(markBody({ small: !!sm, star: sm ? STAR.flat : null }), '0 0 48 48', `width="${s}" height="${s}" aria-hidden="true"`)}</div><span>${s}</span></div>`).join('');
+const donts = [
+  ['recolour the ring or the star', svg(markBody({ ring: STAR.flat, star: '#8EC5FF' }), '0 0 48 48', 'width="96" height="96"')],
+  ['stretch or squash it', svg(markBody(), '0 0 48 48', 'width="132" height="84" preserveAspectRatio="none"')],
+  ['close the gaps or even out the ring', svg(`<circle cx="${F(GEO.c[0])}" cy="${F(GEO.c[1])}" r="${F(GEO.R - .9)}" fill="none" stroke="${FROST}" stroke-width="1.8"/>` + markBody().replace(/^<path[^>]*\/>/, ''), '0 0 48 48', 'width="96" height="96"')],
+  ['move the star', svg(`<g transform="rotate(-135 ${F(GEO.c[0])} ${F(GEO.c[1])})">${markBody()}</g>`, '0 0 48 48', 'width="96" height="96"')],
+];
+$('donts').innerHTML = donts.map(([t, s]) => `<div class="card"><div class="stage">${s}</div><div class="cap"><span><em>Don't</em> ${t}</span></div></div>`).join('');
+
+// colour
+const rgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' ');
+const sw = (list) => list.map(([n, h, role]) => `<div><div class="chip" style="background:${h}"></div><div class="k">${n}<span>${h}</span></div><p>${role}</p><small>RGB ${rgb(h)}</small></div>`).join('');
+$('neutrals').innerHTML = sw([
+  ['Midnight', '#05070D', 'The ground. Page, field, moon.'],
+  ['Step 1', '#0B1020', 'Cards and panels: the lowest stair.'],
+  ['Step 2', '#11182D', 'Raised cards, menus.'],
+  ['Step 3', '#18213C', 'Inputs, chips, hover: the top stair.'],
+  ['Line', '#1E2945', 'Hairlines and borders.'],
+  ['Steel', '#8792AE', 'Secondary text.'],
+]);
+$('signals').innerHTML = sw([
+  ['Frost', '#EEF2FA', 'Type and the logo ring.'],
+  ['Star gold', '#F6B414', 'The star, the main button, a win.'],
+  ['Facet', '#F39C08', 'The star\'s deep facets, pressed buttons.'],
+  ['Ice', '#8EC5FF', 'Sealed. An encrypted value, nothing else.'],
+  ['Yes', '#3FD28B', 'The Yes side, profit.'],
+  ['No', '#F2615E', 'The No side, loss.'],
+]);
+$('contrast').innerHTML = [['Frost on Midnight', '18.0'], ['Steel on Step 1', '6.1'], ['Gold on Midnight', '11.0'], ['Midnight on gold', '11.0'], ['Ice on Step 1', '10.4'], ['Yes on Step 1', '9.7'], ['No on Step 1', '6.0']]
+  .map(([a, b]) => `<span>${a} <b>${b}:1</b></span>`).join('') + `<span>All pass WCAG AA for text</span>`;
+
+// type scale
+const scale = [
+  ['Display XL', 'Light 300, 88 / 1.0, −3.5%', 'Private markets', 'font-weight:300;font-size:min(88px,11vw);line-height:1;letter-spacing:-.035em'],
+  ['Display L', 'Light 300, 56 / 1.05, −3%', 'Size sealed, wallet unseen', 'font-weight:300;font-size:min(56px,8vw);line-height:1.05;letter-spacing:-.03em'],
+  ['Display M', 'Light 300, 40 / 1.1, −2%', 'Your private balance', 'font-weight:300;font-size:min(40px,7vw);line-height:1.1;letter-spacing:-.02em'],
+  ['Title', 'Regular 400, 20 / 1.3', 'Will BNB close above $900 on 31 Jan?', 'font-size:20px;line-height:1.3'],
+  ['Body', 'Regular 400, 16 / 1.55', 'Your amount is sealed in your browser before it leaves. The market records that a position exists, never its size.', 'font-size:16px;color:#C4CCDE'],
+  ['Label', 'Medium 500, 13 / 1.3', 'Sealed position', 'font-weight:500;font-size:13px'],
+  ['Cipher', 'Geist Mono 400, 13', '0x5a1c…9f3e · euint64 handle', 'font-family:var(--m);font-size:13px;color:#8EC5FF'],
+];
+$('scale').innerHTML = scale.map(([n, s, t, st]) => `<div class="r"><div><b>${n}</b><small>${s}</small></div><p style="${st}">${t}</p></div>`).join('');
+
+// field spec
+$('spec').innerHTML = [['1.0', 'Tile'], ['0.075', 'Gap'], ['0.12', 'One step'], ['28°', 'Grid turn'], ['3.6', 'Camera height'], ['0.06', 'Fog to Midnight']]
+  .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+
+// voice
+const say = [['Sealed position', 'Encrypted bet, FHE ciphertext'], ['Sealed', 'Encrypted, masked, hidden'], ['Add funds privately', 'Shield, wrap to cUSDC'], ['Cash out', 'Unshield, unwrap'], ['Stealth withdrawal', 'Split unshield across rounds'], ['Fresh-address withdrawal', 'Withdraw to a new EOA'], ['Profile', 'Pseudonymous account'], ['Only you', 'ACL-permitted decryptor'], ['Settles', 'Resolves via oracle callback']];
+$('say').innerHTML = `<div class="h"><span>We say</span><span>Instead of</span></div>` + say.map(([a, b]) => `<div class="r"><span>${a}</span><span>${b}</span></div>`).join('');
+
+// interface rules
+$('urules').innerHTML = [
+  ['One gold pill per screen', 'The main action. Everything else is a ghost pill or a quiet link.'],
+  ['Surfaces step up', 'Midnight, then Step 1, 2 and 3. Each layer one tone lighter, like the stairs in the field.'],
+  ['Sealed amounts are ice dots', 'A short row of ice dots, never black bars or blur. It reads as sealed, not broken.'],
+  ['Sealed is an ice dot and a word', 'Sealed, Only you. Always with the label.'],
+  ['Yes and No carry the word', 'Green and red, always with Yes and No written. Colour never stands alone for a side.'],
+  ['Say what the public sees', 'Every form that seals a value shows the public view under it.'],
+].map(([h, p]) => `<div><h3>${h}</h3><p>${p}</p></div>`).join('');
+
+// downloads
+const kb = (n) => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+const groups = [...new Set(FILES.map((f) => f[0]))];
+$('dl').innerHTML = groups.map((g) => `<div class="g"><h3>${g}</h3><ul>${FILES.filter((f) => f[0] === g).map(([, p, s]) => `<li><a href="${p}" target="_blank" rel="noopener">${p.split('/').pop()}<span>${kb(s)}</span></a></li>`).join('')}</ul></div>`).join('');
+const total = FILES.reduce((a, f) => a + f[2], 0);
+$('meta').textContent = `${FILES.length} files, about ${Math.round(total / 1e6)} MB`;
+
+// section highlight
+const links = [...document.querySelectorAll('#nav a')];
+const navObs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.hash === '#' + e.target.id)); }), { rootMargin: '-40% 0px -55% 0px' });
+links.forEach((a) => { const s = document.querySelector(a.hash); if (s) navObs.observe(s); });
+
+// motion: scramble reveal (off under reduced motion)
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const glyphs = '▚▞▖▗▘▝◆◇⋄∙';
+function scramble(el, text, ms) {
+  if (still) { el.textContent = text; return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / ms), n = Math.floor(k * text.length);
+    el.textContent = text.slice(0, n) + [...text.slice(n)].map((c) => c === ' ' ? c : glyphs[(Math.random() * glyphs.length) | 0]).join('');
+    if (k < 1) requestAnimationFrame(step); else el.textContent = text;
+  };
+  requestAnimationFrame(step);
+}
+let open = false;
+$('rv').addEventListener('click', () => {
+  open = !open; const amt = $('amt');
+  amt.classList.toggle('s', !open);
+  $('rv').textContent = open ? 'Seal again' : 'Reveal to owner';
+  $('rvTag').innerHTML = open ? '<i class="dot"></i>Only you' : '<i class="dot"></i>Sealed';
+  if (open) scramble(amt, '1,250.00 USDC', 600); else amt.textContent = '•••••••';
+});
+// hero headline resolves once, like a sealed value opening
+if (!still) {
+  const h = $('h1'), lines = ['Cubra', 'brand kit'], t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / 900);
+    h.innerHTML = lines.map((l) => { const n = Math.floor(k * l.length); return l.slice(0, n) + [...l.slice(n)].map((c) => c === ' ' ? c : glyphs[(Math.random() * glyphs.length) | 0]).join(''); }).join('<br>');
+    if (k < 1) requestAnimationFrame(step); else h.innerHTML = 'Cubra<br>brand kit';
+  };
+  requestAnimationFrame(step);
+  $('loop').play?.().catch(() => {});
+} else { $('loop').removeAttribute('autoplay'); $('loop').pause(); $('loop').controls = true; }
+
+// side toggle in the market mock
+['sYes', 'sNo'].forEach((id) => $(id).addEventListener('click', () => { $('sYes').setAttribute('aria-pressed', id === 'sYes'); $('sNo').setAttribute('aria-pressed', id === 'sNo'); }));
+}
+</script>
+</body>
+</html>

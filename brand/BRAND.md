@@ -1,39 +1,79 @@
 # Cubra brand guide
 
-> Status: **logo chosen, palette not chosen yet.** Nothing here has been published or posted.
-> Review page: `brand/cubra/index.html` (logo rebuild and the four palette options).
+> Status: **logo chosen (v2), palette chosen: C · Midnight.** Nothing here has been published or posted.
+> Brand kit page: `brand/cubra/index.html`. Logo rebuild and the four palette options as they were shown: `brand/cubra/options.html`.
 
 **Cubra** is the new name (formerly Veilcast). A private prediction market on BNB Chain built with Zama FHE: the public can see a pseudonymous profile and which markets it entered; stakes, balances and payouts stay encrypted.
 
 On the name: *cubrir* is Spanish for "to cover", and *cubra* is one of its forms ("cover it"). That is a suggested story, not a confirmed meaning from the founder: the moon covers the sun, Cubra covers your position. Before launch, check trademark and domain availability for "Cubra", and that it isn't misread as "Cobra" in the places it will be said aloud.
 
-## Logo (chosen)
+## Logo (chosen, v2)
 
-The founder's eclipse-and-star mark, rebuilt as vector geometry in `brand/cubra/logo/` (generator: `brand/cubra/_build/logo.py`).
+The founder's eclipse-and-star mark, rebuilt as vector geometry in `brand/cubra/logo/` (generator: `brand/cubra/_build/logo.py`). Angles are measured counter-clockwise from 3 o'clock; R is the ring's outer radius.
 
-- **Moon circle**, radius r. **Light circle** 1.013 r, shifted 0.12 r towards 35°. The crescent is the part of the light the moon does not cover.
-- **Rim**: a 0.02 r hairline on the moon's edge, cut by two 18° gaps at 150° and 284°.
-- **Star**: centred on the light's outer edge at 45°. Long arms 0.655 r, short arms 0.44 r. Each arm is split along its axis, light half counter-clockwise (`#FBCC0A` long, `#F8C52F` short), deep half clockwise (`#F39C08`, `#E7A619`). Flat single gold: `#F6B414`.
-- **Small sizes** (32 px and below): use `cubra-mark-small.svg` / `cubra-favicon.svg`, which have a heavier crescent, a thicker rim and broader arms.
-- **Wordmark**: "Cubra" in Figtree Regular, +2% tracking, outlined. In the lockup the cap height is 0.34 of the mark box and the gap is 0.14 of it.
-- Files: `cubra-mark.svg` (faceted), `cubra-mark-flat.svg`, `cubra-mark-on-black.svg`, `cubra-mark-small.svg`, `cubra-favicon.svg`, `cubra-mark-mono-white.svg`, `cubra-mark-mono-black.svg`, `cubra-lockup-{dark,light}[-transparent].svg`, `cubra-wordmark.svg`, plus the supplied source image.
+- **One circle.** The outer edge of the whole ring is a single true circle of radius R, so the mark always reads as round. (v1 built the bright side from a second, offset circle, which made the outline look slightly off-round. Fixed in v2.)
+- **Two gaps**, each 18° wide, centred at 150° and 284°. They split the ring into two strokes.
+- **Bright stroke** (293° → 141°, through 0°): grows inward from the circle to 0.13 R at its middle (37°) and eases down to 0.009 R at each gap.
+- **Thin stroke** (159° → 275°): a hairline that swells to 0.03 R at its middle (217°) and thins to the same 0.009 R ends.
+- **Ends:** every stroke end is a round cap. The tips are fine but blunt, never sharp points. Width along each stroke is `w(t) = w_end + (w_max − w_end) · cos(πt/2)^p`, t = −1…1, with p = 1.4 for the bright stroke and 1.0 for the thin one: the profile measured on the supplied image.
+- **Star:** centred on the circle at 45°. Eight arms: long arms 0.633 R on the axes, short arms 0.425 R on the diagonals. Each arm is split along its axis: light half counter-clockwise (`#FBCC0A` long, `#F8C52F` short), deep half clockwise (`#F39C08`, `#E7A619`). Flat single gold: `#F6B414`.
+- **Small sizes** (32 px and below): `cubra-mark-small.svg` and `cubra-favicon.svg`. They have 24° gaps, heavier strokes (0.17 R and 0.07 R, ends 0.04 R) and broader, shorter arms.
+- **Wordmark:** "Cubra" in Figtree Regular, +2% tracking, outlined. In the lockup the cap height is 0.34 of the mark box and the gap is 0.14 of it.
+- **Colours of the mark:** frost `#EEF2FA` or white ring, gold star. One-colour versions (all white, all black) are for places that can't print two colours. Never recolour the ring or the star.
+- **Files** (`brand/cubra/logo/`):
+  - `cubra-mark.svg` (white ring, faceted star), `-flat`, `-on-black`, `-midnight`, `-small`;
+  - `cubra-favicon.svg`, `cubra-app-icon.svg`;
+  - `cubra-mark-mono-white.svg`, `cubra-mark-mono-black.svg`;
+  - `cubra-lockup-{midnight,dark,light}[-transparent].svg`, `cubra-wordmark.svg`;
+  - `cubra-mark-glow[-transparent].svg` (for banners and hero images only);
+  - PNG exports at 1024 px (marks, app icon), 1638 px (lockups) and 64 px (favicon);
+  - the supplied source image (`source-supplied-*.jpg`).
 
-## Colour (pending founder choice)
+## Colour: Midnight (chosen)
 
-Four options, each with the logo's white ring and gold star and one colour reserved for sealed (encrypted) values. Palettes, hex values and contrast ratios: `brand/cubra/_build/palettes.json`.
+Blue-black grounds that step up like the tiles in the field. Frost white for type and the ring. Star gold is the one warm thing on screen. Ice blue means sealed and nothing else; it sits opposite the gold, so the two never get mixed up.
 
-| Option | Ground | Text | Gold | Sealed |
-|---|---|---|---|---|
-| A · Totality | `#08080A` | Bone `#F5F4F0` | `#F6B414` | Silver `#C3C8D2` |
-| B · Noir & Brass | `#0B0907` | Ivory `#F4EDE0` | Brass `#ECAD1F` | Patina `#5FBDC9` |
-| C · Midnight | `#05070D` | Frost `#EEF2FA` | `#F6B414` | Ice `#8EC5FF` |
-| D · Umbra + Gold | `#08071A` | Lilac White `#F4F2FF` | `#F6B414` | Umbra `#8C7CFF` |
+| Name | Hex | Role |
+|---|---|---|
+| **Midnight** | `#05070D` | Page ground |
+| Step 1 | `#0B1020` | Cards |
+| Step 2 | `#11182D` | Raised surfaces |
+| Step 3 | `#18213C` | Inputs, chips |
+| Line | `#1E2945` | Hairlines, borders |
+| Steel | `#8792AE` | Secondary text |
+| **Frost** | `#EEF2FA` | Text, the logo ring |
+| **Star gold** | `#F6B414` | The star, the main action, a win |
+| Facet | `#F39C08` | Deep star facets, pressed gold |
+| **Ice** | `#8EC5FF` | Sealed (encrypted) values only |
+| Yes | `#3FD28B` | The Yes side, profit |
+| No | `#F2615E` | The No side, loss |
 
-Once one is picked, it replaces the Umbra palette in the brand kit (`brand/v3/`), and the field renders, socials and kit page are redone in it.
+**Contrast (WCAG 2.x), all pass AA:** Frost on Midnight 18.0:1 · Gold on Midnight 11.0:1 · Midnight text on Gold 11.0:1 · Ice on Step 1 10.4:1 · Yes on Step 1 9.7:1 · Steel on Step 1 6.1:1 · No on Step 1 6.0:1.
 
-## Still current from the brand kit (v3)
+**Share of a typical screen:** Midnight about 58%, the steps about 21%, Frost about 12%. Gold, ice, Yes and No together stay under a tenth: a star, a button, a badge, a number. Never a background behind text.
 
-Figtree for everything, Geist Mono for ciphertext and numbers; the stepped block field for backgrounds and video; the voice rules. See `brand/v3/index.html`.
+- **Do:** use ice for a sealed dot, a Sealed badge, a hidden amount or a ciphertext handle. Make one gold pill the loudest thing on screen: the main action. Write Yes and No as words beside their green and red, so colour is never the only signal. Step surfaces up one tone at a time, like the field: Midnight, Step 1, Step 2, Step 3.
+- **Don't:** use ice for links, charts or decoration. Fill panels or headlines with gold. Use green or red for anything but the two sides and profit or loss. Recolour the star or the ring.
+
+## Type
+
+Figtree (free, SIL Open Font License, close to Aeonik) for everything; Geist Mono for ciphertext, handles and numbers in tables only. Both are on Google Fonts.
+
+## Assets (`brand/cubra/`)
+
+| Folder | What |
+|---|---|
+| `index.html` | The brand kit page (logo, colour, type, field, photo, motion, voice, interface, socials, downloads) |
+| `options.html` | The logo rebuild and the four palette options, with Midnight marked as chosen |
+| `logo/` | All logo files above |
+| `field/` | Stepped block field stills in Midnight: hero 1600×900, X header 1500×500, cover 1200×630, square 1200×1200 (all @2x) |
+| `motion/` | `cubra-field-loop-1280x720.mp4`, a seamless 6-second loop of the field |
+| `photo/` | The eclipse graded to Midnight: the rendered one (ours, use it for anything public) and the supplied reference photo (draft use only: its owner is unknown) |
+| `socials/` | X header, X post, OG cover, avatar |
+| `web/` | Compressed JPGs used by the kit page |
+| `_build/` | The scripts that make all of the above (`logo.py`, `midnight.sh`, `grade.py`, `social.html`, `build_kit.py`, `build_page.py`) |
+
+The older kits in `brand/v3/` (Umbra) and earlier are superseded. The stepped field and the voice rules carry over from v3 unchanged.
 
 ---
 
