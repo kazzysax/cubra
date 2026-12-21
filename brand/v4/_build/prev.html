@@ -1,0 +1,16 @@
+<html><head><script src="marks.js"></script></head><body style="margin:0;padding:16px;background:#100E26;width:1180px;font:14px sans-serif;color:#9893C2">
+<div id="o"></div>
+<script>
+const M=MARKS,WM={d:''};
+let h='';
+for(const k of Object.keys(M.OPTIONS)){
+ const o=M.OPTIONS[k];
+ h+=`<div style="margin:6px 0">${o.name}</div><div style="display:flex;gap:12px;align-items:center">`;
+ h+=`<div style="background:#08071A;padding:16px">${M.svg(o.draw('dark'),200)}</div>`;
+ h+=`<div style="background:#F4F2FF;padding:16px">${M.svg(o.draw('light'),200)}</div>`;
+ h+=`<div>${M.icon(k,120)}</div>`;
+ h+=[16,24,32,48].map(s=>`<div style="background:#08071A;padding:6px">${M.icon(k,s)}</div>`).join('');
+ h+=`<div style="background:#F4F2FF;padding:10px">${M.svg(o.draw('mono','#08071A'),80)}</div><div style="background:#08071A;padding:10px">${M.svg(o.draw('mono','#F4F2FF'),80)}</div></div>`;
+}
+document.getElementById('o').innerHTML=h;
+</script></body></html>
