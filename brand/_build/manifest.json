@@ -1,0 +1,77 @@
+[
+  {
+    "key": "eclipse",
+    "dir": "1-eclipse",
+    "title": "Eclipse",
+    "font": "sora600",
+    "text": "veilcast",
+    "lower": true,
+    "track": -0.012,
+    "accentDot": true,
+    "files": [
+      "eclipse-lockup-on-dark.svg",
+      "eclipse-lockup-on-light.svg",
+      "eclipse-lockup-on-lemon.svg",
+      "eclipse-mark-lemon.svg",
+      "eclipse-mark-ink.svg",
+      "eclipse-mark-paper.svg",
+      "eclipse-app-icon.svg",
+      "eclipse-favicon.svg"
+    ]
+  },
+  {
+    "key": "veilline",
+    "dir": "2-veil-line",
+    "title": "Veil Line",
+    "font": "sora700",
+    "text": "VEILCAST",
+    "track": 0.11,
+    "files": [
+      "veilline-lockup-on-dark.svg",
+      "veilline-lockup-on-light.svg",
+      "veilline-lockup-on-lemon.svg",
+      "veilline-mark-lemon.svg",
+      "veilline-mark-ink.svg",
+      "veilline-mark-paper.svg",
+      "veilline-app-icon.svg",
+      "veilline-favicon.svg"
+    ]
+  },
+  {
+    "key": "seal",
+    "dir": "3-seal",
+    "title": "Seal",
+    "font": "serif",
+    "text": "Veilcast",
+    "track": 0.005,
+    "lowerSerif": true,
+    "files": [
+      "seal-lockup-on-dark.svg",
+      "seal-lockup-on-light.svg",
+      "seal-lockup-on-lemon.svg",
+      "seal-mark-lemon.svg",
+      "seal-mark-ink.svg",
+      "seal-mark-paper.svg",
+      "seal-app-icon.svg",
+      "seal-favicon.svg"
+    ]
+  },
+  {
+    "key": "cipher",
+    "dir": "4-cipher-v",
+    "title": "Cipher V",
+    "font": "mono700",
+    "text": "VEILCAST",
+    "track": 0.02,
+    "files": [
+      "cipher-lockup-on-dark.svg",
+      "cipher-lockup-on-light.svg",
+      "cipher-lockup-on-lemon.svg",
+      "cipher-mark-lemon.svg",
+      "cipher-mark-ink.svg",
+      "cipher-mark-paper.svg",
+      "cipher-app-icon.svg",
+      "cipher-favicon.svg"
+    ]
+  }
+]

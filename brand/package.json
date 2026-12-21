@@ -1,0 +1,21 @@
+{
+  "name": "veilcast-brand",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Veilcast brand exploration: logo, banner and motion generators.",
+  "scripts": {
+    "logos": "node _build/build-logos.js && node _build/render.js logos",
+    "banners": "node _build/banners.js && node _build/render.js banners",
+    "motion": "node _build/motion.js && node _build/motion2.js",
+    "board": "node _build/build-board.js",
+    "all": "npm run logos && npm run banners && npm run motion && npm run board"
+  },
+  "devDependencies": {
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/sora": "^5.3.1",
+    "opentype.js": "^2.0.2",
+    "playwright": "^1.63.0"
+  }
+}
