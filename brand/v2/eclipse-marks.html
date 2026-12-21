@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Veilcast eclipse marks</title>
+<meta name="claude:search" content="Logo exploration for Veilcast showing eight eclipse-inspired marks: veiled sun, total eclipse corona, diamond ring, annular ring of fire, crescent, Baily's beads, corona rays and horizon. Each mark is shown large, as an app icon, at favicon sizes and with the wordmark, in yellow on near-black. Also called a logo sheet or mark study.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--void:#07080A;--surface:#0F1115;--tile:#15181D;--bevel:#262A32;--line:#22252C;--y:#FFE14A;--flare:#FFB547;--text:#F3F2EC;--muted:#8D919B}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--void);color:var(--text);font:17px/1.55 Inter,system-ui,sans-serif;font-optical-sizing:auto;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:48px 20px 12px}
+h1{font-weight:300;font-size:clamp(40px,6vw,72px);line-height:1.02;letter-spacing:-.035em;margin:0}
+header p{color:var(--muted);max-width:62ch;margin:14px 0 0;font-size:18px}
+.grid{max-width:1240px;margin:28px auto 64px;padding:0 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:24px;overflow:hidden;display:flex;flex-direction:column}
+.stage{position:relative;aspect-ratio:16/10;display:grid;place-items:center;background:
+ radial-gradient(60% 70% at 50% 45%,rgba(255,206,64,.13),transparent 70%),
+ linear-gradient(to bottom,transparent 0 93%,#040506 93%) 0 0/44px 44px,
+ linear-gradient(to right,transparent 0 93%,#040506 93%) 0 0/44px 44px,
+ linear-gradient(to bottom,#1b1e24 0 4%,transparent 4%) 0 0/44px 44px,
+ var(--void)}
+.stage svg{width:42%;max-width:180px;color:var(--y);filter:drop-shadow(0 0 22px rgba(255,206,64,.35))}
+.num{position:absolute;top:14px;left:16px;font:500 12px "JetBrains Mono",monospace;color:var(--muted)}
+.info{padding:18px 20px 6px}
+.info h2{margin:0;font-weight:500;font-size:24px;letter-spacing:-.02em}
+.info p{margin:4px 0 0;color:var(--muted);font-size:15px}
+.sizes{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px 20px;margin-top:auto}
+.app{width:56px;height:56px;border-radius:14px;background:var(--y);display:grid;place-items:center;color:var(--void)}
+.app svg{width:40px}
+.fav{display:grid;place-items:center;border-radius:4px;background:var(--y);color:var(--void)}
+.fav.f32{width:32px;height:32px}.fav.f32 svg{width:26px}
+.fav.f16{width:16px;height:16px;border-radius:3px}.fav.f16 svg{width:14px}
+.lock{display:flex;align-items:center;gap:10px;color:var(--y);margin-left:auto}
+.lock svg{width:30px}
+.lock span{font-weight:400;font-size:26px;letter-spacing:-.035em;color:var(--text)}
+.pick{position:absolute;top:12px;right:14px;background:var(--y);color:var(--void);font-weight:600;font-size:12px;padding:4px 10px;border-radius:999px}
+footer{max-width:1240px;margin:0 auto 64px;padding:0 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+footer div{border:1px solid var(--line);border-radius:20px;padding:20px;background:var(--surface)}
+footer h3{margin:0 0 6px;font-weight:500;font-size:19px;letter-spacing:-.01em}
+footer p{margin:0;color:var(--muted);font-size:15px}
+.type{font-weight:300;font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.03em;color:var(--text)}
+</style>
+</head>
+<body>
+<header>
+ <h1>Eight ways to draw<br>an eclipse</h1>
+ <p>Each mark is a real type of eclipse, drawn in Corona Yellow on the block background. Below each: app icon, 32px and 16px favicons, and the wordmark set in Inter, the brand font.</p>
+</header>
+<main class="grid" id="grid"></main>
+<footer>
+ <div><h3>Brand font: Inter</h3><p class="type">Your call. Sealed.</p><p>Inter Display Light (300) for headlines, tracked tight; Inter Regular for body. Free under the SIL Open Font License, on Google Fonts.</p></div>
+ <div><h3>How to judge them</h3><p>Squint at the 16px favicon: that is how most people will first see Veilcast, in a browser tab or an X avatar. Then ask which one tells the story without explanation: hidden now, revealed at resolution.</p></div>
+</footer>
+<script>
+{
+const D="#07080A";
+const marks=[
+ {n:"Veil",d:"The approved mark: an orb half behind a veil. The outcome exists but stays sealed until resolution.",pick:true,
+  s:`<clipPath id="c1"><circle cx="32" cy="32" r="24.5"/></clipPath><circle cx="32" cy="32" r="22.25" fill="none" stroke="currentColor" stroke-width="4.5"/><path clip-path="url(#c1)" fill="currentColor" d="M2 36.5C11 28.5 21 28.5 32 36.5S53 44.5 62 36.5V62H2Z"/>`},
+ {n:"Totality",d:"A total eclipse: the dark moon fully covers the sun and only the corona glows. Everything hidden, the light still proves it's there.",
+  s:`<radialGradient id="g2"><stop offset=".55" stop-color="currentColor" stop-opacity=".95"/><stop offset=".72" stop-color="currentColor" stop-opacity=".35"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><circle cx="32" cy="32" r="31" fill="url(#g2)"/><circle cx="32" cy="32" r="17.5" fill="${D}"/>`},
+ {n:"Diamond ring",d:"The last bead of sunlight before totality. One bright point on a dark ring: the single fact that gets revealed.",
+  s:`<circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="45.4" cy="18.6" r="5" fill="currentColor"/><path fill="currentColor" d="M45.4 6.5 47 17 57.5 18.6 47 20.2 45.4 30.7 43.8 20.2 33.3 18.6 43.8 17Z"/>`},
+ {n:"Ring of fire",d:"An annular eclipse: the moon sits inside the sun, leaving a perfect ring. Strong and simple, reads at any size.",
+  s:`<circle cx="32" cy="32" r="21" fill="none" stroke="currentColor" stroke-width="10"/><circle cx="32" cy="32" r="15.6" fill="none" stroke="${D}" stroke-width="1.2" opacity=".6"/>`},
+ {n:"Crescent",d:"A partial eclipse: the shadow moves across the sun. Shows a market in motion, still open, not yet resolved.",
+  s:`<mask id="m5"><rect width="64" height="64" fill="#fff"/><circle cx="41" cy="25" r="20.5" fill="#000"/></mask><circle cx="32" cy="32" r="24" fill="currentColor" mask="url(#m5)"/>`},
+ {n:"Baily's beads",d:"Light breaking through the moon's valleys as beads. Reads as encrypted bits around a sealed core.",
+  s:(()=>{let o=`<circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".5"/>`;const r=[1.6,2.4,3.4,4.2,3.4,2.4,1.6];r.forEach((v,i)=>{const a=(110+i*22)*Math.PI/180;o+=`<circle cx="${(32+22*Math.cos(a)).toFixed(2)}" cy="${(32+22*Math.sin(a)).toFixed(2)}" r="${v}" fill="currentColor"/>`});return o})()},
+ {n:"Corona rays",d:"The corona drawn as rays of uneven length, like a signal. Most energetic; works as an animated loader.",
+  s:(()=>{let o=`<circle cx="32" cy="32" r="14" fill="none" stroke="currentColor" stroke-width="3"/>`;const L=[12,7,10,5,13,8,6,11,5,9,12,6];L.forEach((l,i)=>{const a=i*30*Math.PI/180,r1=19;o+=`<line x1="${(32+r1*Math.cos(a)).toFixed(2)}" y1="${(32+r1*Math.sin(a)).toFixed(2)}" x2="${(32+(r1+l)*Math.cos(a)).toFixed(2)}" y2="${(32+(r1+l)*Math.sin(a)).toFixed(2)}" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`});return o})()},
+ {n:"Horizon",d:"The sun sinking behind block rows. Ties the mark to the block background: the outcome slides behind the blocks.",
+  s:`<clipPath id="c8"><circle cx="32" cy="32" r="23"/></clipPath><g clip-path="url(#c8)"><rect width="64" height="64" fill="currentColor"/><rect y="33" width="64" height="3" fill="${D}"/><rect y="40" width="64" height="4" fill="${D}"/><rect y="48" width="64" height="6" fill="${D}"/><rect y="57" width="64" height="8" fill="${D}"/></g>`}
+];
+let k=0;
+const svg=(s,dark)=>{k++;let t=dark?s.replaceAll(D,"#FFE14A"):s;t=t.replace(/id="(\w+)"/g,`id="$1_${k}"`).replace(/url\(#(\w+)\)/g,`url(#$1_${k})`);return `<svg viewBox="0 0 64 64" aria-hidden="true">${t}</svg>`};
+document.getElementById("grid").innerHTML=marks.map((m,i)=>`<article class="card">
+ <div class="stage"><span class="num">0${i+1}</span>${m.pick?'<span class="pick">Approved</span>':""}${svg(m.s)}</div>
+ <div class="info"><h2>${m.n}</h2><p>${m.d}</p></div>
+ <div class="sizes"><span class="app">${svg(m.s,true)}</span><span class="fav f32">${svg(m.s,true)}</span><span class="fav f16">${svg(m.s,true)}</span>
+ <span class="lock">${svg(m.s)}<span>veilcast</span></span></div></article>`).join("");
+}
+</script>
+</body>
+</html>

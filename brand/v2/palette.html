@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Veilcast colour directions</title>
+<meta name="claude:search" content="Colour palette exploration for Veilcast, a private prediction market. Three dark brand directions shown on a beveled block-tile background with a glowing eclipse logo, hex swatches with roles, and a sample market card. Also called a brand palette, colour study or mood board.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#050506;color:#F2F1EA;font:16px/1.55 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.top{max-width:1240px;margin:0 auto;padding:40px 20px 8px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:end}
+.top h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;letter-spacing:-.03em;margin:0;font-weight:700}
+.top p{margin:6px 0 0;color:#9a9ea8;max-width:60ch}
+.jump{display:flex;gap:8px;flex-wrap:wrap}
+.jump a{padding:10px 16px;border-radius:999px;border:1px solid #2a2d35;text-decoration:none;font-weight:500;font-size:14px}
+.jump a:hover{background:#15171c}
+section.dir{max-width:1240px;margin:28px auto 0;padding:0 20px}
+.hero{position:relative;height:min(78vh,620px);min-height:440px;border-radius:28px;overflow:hidden;background:var(--void);isolation:isolate}
+.floor{position:absolute;inset:-40% -30% -10%;perspective:900px;z-index:0}
+.plane{position:absolute;inset:0;transform:rotateX(62deg) translateY(18%);transform-origin:50% 100%;
+ background:
+  linear-gradient(to bottom,transparent 0 92%,var(--bevelLo) 92% 100%) 0 0/72px 72px,
+  linear-gradient(to right,transparent 0 92%,var(--bevelLo) 92% 100%) 0 0/72px 72px,
+  linear-gradient(to bottom,var(--bevelHi) 0 5%,transparent 5%) 0 0/72px 72px,
+  linear-gradient(to right,var(--bevelHi) 0 5%,transparent 5%) 0 0/72px 72px,
+  var(--tile);
+ -webkit-mask:linear-gradient(to top,#000 10%,transparent 78%);mask:linear-gradient(to top,#000 10%,transparent 78%)}
+.sweep{position:absolute;inset:0;transform:rotateX(62deg) translateY(18%);transform-origin:50% 100%;
+ background:radial-gradient(40% 30% at 50% 30%,var(--glow) 0,transparent 70%);mix-blend-mode:screen;opacity:.55;animation:drift 9s ease-in-out infinite alternate;
+ -webkit-mask:linear-gradient(to top,#000 10%,transparent 78%);mask:linear-gradient(to top,#000 10%,transparent 78%)}
+@keyframes drift{from{transform:rotateX(62deg) translateY(18%) translateX(-14%)}to{transform:rotateX(62deg) translateY(18%) translateX(14%)}}
+.corona{position:absolute;left:50%;top:30%;width:min(46vw,420px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;
+ background:radial-gradient(circle,var(--core) 0 8%,var(--glow) 22%,transparent 62%);filter:blur(10px);opacity:.75;z-index:1}
+.mark{position:absolute;left:50%;top:30%;width:min(22vw,170px);translate:-50% -50%;z-index:2;color:var(--primary);filter:drop-shadow(0 0 28px var(--glow))}
+.copy{position:absolute;left:0;right:0;bottom:44px;text-align:center;z-index:3;padding:0 16px}
+.copy h2{margin:0;font-size:clamp(40px,7.2vw,92px);line-height:.95;letter-spacing:-.045em;font-weight:700;color:var(--text)}
+.copy h2 em{font-style:normal;color:var(--primary)}
+.copy .cipher{font:500 14px/1.4 "JetBrains Mono",monospace;color:var(--cipher);margin:14px 0 22px;letter-spacing:.02em}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{height:48px;padding:0 24px;border-radius:999px;display:inline-flex;align-items:center;font-weight:600;border:1px solid transparent}
+.btn.p{background:var(--primary);color:var(--onPrimary)}
+.btn.s{border-color:var(--line);color:var(--text);background:color-mix(in srgb,var(--surface) 80%,transparent)}
+.tag{position:absolute;top:20px;left:20px;z-index:3;display:flex;gap:10px;align-items:center;font-weight:600}
+.tag small{font-weight:500;color:var(--muted);padding:4px 10px;border:1px solid var(--line);border-radius:999px}
+.pick{position:absolute;top:20px;right:20px;z-index:3;background:var(--primary);color:var(--onPrimary);font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px}
+.body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;margin-top:20px}
+@media(max-width:860px){.body{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:22px}
+.panel h3{margin:0 0 4px;font-size:22px;letter-spacing:-.02em;color:var(--text)}
+.panel p.why{margin:0 0 18px;color:var(--muted);font-size:15px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.s{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--void)}
+.s i{display:block;height:64px}
+.s div{padding:8px 10px 10px}
+.s b{display:block;font-size:13px;color:var(--text)}
+.s code{font:12px "JetBrains Mono",monospace;color:var(--muted)}
+.s span{display:block;font-size:12px;color:var(--muted);line-height:1.35;margin-top:2px}
+.card{background:var(--tile);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:inset 0 1px 0 var(--bevelHi)}
+.card .meta{display:flex;justify-content:space-between;font:500 12px "JetBrains Mono",monospace;color:var(--muted)}
+.card h4{margin:10px 0 14px;font-size:20px;line-height:1.2;letter-spacing:-.015em;color:var(--text)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line);gap:10px;font-size:15px;color:var(--text)}
+.row .c{font:13px "JetBrains Mono",monospace;color:var(--cipher)}
+.chip{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--primary);color:var(--onPrimary)}
+.chip.o{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:600}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.yn button{height:48px;border-radius:14px;font:700 16px "Inter Tight",sans-serif;cursor:pointer;border:1px solid var(--line)}
+.yes{background:var(--yes);color:var(--onYes)}
+.no{background:var(--no);color:var(--onNo)}
+.state{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.state span{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+.notes{max-width:1240px;margin:36px auto 60px;padding:0 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.notes div{border:1px solid #23262d;border-radius:18px;padding:20px;background:#0c0d10}
+.notes h3{margin:0 0 6px;font-size:18px}
+.notes p,.notes li{color:#a3a7b0;font-size:15px}
+.notes ul{margin:0;padding-left:18px}
+@media(prefers-reduced-motion:reduce){.sweep{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div>
+  <h1>Veilcast colour directions</h1>
+  <p>Three palettes for the Eclipse mark, each shown on the block-tile background we'd use for the site, banners and video. Yellow stays the hero in all three.</p>
+ </div>
+ <nav class="jump" id="jump"></nav>
+</header>
+<main id="dirs"></main>
+<section class="notes">
+ <div><h3>Why this yellow</h3><p>BNB's gold (#F0B90B) leans orange; Zama's yellow (about #FFD208) is deep and saturated. Corona Yellow #FFE14A is lighter and slightly greener, so it reads as Veilcast next to both logos on a co-branded slide.</p></div>
+ <div><h3>YES and NO</h3><p>No red and green: that reads as trading P&amp;L, fails for colour-blind users and makes a bet look like a win or loss before it resolves. YES takes the brand yellow; NO takes a cool neutral or violet that differs sharply in lightness.</p></div>
+ <div><h3>The block background</h3><ul><li>72px beveled tiles, 1px top-left highlight, bottom-right shadow</li><li>Tilted into perspective, fading to the void at the horizon</li><li>A slow light sweep from the eclipse: the "corona" passing over sealed blocks</li><li>In video: blocks flip from cipher to clear when a market resolves</li></ul></div>
+</section>
+<script>
+{
+const mark=`<svg viewBox="0 0 64 64" aria-hidden="true"><clipPath id="m"><circle cx="32" cy="32" r="24.5"/></clipPath><circle cx="32" cy="32" r="22.25" fill="none" stroke="currentColor" stroke-width="4.5"/><path clip-path="url(#m)" fill="currentColor" d="M2 36.5C11 28.5 21 28.5 32 36.5S53 44.5 62 36.5V62H2Z"/></svg>`;
+const dirs=[
+ {id:"corona",name:"A. Corona",pick:true,why:"Eclipse light falling on graphite blocks. Warm yellow core, everything else near-neutral. Premium, calm, and the yellow does all the talking.",
+  v:{void:"#07080A",surface:"#0F1115",tile:"#15181D",bevelHi:"#262A32",bevelLo:"#050608",line:"#22252C",text:"#F3F2EC",muted:"#8D919B",cipher:"#6C7280",primary:"#FFE14A",onPrimary:"#0B0B0C",core:"#FFF7CF",glow:"rgba(255,206,64,.55)",yes:"#FFE14A",onYes:"#0B0B0C",no:"#2A2E37",onNo:"#F3F2EC"},
+  sw:[["Void","#07080A","Page background"],["Graphite","#0F1115","Panels, nav"],["Block","#15181D","Tiles, cards"],["Bevel","#262A32","Tile highlight, borders"],["Corona Yellow","#FFE14A","Brand, YES, main buttons"],["Flare","#FFB547","Glow and gradients only"],["Halo","#FFF7CF","Glow core, never text"],["Bone","#F3F2EC","Headlines, body"],["Smoke","#8D919B","Secondary text"],["Cipher","#6C7280","Ciphertext, handles"],["Slate","#2A2E37","NO button"],["Verified","#4ADE9B","Tx confirmed only"]]},
+ {id:"signal",name:"B. Signal",why:"Pure black and white with one hot yellow. The most striking and the easiest to recognise in a crowded X feed, at the cost of some warmth.",
+  v:{void:"#000000",surface:"#0A0A0A",tile:"#111111",bevelHi:"#2A2A2A",bevelLo:"#000000",line:"#1F1F1F",text:"#FFFFFF",muted:"#8A8A8A",cipher:"#6B6B6B",primary:"#FFEA00",onPrimary:"#000000",core:"#FFFBD6",glow:"rgba(255,234,0,.45)",yes:"#FFEA00",onYes:"#000000",no:"#FFFFFF",onNo:"#000000"},
+  sw:[["Black","#000000","Page background"],["Carbon","#0A0A0A","Panels"],["Block","#111111","Tiles, cards"],["Edge","#2A2A2A","Bevel, borders"],["Signal Yellow","#FFEA00","Brand, YES"],["White","#FFFFFF","Headlines, NO"],["Grey","#8A8A8A","Secondary text"],["Cipher","#6B6B6B","Ciphertext"],["Verified","#3DDC84","Tx confirmed only"]]},
+ {id:"umbra",name:"C. Umbra",why:"Yellow against an ultraviolet night. The violet becomes the colour of encryption itself (ciphertext, sealed pools, NO), so privacy has a visible colour.",
+  v:{void:"#08071A",surface:"#100E26",tile:"#16133A",bevelHi:"#2B2660",bevelLo:"#05040F",line:"#252150",text:"#F4F2FF",muted:"#9893C2",cipher:"#8C7CFF",primary:"#FFE14A",onPrimary:"#0B0A16",core:"#FFF7CF",glow:"rgba(140,124,255,.55)",yes:"#FFE14A",onYes:"#0B0A16",no:"#8C7CFF",onNo:"#0B0A16"},
+  sw:[["Night","#08071A","Page background"],["Dusk","#100E26","Panels"],["Block","#16133A","Tiles, cards"],["Bevel","#2B2660","Tile highlight"],["Corona Yellow","#FFE14A","Brand, YES"],["Umbra Violet","#8C7CFF","Encryption, NO"],["Deep Violet","#5B4BD6","Violet on light"],["Lilac White","#F4F2FF","Headlines"],["Haze","#9893C2","Secondary text"],["Verified","#4ADE9B","Tx confirmed only"]]}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("jump").innerHTML=dirs.map(d=>`<a href="#${d.id}">${esc(d.name)}</a>`).join("");
+document.getElementById("dirs").innerHTML=dirs.map(d=>{
+ const style=Object.entries(d.v).map(([k,v])=>`--${k}:${v}`).join(";");
+ return `<section class="dir" id="${d.id}" style="${style}">
+ <div class="hero">
+  <div class="floor"><div class="plane"></div><div class="sweep"></div></div>
+  <div class="corona"></div><div class="mark">${mark}</div>
+  <div class="tag">${esc(d.name)} <small>block background</small></div>
+  ${d.pick?'<div class="pick">Recommended</div>':""}
+  <div class="copy"><h2>Your call.<br><em>Sealed.</em></h2>
+   <div class="cipher">0x8f3a…c19e · side 🔒 · size 🔒 · pools sealed until resolution</div>
+   <div class="btns"><span class="btn p">Open app</span><span class="btn s">How privacy works</span></div></div>
+ </div>
+ <div class="body">
+  <div class="panel"><h3>${esc(d.name)}</h3><p class="why">${esc(d.why)}</p>
+   <div class="sw">${d.sw.map(([n,h,r])=>`<div class="s"><i style="background:${h}"></i><div><b>${esc(n)}</b><code>${h}</code><span>${esc(r)}</span></div></div>`).join("")}</div></div>
+  <div class="panel"><div class="card">
+   <div class="meta"><span>MARKET #0142</span><span>CLOSES MAR 31</span></div>
+   <h4>Will the proposal pass by March 31?</h4>
+   <div class="row"><span>Your side</span><span class="c">🔒 0x31f0…653e</span><span class="chip">Only you</span></div>
+   <div class="row"><span>Your stake</span><span class="c">🔒 0x11ee…670b</span><span class="chip">Only you</span></div>
+   <div class="row"><span>YES / NO pools</span><span class="c">▮▮▮▮▮▮</span><span class="chip o">At resolution</span></div>
+   <div class="yn"><button class="yes" type="button">YES</button><button class="no" type="button">NO</button></div>
+   <div class="state"><span style="color:var(--primary)">● Encrypting</span><span style="color:var(--cipher)">● Sealed</span><span style="color:#4ADE9B">● Confirmed</span></div>
+  </div></div>
+ </div></section>`}).join("");
+}
+</script>
+</body>
+</html>
