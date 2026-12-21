@@ -4,7 +4,7 @@
 > Sources of truth: `docs/PROJECT_BRIEF.md` and `docs/CONFIDENTIALITY.md`. If a post and `CONFIDENTIALITY.md` disagree, the post is wrong.
 > Post drafts: `launch/POSTS.md` · Roadmap: `launch/ROADMAP.md` · Video: `launch/VIDEO_SCRIPT.md`
 >
-> ⚠️ **[PENDING MODEL] (Dec 21):** the founder is revising the confidentiality model. Under discussion: the public sees a **pseudonymous Cubra profile** and which markets it entered; **nobody can link that profile to the user's real wallet**; all amounts and balances stay encrypted. Until CONFIDENTIALITY.md is updated, any claim about wallet linkage, participation visibility, shield/unshield visibility or side (YES/NO) visibility is a `[PENDING MODEL]` placeholder. Structure, calendar and amount/pool/payout claims (true under both models) are final. New gate **G-M** (model locked) blocks every privacy-heavy beat from B4 onward.
+> ⚠️ **[PENDING MODEL] (Dec 21):** CONFIDENTIALITY.md is rewritten. **Decided:** sides (YES/NO) are public on the profile; stakes, balances and payouts stay encrypted. **Still open:** whether wallet unlinking ships in Phase 1, so wallet-linkage and shield-step claims stay placeholders. Original note: the public sees a **pseudonymous Cubra profile** and which markets it entered; **nobody can link that profile to the user's real wallet**; all amounts and balances stay encrypted. Until CONFIDENTIALITY.md is updated, any claim about wallet linkage, participation visibility, shield/unshield visibility or side (YES/NO) visibility is a `[PENDING MODEL]` placeholder. Structure, calendar and amount/pool/payout claims (true under both models) are final. New gate **G-M** (model locked) blocks every privacy-heavy beat from B4 onward.
 
 ---
 
@@ -22,7 +22,7 @@
 | # | Topic | CONFIDENTIALITY.md section |
 |---|---|---|
 | WCSW #0 | Ground rules: handles, ACL, user vs public decryption, threshold KMS | §1 |
-| WCSW #1 | Your position: explorer shows only handles for amounts `[PENDING MODEL: side; what the tx's sender reveals]` | §3 rows 2–4, §6 |
+| WCSW #1 | Your position: explorer shows the side (public) and only handles for amounts `[PENDING MODEL: what the tx's sender reveals]` | §3 rows 2–4, §6 |
 | WCSW Profile | `[PENDING MODEL]` What your public profile shows, and why it can't be linked to your wallet | new section of updated doc |
 | WCSW #2 | The pools: encrypted while open, totals revealed after, minimum-participants rule | §3 row 5, §4 row 3 |
 | WCSW #3 | Your payout | §3 row 6 |
@@ -136,14 +136,14 @@ Each beat lists: **Goal · Channel · Asset from design · Depends on (build) ·
 - **Fallback:** If the tests aren't green, skip it. Don't show failing or mocked output.
 
 ### B5 — Mon Dec 28 · REVEAL: Confidential Markets on BSC testnet ⭐
-- **Goal:** The main moment. Phase 1 is live on testnet: encrypted side/size, encrypted pools until resolution, private payouts, imported + community markets. Drive people to the site.
+- **Goal:** The main moment. Phase 1 is live on testnet: public sides with encrypted stakes, encrypted pools until resolution, private payouts, imported + community markets. Drive people to the site.
 - **Channel:** X thread (8 posts, pin it). Telegram BNB Hack group. Zama forum (update the B1b thread). HackQuest project page update (public).
 - **Asset:** A7 launch banner (16:9 and 3:1). A8 30–45 s demo clip (connect → shield → position → explorer handles → decrypt own). A9 market page screenshot showing the "Who can see what" panel.
 - **Depends on:** **G2 + G-M.**
 - **Fallback:** If G-M isn't met, the reveal can still go out using only amount/pool/payout claims, with the profile/linkage line left out. If G2 slips, post a **brand reveal without "live"** in this slot: the name, the one-liner, "testnet soon" and the A7 banner with no product screenshot. Run B5 on the day G2 is met. Every later beat slides by the same amount. B6 to B11 can be squeezed to one per day.
 
 ### B6 — Tue Dec 29 · WCSW #1: your position
-- **Goal:** The explorer moment. A real testnet tx shows the market ID and encrypted handles, with no amount. `[PENDING MODEL: what the sender field and side show]`
+- **Goal:** The explorer moment. A real testnet tx shows the market ID and encrypted handles, with no amount. The side shows, by design. `[PENDING MODEL: what the sender field shows]`
 - **Channel:** X thread (4 posts).
 - **Asset:** A10 two-panel screenshot: BscScan testnet tx (handles highlighted) | the app showing the decrypted position for the owner only. Use a team test wallet and blur nothing else.
 - **Depends on:** G2 + G-M, and one real position tx on testnet.

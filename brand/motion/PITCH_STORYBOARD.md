@@ -30,16 +30,17 @@ Use this right after the live demo, or in place of it if the demo is long. Left:
 
 | # | Time | Caption (on screen) | Card |
 |---|---|---|---|
-| 01 | 0.2–2.9 s | **Bets arrive encrypted.** Side and size are encrypted in the bettor's browser. Every bet updates *both* pools, so nobody can tell which side it took. | Status **OPEN**. Six `+ enc 0x…` chips fly into the card. Each one lands between the two pools, and **both** the YES and NO handles change. The "Bets placed" count goes up (participation is public in Phase 1). |
+| 01 | 0.2–2.9 s | **Bets arrive encrypted.** The side is public; the size is encrypted in the bettor's browser. Each bet joins its side's pool, and nobody can read how much it added. | Status **OPEN**. Six `+ enc 0x…` chips, each tagged with a profile name and YES or NO, fly into the card. Each lands in its own side's pool and only that pool's handle changes. The profile count per side goes up. |
 | 02 | 3.0–3.9 s | **The market closes. The oracle posts YES.** The oracle holds no decryption rights. It only posts the outcome. | Status goes **CLOSED** → **RESOLVED · YES**. |
 | 03 | 4.0–5.4 s | **Only the pool totals are revealed.** Zama's threshold KMS decrypts the two totals. The contract verifies the proof on-chain before paying out. | "KMS proof verified · FHE.checkSignatures" appears. The pool handles scramble into `18,420.00 cUSDC` / `9,310.00 cUSDC` and the bars fill. |
-| 04 | 5.5–7.5 s | **Your stake stays yours.** Your side, size and payout are never made public, even after resolution. Only you can decrypt them. | The "Your position" row is highlighted. It is **still ciphertext**, marked ONLY YOU. |
+| 04 | 5.5–7.5 s | **Your stake stays yours.** Your size and payout are never made public, even after resolution. Only you can decrypt them. | The "Your position" row is highlighted: the side shows, the amount is **still ciphertext**, marked ONLY YOU. |
 | — | 7.5–8.0 s | Fade out, then loop. | |
 
 Pool numbers are illustrative.
 
 ### Rules this animation follows (do not break them in edits)
-- Never show a bet going into one pool only. That would visualise the side leak FHE prevents.
+- Sides are public (founder decision, Dec 21): show a bet landing in its own side's pool, tagged with the side. Never show its amount.
+- The rendered `ciphertext-to-result` files in this folder still show the old model (bets updating both pools) and the old Veilcast look. Redo them in Cubra Midnight before using them.
 - Never show the user's own stake or payout in clear text to the public view. If you want to show it, show it as a separate "viewing as: you" shot after a signed permit, labelled as such.
 - Never show pool totals before the status reads RESOLVED.
 - The oracle and the Cubra team never "decrypt" anything on screen. Only the KMS (threshold network) does, and only for pool totals.

@@ -3,7 +3,7 @@
 > **DRAFTS ONLY. Nothing here has been posted.** The founder edits, approves and posts.
 > Calendar, gates (G#) and assets (A#): `launch/UNVEIL_PLAN.md`. Source of truth for every privacy claim: `docs/CONFIDENTIALITY.md`.
 >
-> ⚠️ **[PENDING MODEL]:** the confidentiality model is being revised (pseudonymous public profile; profile unlinkable from the real wallet; all amounts and balances encrypted). Text in `[PENDING MODEL: …]` is a placeholder: rewrite it from the updated CONFIDENTIALITY.md, then re-run the length check. Do not post anything that still contains `[PENDING`.
+> ⚠️ **[PENDING MODEL]:** CONFIDENTIALITY.md was rewritten on Dec 21: sides are public, stakes stay encrypted (P1 below is settled). Wallet unlinking's phase is still open. Original note: the confidentiality model is being revised (pseudonymous public profile; profile unlinkable from the real wallet; all amounts and balances encrypted). Text in `[PENDING MODEL: …]` is a placeholder: rewrite it from the updated CONFIDENTIALITY.md, then re-run the length check. Do not post anything that still contains `[PENDING`.
 
 ## How to use this file
 - Each X post is in its own ```` ```x ```` block and numbered (`1/5`). Each must be **under 280 characters**. Check with `python3 launch/check_posts.py`, which counts links/placeholders as 23 and emoji/symbols as 2, as X does.
@@ -26,7 +26,7 @@
 | C6 | Your payout is computed on encrypted data. After you claim, only you can decrypt it. | §3 |
 | C7 | Zama's KMS is a threshold network. By Zama's design, no single operator holds the decryption key, and the Cubra team has no decryption rights. | §1, §2 |
 | C8 | The oracle posts outcomes. It has no decryption rights. | §2, §5.6 |
-| C9 | If a market has fewer than {N} distinct participants at close, it's voided and everyone is refunded their encrypted stake, with nothing revealed. | §4 |
+| C9 | If either side has fewer than {N} participants at close, the market is voided and everyone is refunded their encrypted stake, with nothing revealed. | §6 |
 | C10 | Positions never revert on encrypted conditions. Not enough balance means a stake of 0, with the same gas path and the same events, so a failed position can't reveal your balance. | §4, §5.2 |
 | C11 | Our events carry no amounts. | §5.3 |
 | C12 | Public: the market question, close time and outcome. | §3 |
@@ -36,7 +36,7 @@
 ### ⏸ Pending: rewrite from the updated CONFIDENTIALITY.md
 | ID | Topic | Old doc said (do **not** reuse unless re-confirmed) | New direction (unconfirmed) |
 |---|---|---|---|
-| P1 | Side (YES/NO) | Encrypted, only you can decrypt | Not stated: confirm |
+| P1 | Side (YES/NO) | Encrypted, only you can decrypt | ✅ **Decided Dec 21: public on your profile.** Stake stays encrypted. Never say "nobody sees your side" |
 | P2 | Participation | "That your wallet placed a bet" is public | Public sees a pseudonymous profile and which markets it entered |
 | P3 | Wallet linkage | Linked in Phase 1; Phase 2 batching/stealth | Nobody can link the profile to the real wallet |
 | P4 | Shield/unshield | Amounts public | Balances stay encrypted; shield step visibility: confirm |
@@ -257,7 +257,7 @@ Here's a real Cubra position on BSC testnet, seen two ways.
 ```x
 2/4 On the block explorer: the market ID and encrypted handles. No amount anywhere, and our events carry no amounts.
 
-[PENDING MODEL: what the sender field / side shows]
+Your side is public on your profile. How much is on it isn't. [PENDING MODEL: what the sender field shows]
 ```
 ```x
 3/4 In the app: you sign a short-lived permit, scoped to Cubra contracts, and your browser decrypts your own stake. Nobody else sees the clear value.

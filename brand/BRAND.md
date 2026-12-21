@@ -80,6 +80,7 @@ The older kits in `brand/v3/` (Umbra) and earlier are superseded. The stepped fi
 # Archive: Veilcast brand guide (v0.1, exploration)
 
 > Superseded by the Cubra sections above. Kept for history; asset files below keep their old `veilcast-*` names.
+> Its privacy wording is also out of date: since Dec 21 a bettor's side is **public**, so lines like "your side and size are encrypted" must not be reused. Take privacy wording only from `docs/CONFIDENTIALITY.md`.
 
 **Veilcast** = *veil* + *forecast*. A private prediction market on BNB Chain built with Zama FHE: your side, size and payout stay encrypted, and pool totals are revealed only after the market resolves.
 

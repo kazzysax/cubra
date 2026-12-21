@@ -1,6 +1,6 @@
 # Cubra — Project Brief
 
-**One line:** Private prediction markets on BNB Chain. Bet on real-world events without anyone seeing your side, your size, or your payout. Powered by Zama FHE.
+**One line:** Private prediction markets on BNB Chain. Bet on real-world events under a pseudonymous profile: your side is public, but nobody sees your size, your balance, your payout or the wallet behind you. Powered by Zama FHE.
 
 **Hackathon:** BNB Chain Privacy Hackathon, Zama track ("Confidential Onchain Finance").
 Submissions close **Jan 15, 2027, 23:59 UTC**. Judging ends Jan 22, 2027.
@@ -20,7 +20,7 @@ Working app on BSC testnet · contract + frontend codebase · live website · do
 - On public markets every position is visible: whales get copied, big bets move the crowd, and traders get front-run.
 - Visible positions expose people: a public wallet betting on an election, a lawsuit, or their own company is a liability.
 - Visible odds during the market cause herding. Hidden pools until resolution mean people bet what they actually believe.
-- Cubra keeps **side, size, and payout** encrypted. Only the pool totals are revealed, and only after the market resolves.
+- Cubra keeps **size, balance and payout** encrypted, and unlinks your profile from your wallet. Your side is public on your profile (founder decision, Dec 21). Only the pool totals are revealed, and only after the market resolves. See `CONFIDENTIALITY.md`.
 
 ## Product
 - **Imported markets:** questions and end dates mirrored from Polymarket's public data; betting happens privately in Cubra's own pools; resolution follows Polymarket's final result via the Cubra oracle. Cubra is not affiliated with Polymarket.
@@ -48,7 +48,7 @@ Working app on BSC testnet · contract + frontend codebase · live website · do
 ## Phases
 | Phase | Target | Ships |
 |---|---|---|
-| **1. Confidential Markets** | ~Dec 28 | Imported + community markets, encrypted side/size, encrypted pools, private cUSDC collateral, oracle settlement with KMS proofs, private claims, web app |
+| **1. Confidential Markets** | ~Dec 28 | Imported + community markets, public sides with encrypted stakes, encrypted pools, private cUSDC collateral, oracle settlement with KMS proofs, private claims, web app |
 | **2. Private Deposits & Stealth Withdrawals** | ~Jan 8 | Stealth-address (ERC-5564) withdrawals with gas sponsorship, bet batching against timing analysis, Goldsky private portfolio |
 | **3. More features on a release timeline** | Jan 8–15, then post-hackathon | Multi-outcome markets, private leaderboards with opt-in proofs, cross-chain deposits via Zama Confidential Bridge, opt-in auditor access |
 | **Submission** | Jan 15, 23:59 UTC | Site, docs, video, X thread |

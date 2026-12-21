@@ -3,7 +3,7 @@
 > This file has three parts. **Part A** is public-facing: once the `[PENDING MODEL]` items are resolved and the status chips are set, it can go on the website and docs. **Part B** is internal (dates, dependencies, risks); don't publish it. **Part C** is the changelog; update it each time something ships.
 > Every privacy statement must match `docs/CONFIDENTIALITY.md`.
 >
-> ⚠️ **[PENDING MODEL]:** the founder is revising the confidentiality model (Dec 21). Under discussion: the public sees a **pseudonymous Cubra profile** and which markets it took part in; **nobody can link that profile to the user's real wallet**; all amounts and balances stay encrypted. Every line marked `[PENDING MODEL]` must be rewritten from the updated CONFIDENTIALITY.md before publishing. Claims that hold under both the old and new model (encrypted amounts, balances, pools until resolution, payouts) are written out in full.
+> ⚠️ **[PENDING MODEL]:** CONFIDENTIALITY.md was rewritten on Dec 21. **Decided:** sides (YES/NO) are public on the profile; stakes, balances and payouts are encrypted. **Still open:** whether wallet unlinking ships in Phase 1. Original note: the public sees a **pseudonymous Cubra profile** and which markets it took part in; **nobody can link that profile to the user's real wallet**; all amounts and balances stay encrypted. Every line marked `[PENDING MODEL]` must be rewritten from the updated CONFIDENTIALITY.md before publishing. Claims that hold under both the old and new model (encrypted amounts, balances, pools until resolution, payouts) are written out in full.
 
 ---
 
@@ -17,7 +17,7 @@ Status key: 🟢 Live on BSC testnet · 🟡 Building · ⚪ Planned · 🔭 Exp
 
 ## Phase 1: Confidential Markets · 🟡 *(→ 🟢 when live)*
 The core of Cubra.
-- **Encrypted stakes.** Your stake is encrypted in your browser before it's sent. Only you can decrypt it. `[PENDING MODEL: side (YES/NO), encrypted or visible on the profile?]`
+- **Encrypted stakes.** Your stake is encrypted in your browser before it's sent. Only you can decrypt it. Your side (YES or NO) is public on your profile; how much you put on it is not.
 - **Hidden pools until resolution.** YES and NO pool totals stay encrypted while a market is open. Nobody can decrypt them: not other users, not the market creator, not the oracle, not the Cubra team.
 - **Verified reveal at settlement.** When the outcome is final, only the pool totals are revealed, with a Zama KMS proof checked on-chain. Your own stake is never revealed to anyone else, even after resolution.
 - **Private payouts.** Your payout is computed on encrypted data. After you claim, only you can decrypt it.
@@ -25,10 +25,10 @@ The core of Cubra.
 - `[PENDING MODEL]` **Pseudonymous profiles.** What the public sees (profile + markets entered) and how the profile is kept unlinked from your wallet.
 - **Imported markets.** Public questions and end dates mirrored from Polymarket's public data, with positions in Cubra's own encrypted pools. Cubra is not affiliated with Polymarket.
 - **Community markets.** Anyone can create a YES/NO market. The creator proposes the outcome, a challenge window follows, and disputes go to the oracle. Creators get no special view of stakes or pools.
-- **Small-market protection.** If a market has too few participants at close, it is voided and everyone is refunded their encrypted stake, with nothing revealed.
+- **Small-market protection.** If either side has too few participants at close, the market is voided and everyone is refunded their encrypted stake, with nothing revealed.
 - **Wallet connect web app**, with a "Who can see what" panel on every market.
 
-**What's public (we say it up front):** the market question, close time and outcome. `[PENDING MODEL: the rest of the public list. Old doc: wallet participation + shield/unshield amounts. New direction: pseudonymous profile + markets entered.]`
+**What's public (we say it up front):** the market question, close time and outcome; your profile name, the markets it entered and the side it took in each. `[PENDING MODEL: the wallet-side list (deposits, shield/unshield) depends on whether unlinking ships in Phase 1]`
 
 ## Phase 2: Private Deposits & Stealth Withdrawals · ⚪ *(→ 🟡 / 🟢)*
 `[PENDING MODEL]` The scope may change: if wallet unlinkability moves into Phase 1, some of this moves too.
