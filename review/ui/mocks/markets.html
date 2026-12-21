@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Markets · Cubra (reference mock)</title>
+<link rel="icon" href="../../../brand/cubra/logo/cubra-favicon.svg">
+<link rel="stylesheet" href="cubra.css">
+<script src="cubra.js" defer></script>
+</head>
+<body class="has-tabbar">
+<a class="sr" href="#main">Skip to markets</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="markets.html" data-logo="../../../brand/cubra/logo/" aria-label="Cubra, markets"></a>
+    <nav class="nav" aria-label="Main">
+      <a href="markets.html" aria-current="page">Markets</a><a href="portfolio.html">Portfolio</a><a href="#">Money</a><a href="#">Create</a><a href="#">Verify</a>
+    </nav>
+    <div class="top-r">
+      <button class="balchip" type="button" aria-label="Your Cubra balance, sealed. Only you can reveal it."><span class="dot" aria-hidden="true"></span><span class="dots" aria-hidden="true">••••••</span><span class="u only-d">cUSDC</span></button>
+      <span class="net" title="Connected to BSC testnet"><i aria-hidden="true"></i><span class="t">BSC testnet</span></span>
+      <button class="wallet" type="button" aria-label="Wallet 0x5a1c…9f3e"><span class="idn" data-addr="0x5a1c0b9d7e3f"></span><span class="mono">0x5a1c…9f3e</span></button>
+    </div>
+  </div>
+</header>
+
+<section class="hero" aria-labelledby="h">
+  <canvas data-field data-pitch="0.5" data-light="0.62,5.5" data-horizon="0.24" data-ice="off" aria-hidden="true"></canvas>
+  <div class="wrap hero-in">
+    <div>
+      <h1 class="d-xl" id="h">Predict in private.</h1>
+      <p>Your stake, balance and payout are sealed with Zama FHE. Your side stays hidden unless you choose to show it. Pool sizes are never revealed.</p>
+      <div class="facts">
+        <span class="tag ice"><span class="dot" aria-hidden="true"></span>Stakes sealed</span>
+        <span class="tag ice"><span class="dot" aria-hidden="true"></span>Sides hidden by default</span>
+        <span class="tag ice"><span class="dot" aria-hidden="true"></span>Pools never revealed</span>
+        <a class="tag line" href="#">How it works<svg data-i="right" style="width:13px;height:13px"></svg></a>
+      </div>
+    </div>
+    <img class="ecl" src="../../../brand/cubra/logo/cubra-mark-glow-transparent.svg" alt="">
+  </div>
+</section>
+
+<main id="main" class="wrap">
+  <div class="controls">
+    <h2>Markets</h2>
+    <div class="seg" role="tablist" aria-label="Market type">
+      <button role="tab" aria-selected="true">Imported</button><button role="tab" aria-selected="false">Community</button>
+    </div>
+    <div class="grow"></div>
+    <label class="search"><svg data-i="search"></svg><span class="sr">Search markets</span><input type="search" placeholder="Search markets"><kbd class="only-d">/</kbd></label>
+    <button class="select" type="button" aria-haspopup="listbox"><span class="only-d steel">Sort</span>Closing soon<svg data-i="chev"></svg></button>
+  </div>
+  <div class="chips" role="group" aria-label="Category">
+    <button class="chip" aria-pressed="true">All</button>
+    <button class="chip" aria-pressed="false"><svg data-i="crypto"></svg>Crypto</button>
+    <button class="chip" aria-pressed="false"><svg data-i="politics"></svg>Politics</button>
+    <button class="chip" aria-pressed="false"><svg data-i="sports"></svg>Sports</button>
+    <button class="chip" aria-pressed="false"><svg data-i="economy"></svg>Economy</button>
+    <button class="chip" aria-pressed="false"><svg data-i="culture"></svg>Culture</button>
+    <button class="chip" aria-pressed="false"><svg data-i="science"></svg>Science</button>
+    <button class="chip" aria-pressed="false"><svg data-i="tech"></svg>Tech</button>
+    <button class="chip" aria-pressed="false"><svg data-i="weather"></svg>Weather</button>
+  </div>
+
+  <div class="grid">
+    <article class="mcard">
+      <div class="mc-top"><span class="cat" title="Economy"><svg data-i="economy"></svg><span class="sr">Economy</span></span><h3 class="mc-q"><a href="market.html">Will the Fed cut rates at its January meeting?</a></h3></div>
+      <div class="mc-sides"><a class="sbtn yes" href="market.html#yes" aria-label="Yes, Will the Fed cut rates at its January meeting?">Yes</a><a class="sbtn no" href="market.html#no" aria-label="No, Will the Fed cut rates at its January meeting?">No</a></div>
+      <div class="mc-foot"><span class="sealed"><span class="dot"></span>Pool sealed</span><span style="display:inline-flex;gap:12px"><span class="mine"><svg data-i="check"></svg>Yours</span><span class="tl2 soon"><svg data-i="clock"></svg>5h 12m left</span></span></div>
+    </article>
+    <article class="mcard">
+      <div class="mc-top"><span class="cat" title="Crypto"><svg data-i="crypto"></svg><span class="sr">Crypto</span></span><h3 class="mc-q"><a href="market.html">Will BNB close above $900 on 31 Jan?</a></h3></div>
+      <div class="mc-sides"><a class="sbtn yes" href="market.html#yes" aria-label="Yes, Will BNB close above $900 on 31 Jan?">Yes</a><a class="sbtn no" href="market.html#no" aria-label="No, Will BNB close above $900 on 31 Jan?">No</a></div>
+      <div class="mc-foot"><span class="sealed"><span class="dot"></span>Pool sealed</span><span class="tl2"><svg data-i="clock"></svg>2d 4h left</span></div>
+    </article>
+    <article class="mcard">
+      <div class="mc-top"><span class="cat" title="Sports"><svg data-i="sports"></svg><span class="sr">Sports</span></span><h3 class="mc-q"><a href="market.html">Will Arsenal be top of the Premier League on 1 February?</a></h3></div>
+      <div class="mc-sides"><a class="sbtn yes" href="market.html#yes" aria-label="Yes, Will Arsenal be top of the Premier League on 1 February?">Yes</a><a class="sbtn no" href="market.html#no" aria-label="No, Will Arsenal be top of the Premier League on 1 February?">No</a></div>
+      <div class="mc-foot"><span class="sealed"><span class="dot"></span>Pool sealed</span><span class="tl2"><svg data-i="clock"></svg>3d 9h left</span></div>
+    </article>
+    <article class="mcard">
+      <div class="mc-top"><span class="cat" title="Science"><svg data-i="science"></svg><span class="sr">Science</span></span><h3 class="mc-q"><a href="market.html">Will Starship complete a full orbit before 1 February?</a></h3></div>
+      <div class="mc-sides"><a class="sbtn yes" href="market.html#yes" aria-label="Yes, Will Starship complete a full orbit before 1 February?">Yes</a><a class="sbtn no" href="market.html#no" aria-label="No, Will Starship complete a full orbit before 1 February?">No</a></div>
+      <div class="mc-foot"><span class="sealed"><span class="dot"></span>Pool sealed</span><span class="tl2"><svg data-i="clock"></svg>Closes 31 Jan</span></div>
+    </article>
+    <article class="mcard">
+      <div class="mc-top"><span class="cat" title="Culture"><svg data-i="culture"></svg><span class="sr">Culture</span></span><h3 class="mc-q"><a href="market.html">Will the Golden Globes broadcast draw more than 10M US viewers?</a></h3></div>
+      <div class="mc-sides"><a class="sbtn yes" href="market.html#yes" aria-label="Yes, Will the Golden Globes broadcast draw more than 10M US viewers?">Yes</a><a class="sbtn no" href="market.html#no" aria-label="No, Will the Golden Globes broadcast draw more than 10M US viewers?">No</a></div>
+      <div class="mc-foot"><span class="sealed"><span class="dot"></span>Pool sealed</span><span class="tl2"><svg data-i="clock"></svg>Closes 9 Jan</span></div>
+    </article>
+    <article class="mcard">
+      <div class="mc-top"><span class="cat" title="Tech"><svg data-i="tech"></svg><span class="sr">Tech</span></span><h3 class="mc-q"><a href="market.html">Will an open-weight model rank first on a major public chatbot leaderboard by 14 January?</a></h3></div>
+      <div class="mc-sides"><a class="sbtn yes" href="market.html#yes" aria-label="Yes, Will an open-weight model rank first on a major public chatbot leaderboard by 14 January?">Yes</a><a class="sbtn no" href="market.html#no" aria-label="No, Will an open-weight model rank first on a major public chatbot leaderboard by 14 January?">No</a></div>
+      <div class="mc-foot"><span class="sealed"><span class="dot"></span>Pool sealed</span><span class="tl2"><svg data-i="clock"></svg>Closes 14 Jan</span></div>
+    </article>
+    <article class="mcard">
+      <div class="mc-top"><span class="cat" title="Weather"><svg data-i="weather"></svg><span class="sr">Weather</span></span><h3 class="mc-q"><a href="market.html">Will Lagos record more than 50 mm of rain in December?</a></h3></div>
+      <div class="mc-state"><svg data-i="clock" style="color:var(--steel)"></svg>Closed. Waiting for the oracle.</div>
+      <div class="mc-foot"><span class="sealed"><span class="dot"></span>Pool sealed</span><span>Minimum met</span></div>
+    </article>
+    <article class="mcard">
+      <div class="mc-top"><span class="cat" title="Politics"><svg data-i="politics"></svg><span class="sr">Politics</span></span><h3 class="mc-q"><a href="market.html">Will the EU publish its stablecoin guidance before 20 December?</a></h3></div>
+      <div class="mc-state">Resolved <span class="y">Yes</span><span class="steel" style="margin-left:auto">Payouts open</span></div>
+      <div class="mc-foot"><span class="sealed"><span class="dot"></span>Pool sealed, for good</span><span class="mine"><svg data-i="check"></svg>Your position</span></div>
+    </article>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><span>Sample markets and amounts. Cubra is not affiliated with any market it imports questions from.</span><span><a href="#">Verify the contracts</a> · <a href="#">Who can see what</a></span></div>
+</footer>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="markets.html" aria-current="page"><svg data-i="grid"></svg>Markets</a>
+  <a href="portfolio.html"><svg data-i="pie"></svg>Portfolio</a>
+  <a href="#"><svg data-i="wallet"></svg>Money</a>
+  <a href="#"><svg data-i="more"></svg>More</a>
+</nav>
+</body>
+</html>

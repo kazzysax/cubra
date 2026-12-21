@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>States · Cubra (reference mock)</title>
+<link rel="icon" href="../../../brand/cubra/logo/cubra-favicon.svg">
+<link rel="stylesheet" href="cubra.css">
+<script src="cubra.js" defer></script>
+<style>
+.sec{padding:40px 0 8px}
+.sec>h2{font-weight:300;font-size:26px;letter-spacing:-.015em}
+.sec>p{color:var(--steel);font-size:14px;margin-top:6px;max-width:60em}
+.row{display:grid;gap:16px;margin-top:20px;align-items:start}
+.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.frame{display:flex;flex-direction:column;gap:10px}
+.frame>.lbl{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--steel)}
+.frame>.lbl b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--s3);color:var(--fog);font-size:11px;font-weight:500}
+.mini{background:var(--s2);border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--edge);padding:16px;display:flex;flex-direction:column;gap:12px}
+.mini .amt input{font-size:26px}
+.mini .seal-in{display:flex;align-items:baseline;gap:8px;margin-top:6px;min-height:34px}
+.okline{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--fog)}
+.okline b{display:block;font-size:14px;font-weight:500;color:var(--frost)}
+.okline small{display:block;font-size:12px;color:var(--steel);margin-top:2px;line-height:17px}
+.rv{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--edge);padding:18px;display:flex;flex-direction:column;gap:12px;min-height:200px}
+.rv .k{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--steel)}
+.rv .v{font-weight:300;font-size:34px;letter-spacing:-.015em;line-height:1.15;font-variant-numeric:tabular-nums;min-height:40px;white-space:nowrap}
+.rv .v .dots{font-size:30px;letter-spacing:.08em}
+.rv .n{font-size:12px;color:var(--steel);line-height:17px;margin-top:auto}
+.pulse{animation:pls 1.4s var(--ease-io) infinite}
+@keyframes pls{50%{opacity:.45}}
+.walletprompt{border-radius:var(--r-md);background:var(--night);border:1px dashed var(--line-3);padding:10px 12px;font-size:12px;color:var(--fog);line-height:17px}
+.walletprompt .mono{font-size:11px;color:var(--steel);display:block;margin-bottom:4px}
+.skc{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:var(--r-lg);background:var(--s1);border:1px solid var(--line)}
+.skc .sk{background:var(--s2)}
+@media(max-width:1100px){.c3,.c4,.c5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="markets.html" data-logo="../../../brand/cubra/logo/" aria-label="Cubra"></a>
+    <nav class="nav" aria-label="Main"><a href="markets.html">Markets</a><a href="portfolio.html">Portfolio</a><a href="#">Money</a><a href="#">Create</a><a href="#">Verify</a></nav>
+    <div class="top-r">
+      <span class="net"><i></i><span class="t">BSC testnet</span></span>
+      <button class="wallet" type="button"><span class="idn" data-addr="0x5a1c0b9d7e3f"></span><span class="mono">0x5a1c…9f3e</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" style="padding-bottom:80px">
+
+  <!-- ===================== A. placing a position ===================== -->
+  <section class="sec">
+    <h2>Placing a sealed position</h2>
+    <p>The progress lives inside the ticket, where the user is already looking. The button keeps its size and place; its label says the current step. The typed amount seals into ice dots the moment encryption starts. A toast takes over only if the user leaves the page.</p>
+    <div class="row c3">
+      <div class="frame"><span class="lbl"><b>1</b>Ready</span>
+        <div class="mini">
+          <div class="amt"><div class="row" style="display:flex;margin:0"><label>Amount</label><span class="bal">Balance <span class="dots">••••••</span></span></div><div class="in"><input value="250.00" aria-label="Amount"><span class="u">cUSDC</span></div></div>
+          <button class="btn btn-gold lg block" type="button">Place sealed position</button>
+          <div class="pubsees"><div class="v"><span class="mono">0x5a1c…9f3e</span> placed a position</div><div class="v">Side hidden · Amount <span class="dots">••••••</span></div></div>
+        </div>
+      </div>
+      <div class="frame"><span class="lbl"><b>2</b>Encrypting in the browser, 1 to 5 s</span>
+        <div class="mini">
+          <div class="amt" style="border-color:var(--ice-edge)"><div style="display:flex;justify-content:space-between"><label>Amount</label><span class="sealed"><span class="dot"></span>Sealed in this browser</span></div><div class="seal-in"><span class="dots mid">••••••</span><span class="u" style="font-size:14px;color:var(--steel);margin-left:auto">cUSDC</span></div></div>
+          <button class="btn btn-gold lg block" type="button" aria-busy="true"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg>Encrypting your position</button>
+          <div class="steps">
+            <div class="step now"><span class="st-ic"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg></span>Seal side and amount<span class="t2">2 s</span></div>
+            <div class="step"><span class="st-ic"><span class="ring"></span></span>Confirm in your wallet<span class="t2"></span></div>
+            <div class="step"><span class="st-ic"><span class="ring"></span></span>Recorded on BNB Chain<span class="t2"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="frame"><span class="lbl"><b>3</b>Waiting for the wallet</span>
+        <div class="mini">
+          <div class="amt"><div style="display:flex;justify-content:space-between"><label>Amount</label><span class="sealed"><span class="dot"></span>Sealed</span></div><div class="seal-in"><span class="dots mid">••••••</span><span class="u" style="font-size:14px;color:var(--steel);margin-left:auto">cUSDC</span></div></div>
+          <button class="btn btn-gold lg block" type="button" aria-busy="true"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg>Confirm in your wallet</button>
+          <div class="steps">
+            <div class="step done"><span class="st-ic"><span class="ok"><svg data-i="check"></svg></span></span>Side and amount sealed<span class="t2">2.4 s</span></div>
+            <div class="step now"><span class="st-ic"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg></span>Confirm in your wallet<span class="t2"></span></div>
+            <div class="step"><span class="st-ic"><span class="ring"></span></span>Recorded on BNB Chain<span class="t2"></span></div>
+          </div>
+          <div class="walletprompt"><span class="mono">What your wallet will show</span>A call to Cubra markets with encrypted inputs. It carries no readable amount or side.</div>
+        </div>
+      </div>
+      <div class="frame"><span class="lbl"><b>4</b>Waiting for a block, about 3 s</span>
+        <div class="mini">
+          <div class="amt"><div style="display:flex;justify-content:space-between"><label>Amount</label><span class="sealed"><span class="dot"></span>Sealed</span></div><div class="seal-in"><span class="dots mid">••••••</span><span class="u" style="font-size:14px;color:var(--steel);margin-left:auto">cUSDC</span></div></div>
+          <button class="btn btn-gold lg block" type="button" aria-busy="true"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg>Recording on BNB Chain</button>
+          <div class="steps">
+            <div class="step done"><span class="st-ic"><span class="ok"><svg data-i="check"></svg></span></span>Side and amount sealed<span class="t2">2.4 s</span></div>
+            <div class="step done"><span class="st-ic"><span class="ok"><svg data-i="check"></svg></span></span>Confirmed in your wallet<span class="t2">6 s</span></div>
+            <div class="step now"><span class="st-ic"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg></span>Recorded on BNB Chain<a class="mono link" href="#" style="font-size:12px">0x8c2e…41ab</a></div>
+          </div>
+        </div>
+      </div>
+      <div class="frame"><span class="lbl"><b>5</b>Done</span>
+        <div class="mini">
+          <div class="okline"><span class="st-ic"><span class="ok"><svg data-i="check"></svg></span></span><div><b>Position sealed</b><small>Your side and amount are on-chain as ciphertext. Only you can open them.</small></div></div>
+          <div class="pos" style="margin:0;padding:12px 14px">
+            <div class="r" style="padding:6px 0">Stake<span class="v"><span class="dots">••••••</span></span></div>
+            <div class="r" style="padding:6px 0">Side<span class="v"><span class="sealed"><span class="dot"></span>Hidden, only you</span></span></div>
+          </div>
+          <div style="display:flex;gap:8px"><button class="btn btn-ghost block" type="button">Place another</button><a class="btn btn-ghost block" href="#">View on BscScan<svg data-i="ext" style="width:14px;height:14px"></svg></a></div>
+        </div>
+      </div>
+      <div class="frame"><span class="lbl"><b>6</b>Declined or failed</span>
+        <div class="mini">
+          <div class="okline"><span class="st-ic"><span class="err">!</span></span><div><b>You declined in your wallet</b><small>Nothing was sent. Your amount was never readable outside this browser.</small></div></div>
+          <div class="amt"><div style="display:flex;justify-content:space-between"><label>Amount</label><span class="bal">Balance <span class="dots">••••••</span></span></div><div class="in"><input value="250.00" aria-label="Amount"><span class="u">cUSDC</span></div></div>
+          <button class="btn btn-gold lg block" type="button">Try again</button>
+          <p class="hint"><svg data-i="info"></svg>Other failures say what happened and what to do: “BNB Chain didn’t respond. Your position wasn’t placed. Try again in a minute.”</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== B. toasts ===================== -->
+  <section class="sec">
+    <h2>Toasts</h2>
+    <p>Bottom right on desktop, above the action bar on mobile. 360 px wide, Step 2 with the float shadow. Progress and errors stay until done or dismissed; a success leaves after 6 s, paused while hovered or focused.</p>
+    <div class="row c3">
+      <div class="toast" role="status">
+        <div class="h"><span class="st-ic"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg></span><div class="t"><b>Placing your sealed position</b><small>Will BNB close above $900 on 31 Jan?</small></div><button class="x" aria-label="Hide"><svg data-i="x" style="width:14px;height:14px"></svg></button></div>
+        <div class="steps" style="padding-left:2px">
+          <div class="step done"><span class="st-ic"><span class="ok"><svg data-i="check"></svg></span></span>Sealed in your browser<span class="t2">2.4 s</span></div>
+          <div class="step now"><span class="st-ic"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg></span>Confirm in your wallet<span class="t2"></span></div>
+          <div class="step"><span class="st-ic"><span class="ring"></span></span>Recorded on BNB Chain<span class="t2"></span></div>
+        </div>
+      </div>
+      <div class="toast" role="status">
+        <div class="h"><span class="st-ic"><span class="ok"><svg data-i="check"></svg></span></span><div class="t"><b>Position sealed</b><small>Will BNB close above $900 on 31 Jan?</small></div><button class="x" aria-label="Dismiss"><svg data-i="x" style="width:14px;height:14px"></svg></button></div>
+        <div style="display:flex;gap:16px;padding-left:32px"><a class="txtbtn" href="#">View position</a><a class="txtbtn" href="#">BscScan<svg data-i="ext" style="width:12px;height:12px"></svg></a></div>
+      </div>
+      <div class="toast" role="alert">
+        <div class="h"><span class="st-ic"><span class="err">!</span></span><div class="t"><b>Couldn't open your balance</b><small>Zama's key network didn't answer in time. Your balance is still sealed and safe.</small></div><button class="x" aria-label="Dismiss"><svg data-i="x" style="width:14px;height:14px"></svg></button></div>
+        <div style="display:flex;gap:16px;padding-left:32px"><button class="txtbtn" type="button"><svg data-i="refresh" style="width:13px;height:13px"></svg>Try again</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== C. reveal ===================== -->
+  <section class="sec">
+    <h2>Revealing a sealed value</h2>
+    <p>Only on request, never on a timer and never on page load. One signature opens all of the user's own values for the permit's lifetime; after that, Reveal is instant. The value opens left to right in 600 ms, glyphs turning from ice to frost. Press Hide, then Reveal, on the last card to see it move.</p>
+    <div class="row c5">
+      <div class="frame"><span class="lbl"><b>1</b>Sealed</span>
+        <div class="rv"><div class="k">Cubra balance<span class="sealed"><span class="dot"></span>Sealed</span></div><div class="v"><span class="dots">••••••••</span></div><button class="btn btn-ghost sm" type="button" style="align-self:flex-start">Reveal</button><p class="n">Only your key can open this.</p></div>
+      </div>
+      <div class="frame"><span class="lbl"><b>2</b>First time: sign a permit</span>
+        <div class="rv"><div class="k">Cubra balance<span class="sealed"><span class="dot"></span>Sealed</span></div><div class="v"><span class="dots">••••••••</span></div><button class="btn btn-ghost sm" type="button" aria-busy="true" style="align-self:flex-start"><svg class="ecl-prog" viewBox="0 0 18 18"><circle class="bg" cx="9" cy="9" r="7"/><circle class="fg" cx="9" cy="9" r="7"/></svg>Sign in your wallet</button><p class="n">The permit lets this browser read your own Cubra values. It covers Cubra only and expires in {permit duration}. It can't move funds.</p></div>
+      </div>
+      <div class="frame"><span class="lbl"><b>3</b>Opening, 1 to 3 s</span>
+        <div class="rv"><div class="k">Cubra balance<span class="sealed"><span class="dot"></span>Opening</span></div><div class="v pulse"><span class="dots">••••••••</span></div><button class="btn btn-ghost sm" type="button" disabled style="align-self:flex-start;color:var(--steel)">Opening…</button><p class="n">Zama's key network re-encrypts it for this browser. Nobody else gets the clear value.</p></div>
+      </div>
+      <div class="frame"><span class="lbl"><b>4</b>Opening, mid-reveal (300 ms)</span>
+        <div class="rv"><div class="k">Cubra balance<span class="sealed"><span class="dot"></span>Only you</span></div><div class="v"><span class="revealed">1,25</span><span class="scr">7.48</span><span class="unit">cUSDC</span></div><button class="btn btn-ghost sm" type="button" disabled style="align-self:flex-start;color:var(--steel)">Opening…</button><p class="n">Unopened digits cycle in ice as tabular figures, so the width never changes. Opened digits are frost.</p></div>
+      </div>
+      <div class="frame"><span class="lbl"><b>5</b>Revealed</span>
+        <div class="rv"><div class="k">Cubra balance<span class="sealed"><span class="dot"></span>Only you</span></div><div class="v revealed" id="live" data-dots="••••••••">1,250.00</div><button class="btn btn-ghost sm" type="button" data-reveal="#live" data-value="1,250.00" data-open="1" style="align-self:flex-start">Hide</button><p class="n">Hide seals it again on screen. Values clear on account switch, chain switch and tab close.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== D. empty, loading, error, wallet ===================== -->
+  <section class="sec">
+    <h2>Empty, loading, error, wallet</h2>
+    <p>Skeletons match the final layout to the pixel, so nothing jumps. Sealed values never get a skeleton: they are known to be sealed, so they render as ice dots at once. Errors are calm: frost text, an outline icon, the cause and one next step. Red is never used for errors; it means No.</p>
+    <div class="row c4">
+      <div class="frame"><span class="lbl">Loading market card</span>
+        <div class="skc" aria-busy="true" aria-label="Loading market">
+          <div style="display:grid;grid-template-columns:40px 1fr;gap:12px"><div class="sk" style="height:40px;border-radius:10px"></div><div style="display:grid;gap:8px;padding-top:3px"><div class="sk" style="height:14px;width:92%"></div><div class="sk" style="height:14px;width:60%"></div></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="sk" style="height:38px;border-radius:10px"></div><div class="sk" style="height:38px;border-radius:10px"></div></div>
+          <div style="display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid var(--line)"><span class="sealed"><span class="dot"></span>Pool sealed</span><div class="sk" style="height:12px;width:64px"></div></div>
+        </div>
+      </div>
+      <div class="frame"><span class="lbl">Empty search</span>
+        <div class="panel"><div class="empty"><img src="../../../brand/cubra/logo/cubra-mark-glow-transparent.svg" alt=""><h3>No markets match “lagos snow”</h3><p>Try a shorter search, or look in Community markets.</p><button class="btn btn-ghost sm" type="button">Clear search</button></div></div>
+      </div>
+      <div class="frame"><span class="lbl">Can't reach the chain</span>
+        <div class="panel"><div class="empty"><span class="cat" style="width:48px;height:48px;border-radius:14px;margin-bottom:6px"><svg data-i="refresh" style="width:22px;height:22px"></svg></span><h3>Can't reach BNB Chain testnet</h3><p>The public RPC isn't answering. We'll try again in 10 s. Your funds and positions are safe on-chain.</p><button class="btn btn-ghost sm" type="button">Try now</button></div></div>
+      </div>
+      <div class="frame"><span class="lbl">Ticket, no wallet yet</span>
+        <div class="mini">
+          <div class="side-pick" role="radiogroup" aria-label="Side"><button class="yes" role="radio" aria-checked="false"><svg data-i="check"></svg>Yes</button><button class="no" role="radio" aria-checked="false"><svg data-i="check"></svg>No</button></div>
+          <button class="btn btn-gold lg block" type="button">Connect wallet</button>
+          <p class="hint"><svg data-i="info"></svg>No side is picked for you. Cubra works with any EVM wallet on BSC testnet.</p>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <div class="frame"><span class="lbl">Wrong network (replaces the page's gold action)</span>
+        <div class="banner"><svg data-i="alert" class="ic s20"></svg><span class="grow">Your wallet is on Ethereum. Cubra runs on BSC testnet.</span><button class="btn btn-gold sm" type="button">Switch to BSC testnet</button></div>
+      </div>
+      <div class="frame"><span class="lbl">Header, three wallet states</span>
+        <div class="banner" style="justify-content:space-between;background:var(--night);border-color:var(--line)">
+          <button class="btn btn-ghost sm" type="button">Connect wallet</button>
+          <span class="net bad"><i></i>Wrong network</span>
+          <button class="wallet" type="button"><span class="idn" data-addr="0x5a1c0b9d7e3f"></span><span class="mono">0x5a1c…9f3e</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

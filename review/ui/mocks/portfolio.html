@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Portfolio · Cubra (reference mock)</title>
+<link rel="icon" href="../../../brand/cubra/logo/cubra-favicon.svg">
+<link rel="stylesheet" href="cubra.css">
+<script src="cubra.js" defer></script>
+</head>
+<body class="has-tabbar">
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="markets.html" data-logo="../../../brand/cubra/logo/" aria-label="Cubra, markets"></a>
+    <nav class="nav" aria-label="Main">
+      <a href="markets.html">Markets</a><a href="portfolio.html" aria-current="page">Portfolio</a><a href="#">Money</a><a href="#">Create</a><a href="#">Verify</a>
+    </nav>
+    <div class="top-r">
+      <button class="balchip" type="button" aria-label="Your Cubra balance, 1,250.00 cUSDC, visible to you only"><span class="dot" aria-hidden="true"></span><span class="num" style="color:var(--frost)">1,250.00</span><span class="u only-d">cUSDC</span></button>
+      <span class="net" title="Connected to BSC testnet"><i aria-hidden="true"></i><span class="t">BSC testnet</span></span>
+      <button class="wallet" type="button" aria-label="Wallet 0x5a1c…9f3e"><span class="idn" data-addr="0x5a1c0b9d7e3f"></span><span class="mono">0x5a1c…9f3e</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" style="padding-bottom:72px">
+  <div class="ph">
+    <div><h1 class="d-l">Portfolio</h1><p class="steel" style="margin-top:8px;font-size:14px">Your amounts open only in this browser, only when you ask.</p></div>
+    <button class="btn btn-ghost sm only-d" type="button">Hide amounts</button>
+  </div>
+
+  <div class="bals">
+    <section class="bal-card main" aria-labelledby="b1">
+      <div class="k"><span id="b1">Cubra balance, ready to bet</span><span class="sealed"><span class="dot"></span>Only you</span></div>
+      <div class="amt-xl">1,250.00<span class="unit">cUSDC</span></div>
+      <div class="sub">The public sees <span class="dots" style="font-size:12px">••••••••</span></div>
+      <div class="acts"><button class="btn btn-gold sm" type="button">Add funds privately</button><button class="btn btn-ghost sm" type="button">Cash out</button><button class="btn btn-ghost sm" type="button" style="margin-left:auto;border-color:transparent;color:var(--steel)">Hide</button></div>
+    </section>
+    <section class="bal-card" aria-labelledby="b2">
+      <div class="k"><span id="b2">Wallet, confidential</span><span class="sealed"><span class="dot"></span>Sealed</span></div>
+      <div id="w2" data-dots="••••••••" class="amt-xl"><span class="dots big">••••••••</span></div>
+      <div class="sub">cUSDC in your wallet, not yet in Cubra</div>
+      <div class="acts"><button class="btn btn-ghost sm" type="button" data-reveal="#w2" data-value="480.00">Reveal</button></div>
+    </section>
+    <section class="bal-card" aria-labelledby="b3">
+      <div class="k"><span id="b3">Wallet, public</span><span class="who all"><span class="ring"></span>Everyone</span></div>
+      <div class="amt-xl" style="color:var(--fog)">320.00<span class="unit">USDC</span></div>
+      <div class="sub">Plain USDC. Anyone can see this amount.</div>
+      <div class="acts"><button class="btn btn-ghost sm" type="button">Get test USDC</button></div>
+    </section>
+  </div>
+
+  <div class="claimbar">
+    <span class="cat" style="width:36px;height:36px"><svg data-i="politics"></svg></span>
+    <p class="t"><b>1 market settled.</b> Claim to add your payout to your balance. Only you will see the amount.</p>
+    <button class="btn btn-quiet sm" type="button">Claim payout</button>
+  </div>
+
+  <div class="ptabs" role="tablist">
+    <button role="tab" aria-selected="true">Open<span class="n">3</span></button>
+    <button role="tab" aria-selected="false">Settled<span class="n">1</span></button>
+    <button role="tab" aria-selected="false">Activity</button>
+  </div>
+  <table class="ptable">
+    <thead><tr><th>Market</th><th>Side</th><th>Stake</th><th>Status</th><th>Payout</th><th><span class="sr">Actions</span></th></tr></thead>
+    <tbody>
+      <tr>
+        <td><div class="mk"><span class="cat"><svg data-i="crypto"></svg></span><div class="q">Will BNB close above $900 on 31 Jan?<small>2 bets, last 19 Dec</small></div></div></td>
+        <td data-k="Side"><span class="sealed"><span class="dot"></span>Hidden</span></td>
+        <td data-k="Stake"><span class="cellsv"><span id="s1" data-dots="••••••"><span class="dots">••••••</span></span></span></td>
+        <td data-k="Status"><span class="fog">Open</span> <span class="steel">· 2d 4h left</span></td>
+        <td data-k="Payout"><span class="steel">After settlement</span></td>
+        <td><button class="txtbtn" type="button" data-reveal="#s1" data-value="100.00">Reveal</button></td>
+      </tr>
+      <tr>
+        <td><div class="mk"><span class="cat"><svg data-i="sports"></svg></span><div class="q">Will Arsenal be top of the Premier League on 1 February?<small>1 bet, 14 Dec</small></div></div></td>
+        <td data-k="Side"><span class="tag yes">Yes</span> <span class="t-cap">public</span></td>
+        <td data-k="Stake"><span class="cellsv"><span class="val">50.00</span><span class="sealed"><span class="dot"></span>Only you</span></span></td>
+        <td data-k="Status"><span class="fog">Open</span> <span class="steel">· 3d 9h left</span></td>
+        <td data-k="Payout"><span class="steel">After settlement</span></td>
+        <td><button class="txtbtn" type="button">Hide</button></td>
+      </tr>
+      <tr>
+        <td><div class="mk"><span class="cat"><svg data-i="weather"></svg></span><div class="q">Will Lagos record more than 50 mm of rain in December?<small>1 bet, 2 Dec</small></div></div></td>
+        <td data-k="Side"><span class="sealed"><span class="dot"></span>Hidden</span></td>
+        <td data-k="Stake"><span class="cellsv"><span id="s3" data-dots="••••••"><span class="dots">••••••</span></span></span></td>
+        <td data-k="Status"><span class="fog">Waiting for the oracle</span></td>
+        <td data-k="Payout"><span class="steel">After settlement</span></td>
+        <td><button class="txtbtn" type="button" data-reveal="#s3" data-value="25.00">Reveal</button></td>
+      </tr>
+    </tbody>
+  </table>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="markets.html"><svg data-i="grid"></svg>Markets</a>
+  <a href="portfolio.html" aria-current="page"><svg data-i="pie"></svg>Portfolio</a>
+  <a href="#"><svg data-i="wallet"></svg>Money</a>
+  <a href="#"><svg data-i="more"></svg>More</a>
+</nav>
+</body>
+</html>
