@@ -1,0 +1,53 @@
+{
+  "chainId": 31337,
+  "deploymentId": "chain-31337",
+  "generatedAt": "2026-12-22T10:33:55.771Z",
+  "git": {
+    "commit": "9d27e296ef52d519302afe69aabf9059d8d5050c",
+    "dirty": true
+  },
+  "compiler": {
+    "solc": "0.8.27+commit.40a35a09",
+    "evmVersion": "cancun",
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "viaIR": false
+  },
+  "contracts": {
+    "USDCMock": {
+      "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "abi": "abi/USDCMock.json",
+      "module": "CubraLocal",
+      "sourceName": "contracts/mocks/USDCMock.sol",
+      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-a452b37cfa0424070150ede907b3f3ce1a5a1a35.json"
+    },
+    "CUSDCMock": {
+      "address": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+      "abi": "abi/CUSDCMock.json",
+      "module": "CubraLocal",
+      "sourceName": "contracts/mocks/CUSDCMock.sol",
+      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-b691355c448f5e69fdecc0baa7eca744f70974db.json"
+    },
+    "CubraVault": {
+      "address": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
+      "abi": "abi/CubraVault.json",
+      "module": "CubraLocal",
+      "sourceName": "contracts/CubraVault.sol",
+      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-4123ca3ff08ebed0c44cb2b54e4c74cfbd9b5ba5.json"
+    },
+    "CubraMarkets": {
+      "address": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
+      "abi": "abi/CubraMarkets.json",
+      "module": "CubraLocal",
+      "sourceName": "contracts/CubraMarkets.sol",
+      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-1feffb68a13dcadbb40ab879901dac2cce798699.json"
+    }
+  },
+  "zama": {
+    "acl": "0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D",
+    "executor": "0xe3a9105a3a932253A70F126eb1E3b589C643dD24",
+    "kmsVerifier": "0x901F8942346f7AB3a01F6D7613119Bca447Bb030"
+  }
+}

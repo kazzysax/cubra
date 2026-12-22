@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {euint64, ebool, externalEuint64, externalEbool} from "@fhevm/solidity/lib/FHE.sol";
+import {euint32, euint64, euint128, ebool, externalEuint64, externalEbool} from "@fhevm/solidity/lib/FHE.sol";
 
 /// @title Cubra markets (Phase 1)
 /// @notice One contract, many YES/NO markets with sealed pools. Pool sizes are never revealed, not even after
@@ -40,9 +40,9 @@ interface ICubraMarkets {
         uint64 createdAt;
         uint64 closeTime;
         uint64 proposedAt; // community: when the outcome was proposed (0 if not)
-        bool outcome; // valid from Resolved on (true = YES)
+        bool outcome; // final from Resolved on (true = YES); while Proposed/Challenged: the proposed outcome
         uint32 settleDone; // settlement progress, in steps
-        uint32 settleTotal;
+        uint32 settleTotal; // 64: 1 setup step + 63 quotient bits
     }
 
     // ---------- events: no amounts anywhere; a side appears only in BetWithSide ----------
@@ -56,6 +56,9 @@ interface ICubraMarkets {
     event Resolved(uint256 indexed id, bool outcome);
     event SettleProgress(uint256 indexed id, uint32 done, uint32 total);
     event Claimed(uint256 indexed id, address indexed account);
+    /// Every move to Voided: minimum not met, or nobody resolved within resolutionTimeout().
+    event MarketVoided(uint256 indexed id);
+    event OracleChanged(address indexed oracle);
 
     // ---------- creating markets ----------
     /// Admin only.
@@ -90,12 +93,18 @@ interface ICubraMarkets {
     function proposeOutcome(uint256 id, bool outcome) external; // creator, community markets
     function challenge(uint256 id) external; // anyone during the window; pulls challengeBond() of USDCMock
     function decideChallenge(uint256 id, bool outcome) external; // oracle only; loser of the dispute loses its bond
-    function finalize(uint256 id) external; // anyone, after an unchallenged window
-    function resolveOverdue(uint256 id, bool outcome) external; // oracle, if the creator missed the deadline
+    /// Anyone. Proposed + window over: resolves with the proposed outcome and returns the creator's bond.
+    /// AwaitingOutcome or Challenged for resolutionTimeout() after the minimum check: voids the market
+    /// (refunds) and returns every bond, so funds are never stuck.
+    function finalize(uint256 id) external;
+    /// Oracle, if the creator missed the proposal deadline. The creator's bond goes to the admin (owner()).
+    function resolveOverdue(uint256 id, bool outcome) external;
 
     // ---------- settlement and claims ----------
     /// Anyone (the keeper). Runs up to `maxSteps` steps of the encrypted long division for
     /// q = floor((poolYes + poolNo) * 2^F / poolWinning), F = 20, staying under the per-tx HCU limits.
+    /// Never more than settleStepsPerTx() per call, whatever maxSteps says; maxSteps = 0 reverts.
+    /// With feeBps() > 0 the fee is taken from winnings inside q, and the setup step runs alone in its call.
     function settleStep(uint256 id, uint32 maxSteps) external;
 
     /// Settled: credits floor(stakeWinning * q / 2^F) to the caller's vault balance. A loser is credited an
@@ -117,6 +126,15 @@ interface ICubraMarkets {
     /// What the last claim credited; only `account` may decrypt.
     function payoutOf(uint256 id, address account) external view returns (euint64);
     function minimumCheckHandle(uint256 id) external view returns (ebool);
+    /// Community: proposeBy = last moment the creator may propose; challengeUntil = end of the challenge
+    /// window; voidableAfter = when finalize() may void an unresolved market. 0 when not applicable yet.
+    function deadlines(uint256 id) external view returns (uint64 proposeBy, uint64 challengeUntil, uint64 voidableAfter);
+    /// The sealed handles of a market, for public ACL checks: nobody (no bettor, creator, oracle, keeper or
+    /// admin) is allowed to decrypt any of them. `multiplier` is 0 until settlement has started.
+    function sealedHandles(uint256 id)
+        external
+        view
+        returns (euint64 poolYes, euint64 poolNo, euint32 qualYes, euint32 qualNo, euint128 multiplier);
 
     // ---------- parameters ----------
     function oracle() external view returns (address);
@@ -126,4 +144,11 @@ interface ICubraMarkets {
     function challengeWindow() external view returns (uint64);
     function creatorDeadline() external view returns (uint64);
     function feeBps() external view returns (uint16); // 0 on testnet
+    function minBettors() external view returns (uint32); // 3 per side
+    function minStake() external view returns (uint64); // 1 cUSDC = 1_000_000
+    function settleStepsPerTx() external view returns (uint32); // safe settleStep size (HCU_REPORT.md)
+    function resolutionTimeout() external view returns (uint64); // 30 days
+
+    // ---------- admin ----------
+    function setOracle(address newOracle) external; // admin only
 }

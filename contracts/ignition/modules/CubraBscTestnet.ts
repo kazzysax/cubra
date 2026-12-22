@@ -1,0 +1,32 @@
+import { buildModule } from '@nomicfoundation/hardhat-ignition/modules';
+
+// BSC testnet (chain 97). Uses the hackathon's existing tokens; deploys only CubraVault and CubraMarkets.
+// Required parameters: `oracle` (team multisig or a plain address on testnet) and `admin`.
+//   { "CubraBscTestnet": { "oracle": "0x…", "admin": "0x…" } }
+// The deployer owns the vault just long enough to authorize the markets, then hands it to `admin`.
+// NOT to be run against BSC testnet without the coordinator's go-ahead (SPEC §1).
+export const TESTNET_USDC_MOCK = '0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC';
+export const TESTNET_CUSDC_MOCK = '0xbD875FBC6048461f703691793049Da082CeF9e78';
+
+export default buildModule('CubraBscTestnet', (m) => {
+  const deployer = m.getAccount(0);
+  const oracle = m.getParameter<string>('oracle');
+  const admin = m.getParameter<string>('admin');
+  const usdc = m.getParameter<string>('usdc', TESTNET_USDC_MOCK);
+  const cusdc = m.getParameter<string>('cusdc', TESTNET_CUSDC_MOCK);
+
+  const creatorBond = m.getParameter('creatorBond', 10_000_000n); // 10 USDCMock (6 decimals)
+  const challengeBond = m.getParameter('challengeBond', 10_000_000n);
+  const challengeWindow = m.getParameter('challengeWindow', 86_400n); // 24 h
+  const creatorDeadline = m.getParameter('creatorDeadline', 172_800n); // 48 h
+  const feeBps = m.getParameter('feeBps', 0);
+
+  const vault = m.contract('CubraVault', [cusdc, deployer]);
+  const markets = m.contract('CubraMarkets', [
+    { vault, bondToken: usdc, oracle, admin, creatorBond, challengeBond, challengeWindow, creatorDeadline, feeBps },
+  ]);
+  const authorize = m.call(vault, 'setMarket', [markets, true]);
+  m.call(vault, 'transferOwnership', [admin], { after: [authorize] });
+
+  return { vault, markets };
+});

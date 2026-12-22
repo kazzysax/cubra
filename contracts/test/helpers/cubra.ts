@@ -1,0 +1,364 @@
+// Shared fixture and helpers for the Cubra tests: deploys the local stack (USDCMock -> CUSDCMock -> CubraVault ->
+// CubraMarkets) on the in-process FHEVM mock and wraps the common flows (shield, deposit, bet, check, settle,
+// claim, decrypt) so each test reads as the user story it checks.
+
+import { network } from 'hardhat';
+import {
+  type Address,
+  type Hex,
+  type TransactionReceipt,
+  getAddress,
+  parseAbi,
+  parseEventLogs,
+  zeroAddress,
+  zeroHash,
+} from 'viem';
+
+export const ONE = 1_000_000n; // 1 cUSDC (6 decimals)
+export const HOUR = 3_600n;
+export const DAY = 86_400n;
+export const FRACTION_BITS = 20n;
+
+export const State = {
+  Open: 0,
+  CheckRequested: 1,
+  Voided: 2,
+  AwaitingOutcome: 3,
+  Proposed: 4,
+  Challenged: 5,
+  Resolved: 6,
+  Settling: 7,
+  Settled: 8,
+} as const;
+
+export const Kind = { Imported: 0, Community: 1 } as const;
+
+export const ACL_ABI = parseAbi([
+  'function isAllowed(bytes32 handle, address account) view returns (bool)',
+  'function isAllowedForDecryption(bytes32 handle) view returns (bool)',
+]);
+
+export type Options = {
+  feeBps?: number;
+  harness?: boolean;
+  creatorBond?: bigint;
+  challengeBond?: bigint;
+  challengeWindow?: bigint;
+  creatorDeadline?: bigint;
+};
+
+export async function createConnection() {
+  return network.create();
+}
+
+export type Connection = Awaited<ReturnType<typeof createConnection>>;
+
+export async function deployCubra(connection: Connection, opts: Options = {}) {
+  const { viem, fhevm, networkHelpers } = connection;
+  const wallets = await viem.getWalletClients();
+  const [admin, oracle, keeper, creator, challenger, ...bettors] = wallets;
+  const publicClient = await viem.getPublicClient();
+
+  const usdc = await viem.deployContract('USDCMock');
+  const cusdc = await viem.deployContract('CUSDCMock', [usdc.address]);
+  const vault = await viem.deployContract('CubraVault', [cusdc.address, admin.account.address]);
+  const params = {
+    vault: vault.address,
+    bondToken: usdc.address,
+    oracle: oracle.account.address,
+    admin: admin.account.address,
+    creatorBond: opts.creatorBond ?? 10n * ONE,
+    challengeBond: opts.challengeBond ?? 10n * ONE,
+    challengeWindow: opts.challengeWindow ?? DAY,
+    creatorDeadline: opts.creatorDeadline ?? 2n * DAY,
+    feeBps: opts.feeBps ?? 0,
+  } as const;
+  // The harness has the same ABI plus a step-size override; typed as CubraMarkets for the shared helpers.
+  const markets = opts.harness
+    ? ((await viem.deployContract('CubraMarketsHarness', [params])) as unknown as Awaited<
+        ReturnType<typeof viem.deployContract<'CubraMarkets'>>
+      >)
+    : await viem.deployContract('CubraMarkets', [params]);
+  await viem.assertions.emitWithArgs(vault.write.setMarket([markets.address, true]), vault, 'MarketAuthorized', [
+    getAddress(markets.address),
+    true,
+  ]);
+
+  const coprocessor = await fhevm.getCoprocessorConfig(markets.address);
+  const acl = coprocessor.ACLAddress;
+
+  type Wallet = (typeof wallets)[number];
+  const addr = (w: Wallet): Address => w.account.address;
+
+  async function wait(hash: Hex | Promise<Hex>): Promise<TransactionReceipt> {
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: await hash });
+    if (receipt.status !== 'success') throw new Error(`transaction reverted: ${receipt.transactionHash}`);
+    return receipt;
+  }
+
+  async function now(): Promise<bigint> {
+    return BigInt(await networkHelpers.time.latest());
+  }
+
+  // ------------------------------------------------------------------ money
+
+  /** Mint plain USDCMock and wrap it into cUSDC for `w`. */
+  async function shield(w: Wallet, amount: bigint) {
+    await wait(usdc.write.mint([addr(w), amount]));
+    await wait(usdc.write.approve([cusdc.address, amount], { account: w.account }));
+    await wait(cusdc.write.wrap([addr(w), amount], { account: w.account }));
+  }
+
+  /** One wallet transaction: cUSDC.confidentialTransferAndCall(vault, enc, proof, ""). */
+  async function deposit(w: Wallet, amount: bigint) {
+    const enc = await fhevm.helpers.encryptUint64({
+      value: amount,
+      contractAddress: cusdc.address,
+      userAddress: addr(w),
+    });
+    return wait(
+      cusdc.write.confidentialTransferAndCall([vault.address, enc.externalEuint64, enc.inputProof, '0x'], {
+        account: w.account,
+      }),
+    );
+  }
+
+  /** Shield and deposit in one helper call (two wallet steps in real life). */
+  async function fund(w: Wallet, amount: bigint) {
+    await shield(w, amount);
+    return deposit(w, amount);
+  }
+
+  async function withdraw(w: Wallet, amount: bigint) {
+    const enc = await fhevm.helpers.encryptUint64({
+      value: amount,
+      contractAddress: vault.address,
+      userAddress: addr(w),
+    });
+    return wait(vault.write.withdraw([enc.externalEuint64, enc.inputProof], { account: w.account }));
+  }
+
+  // ------------------------------------------------------------------ markets
+
+  async function createImported(closeIn: bigint = DAY, question = 'Will it rain in Lagos tomorrow?') {
+    const id = await markets.read.marketCount();
+    const closeTime = (await now()) + closeIn;
+    await wait(markets.write.createImported([question, 'Weather', closeTime, 'https://example.org/source']));
+    return { id, closeTime };
+  }
+
+  async function createCommunity(
+    w: Wallet = creator,
+    closeIn: bigint = DAY,
+    question = 'Will our DAO ship v2 by Friday?',
+  ) {
+    const bond = await markets.read.creatorBond();
+    await wait(usdc.write.mint([addr(w), bond]));
+    await wait(usdc.write.approve([markets.address, bond], { account: w.account }));
+    const id = await markets.read.marketCount();
+    const closeTime = (await now()) + closeIn;
+    await wait(
+      markets.write.createCommunity([question, 'Community', closeTime, 'Resolves YES if the release tag exists.'], {
+        account: w.account,
+      }),
+    );
+    return { id, closeTime };
+  }
+
+  async function betHidden(w: Wallet, id: bigint, isYes: boolean, amount: bigint) {
+    const enc = await fhevm.client.encryptValues({
+      values: [
+        { type: 'ebool', value: isYes },
+        { type: 'euint64', value: amount },
+      ],
+      contractAddress: markets.address,
+      userAddress: addr(w),
+    });
+    const [yesHandle, amountHandle] = enc.encryptedValues as readonly Hex[];
+    return wait(markets.write.betHidden([id, yesHandle, amountHandle, enc.inputProof], { account: w.account }));
+  }
+
+  async function betPublic(w: Wallet, id: bigint, isYes: boolean, amount: bigint) {
+    const enc = await fhevm.helpers.encryptUint64({
+      value: amount,
+      contractAddress: markets.address,
+      userAddress: addr(w),
+    });
+    return wait(markets.write.betPublic([id, isYes, enc.externalEuint64, enc.inputProof], { account: w.account }));
+  }
+
+  async function closeAndCheck(id: bigint) {
+    const m = await markets.read.getMarket([id]);
+    if ((await now()) < m.closeTime) await networkHelpers.time.increaseTo(m.closeTime);
+    await wait(markets.write.requestMinimumCheck([id], { account: keeper.account }));
+    return finalizeCheck(id);
+  }
+
+  async function publicDecryptCheck(id: bigint) {
+    const handle = await markets.read.minimumCheckHandle([id]);
+    return fhevm.helpers.decryptPublicBoolWithSignatures({ ebool: handle });
+  }
+
+  async function finalizeCheck(id: bigint) {
+    const { clearValue, checkSignaturesArgs } = await publicDecryptCheck(id);
+    await wait(
+      markets.write.finalizeMinimumCheck(
+        [id, checkSignaturesArgs.abiEncodedCleartexts, checkSignaturesArgs.decryptionProof],
+        {
+          account: keeper.account,
+        },
+      ),
+    );
+    return clearValue;
+  }
+
+  async function settle(id: bigint, maxSteps = 1_000) {
+    const receipts: TransactionReceipt[] = [];
+    for (let i = 0; i < 100; i++) {
+      const m = await markets.read.getMarket([id]);
+      if (m.state === State.Settled) return receipts;
+      receipts.push(await wait(markets.write.settleStep([id, maxSteps], { account: keeper.account })));
+    }
+    throw new Error('settlement did not finish');
+  }
+
+  async function claim(w: Wallet, id: bigint) {
+    return wait(markets.write.claim([id], { account: w.account }));
+  }
+
+  // ------------------------------------------------------------------ decryption
+
+  /** User decryption through the SDK permit flow: fails unless the ACL allows `w` and `contract`. */
+  async function decrypt64(handle: Hex, contract: Address, w: Wallet): Promise<bigint> {
+    if (handle === zeroHash) return 0n;
+    return fhevm.helpers.decryptUint64({ euint64: handle, contractAddress: contract, userAddress: addr(w) });
+  }
+
+  async function vaultBalance(w: Wallet) {
+    return decrypt64(await vault.read.balanceOf([addr(w)]), vault.address, w);
+  }
+
+  async function cusdcBalance(w: Wallet) {
+    return decrypt64(await cusdc.read.confidentialBalanceOf([addr(w)]), cusdc.address, w);
+  }
+
+  async function stakes(w: Wallet, id: bigint) {
+    const [yes, no, claimed, publicYes, publicNo] = await markets.read.positionOf([id, addr(w)]);
+    return {
+      yes: await decrypt64(yes, markets.address, w),
+      no: await decrypt64(no, markets.address, w),
+      claimed,
+      publicYes,
+      publicNo,
+    };
+  }
+
+  async function payout(w: Wallet, id: bigint) {
+    return decrypt64(await markets.read.payoutOf([id, addr(w)]), markets.address, w);
+  }
+
+  /** Test-only: reads the cleartext behind a sealed handle, bypassing the ACL (the mock's cleartext DB). */
+  async function sealedClear(id: bigint) {
+    const [poolYes, poolNo, qualYes, qualNo, multiplier] = await markets.read.sealedHandles([id]);
+    const db = fhevm.cleartextDb;
+    return {
+      handles: { poolYes, poolNo, qualYes, qualNo, multiplier },
+      poolYes: await db.readUint64({ euint64: poolYes }),
+      poolNo: await db.readUint64({ euint64: poolNo }),
+      qualYes: await db.readUint32({ euint32: qualYes }),
+      qualNo: await db.readUint32({ euint32: qualNo }),
+      multiplier: multiplier === zeroHash ? 0n : await db.readUint128({ euint128: multiplier }),
+    };
+  }
+
+  async function isAllowed(handle: Hex, account: Address): Promise<boolean> {
+    return publicClient.readContract({
+      address: acl,
+      abi: ACL_ABI,
+      functionName: 'isAllowed',
+      args: [handle, account],
+    });
+  }
+
+  async function isPublic(handle: Hex): Promise<boolean> {
+    return publicClient.readContract({
+      address: acl,
+      abi: ACL_ABI,
+      functionName: 'isAllowedForDecryption',
+      args: [handle],
+    });
+  }
+
+  function events(receipt: TransactionReceipt) {
+    return [
+      ...parseEventLogs({
+        abi: markets.abi,
+        logs: receipt.logs.filter((l) => getAddress(l.address) === getAddress(markets.address)),
+      }),
+      ...parseEventLogs({
+        abi: vault.abi,
+        logs: receipt.logs.filter((l) => getAddress(l.address) === getAddress(vault.address)),
+      }),
+    ];
+  }
+
+  return {
+    connection,
+    viem,
+    fhevm,
+    networkHelpers,
+    publicClient,
+    acl,
+    usdc,
+    cusdc,
+    vault,
+    markets,
+    params,
+    admin,
+    oracle,
+    keeper,
+    creator,
+    challenger,
+    bettors,
+    wallets,
+    addr,
+    wait,
+    now,
+    shield,
+    deposit,
+    fund,
+    withdraw,
+    createImported,
+    createCommunity,
+    betHidden,
+    betPublic,
+    closeAndCheck,
+    publicDecryptCheck,
+    finalizeCheck,
+    settle,
+    claim,
+    decrypt64,
+    vaultBalance,
+    cusdcBalance,
+    stakes,
+    payout,
+    sealedClear,
+    isAllowed,
+    isPublic,
+    events,
+  };
+}
+
+export type CubraFixture = Awaited<ReturnType<typeof deployCubra>>;
+
+/**
+ * The shape of a transaction's logs: which contract emitted which event signature, in order. Two transactions
+ * with the same shape ran the same code path, including the same FHE operations (the executor emits one event per
+ * operation). Indexed arguments such as the account are left out on purpose.
+ */
+export function logShape(receipt: TransactionReceipt): string[] {
+  return receipt.logs.map((l) => `${getAddress(l.address)}:${l.topics[0] ?? ''}:${String(l.topics.length)}`);
+}
+export type Wallet = CubraFixture['wallets'][number];
+
+export { zeroAddress, zeroHash };

@@ -43,4 +43,7 @@ interface ICubraVault {
 
     /// @notice Admin only.
     function setMarket(address market, bool allowed) external;
+
+    /// @notice Whether `market` may debit and credit balances (set by `setMarket`).
+    function isMarket(address market) external view returns (bool);
 }

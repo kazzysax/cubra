@@ -1,0 +1,37 @@
+import { buildModule } from '@nomicfoundation/hardhat-ignition/modules';
+
+// Local stack for chain 31337 (in-process network or `hardhat node`): USDCMock -> CUSDCMock (OpenZeppelin
+// ERC-7984 wrapper, like the testnet cUSDCMock) -> CubraVault -> CubraMarkets, and the vault authorizes the markets.
+// Defaults mirror the testnet parameters (SPEC §2.2); override them with --parameters for a faster demo, e.g.
+//   { "CubraLocal": { "challengeWindow": 600, "creatorDeadline": 1200 } }
+// Account 0 is the admin; account 1 is the oracle unless `oracle` is given.
+export default buildModule('CubraLocal', (m) => {
+  const admin = m.getAccount(0);
+  const oracle = m.getParameter('oracle', m.getAccount(1));
+
+  const creatorBond = m.getParameter('creatorBond', 10_000_000n); // 10 USDC (6 decimals)
+  const challengeBond = m.getParameter('challengeBond', 10_000_000n);
+  const challengeWindow = m.getParameter('challengeWindow', 86_400n); // 24 h
+  const creatorDeadline = m.getParameter('creatorDeadline', 172_800n); // 48 h
+  const feeBps = m.getParameter('feeBps', 0);
+
+  const usdc = m.contract('USDCMock');
+  const cusdc = m.contract('CUSDCMock', [usdc]);
+  const vault = m.contract('CubraVault', [cusdc, admin]);
+  const markets = m.contract('CubraMarkets', [
+    {
+      vault,
+      bondToken: usdc,
+      oracle,
+      admin,
+      creatorBond,
+      challengeBond,
+      challengeWindow,
+      creatorDeadline,
+      feeBps,
+    },
+  ]);
+  m.call(vault, 'setMarket', [markets, true]);
+
+  return { usdc, cusdc, vault, markets };
+});

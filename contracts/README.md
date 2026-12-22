@@ -1,84 +1,81 @@
-# FHEVM Hardhat template
+# Cubra contracts
 
-Hardhat 3 template for building confidential smart contracts with [FHEVM](https://docs.zama.org/protocol). Uses Viem,
-`node:test`, Ignition, and [`@fhevm/hardhat-plugin-v3`](https://www.npmjs.com/package/@fhevm/hardhat-plugin-v3).
+Phase 1 smart contracts for Cubra, a private prediction market on BNB Chain built with Zama FHEVM (v0.14.1 on BSC
+testnet). Hardhat 3, viem, `node:test`, Ignition and [`@fhevm/hardhat-plugin-v3`](https://www.npmjs.com/package/@fhevm/hardhat-plugin-v3),
+started from Zama's `fhevm-hardhat-template`.
 
-Docs: [FHEVM Hardhat guide](https://docs.zama.org/protocol/solidity-guides/hardhat/overview).
+- `contracts/CubraVault.sol`: holds cUSDC, keeps an encrypted balance per account. Deposit is one transaction
+  (`cUSDC.confidentialTransferAndCall` into the vault's hook).
+- `contracts/CubraMarkets.sol`: markets with hidden or public bets, the minimum rule (3 bettors per side with at least
+  1 cUSDC each, only its yes/no bit is ever made public), imported and community resolution with USDC bonds, a
+  resumable encrypted long division for the payout multiplier, and claims (losers get an encrypted 0).
+- `contracts/interfaces/`: the shared interfaces the app and services build on (changes logged in
+  `../docs/interfaces/CHANGES.md`).
+- `contracts/mocks/`: local USDC and cUSDC (OpenZeppelin `ERC7984ERC20Wrapper`), like the hackathon's testnet tokens.
+- `contracts/testing/`: test-only contracts (settlement step-size harness, Phase 2 round-claim cost probe). Never
+  deployed by the Ignition modules.
+
+What is ready, addresses and facts for the app and keeper: [`STATUS.md`](STATUS.md). FHE cost of every call:
+[`HCU_REPORT.md`](HCU_REPORT.md).
 
 ## Requirements
 
-- Node.js 22.23.4 or later
+Node.js 22.23.4 or later.
 
-## Install and test
+## Install, build, test
 
 ```bash
 npm install
 npm run compile
-npm test
+npm test          # unit, randomized (64 scenarios vs a BigInt reference model), privacy/ACL, HCU limits
+npm run lint      # ESLint + Prettier
+npm run build:ts  # type-check
 ```
 
-## Local node
-
-Start the node:
+## Local node, deploy, exports
 
 ```bash
-npm run chain
+npm run chain                 # terminal 1: hardhat node with the cleartext FHEVM stack
+npm run deploy:local          # terminal 2: Ignition module CubraLocal (--reset: safe after a node restart)
+npm run export                # writes exports/ (ABIs + deployments.31337.json)
+npx hardhat run --network localhost scripts/local-smoke.ts   # optional: one full market end to end
 ```
 
-In a second terminal, deploy `FHECounter`:
+If port 8545 is taken by another node, start yours on another port and point `localhost` at it:
+`npx hardhat node --network hardhatMainnet --port 8547`, then prefix the commands with
+`CUBRA_LOCAL_RPC_URL=http://127.0.0.1:8547`. A fresh node gives the addresses in `STATUS.md` (account #0's nonce must
+be 0 before the deploy).
+
+## BSC testnet (not deployed yet)
+
+Needs the founder's deployer key and the coordinator's go-ahead. Keys live in the Hardhat keystore, never in the repo:
 
 ```bash
-npm run deploy:localhost
+npx hardhat keystore set BSC_TESTNET_RPC_URL
+npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY
+npx hardhat keystore set ETHERSCAN_API_KEY      # for verification
 ```
 
-## Tasks
-
-Replace `<ADDRESS>` with the address printed by `deploy:localhost` (`FHECounterModule#FHECounter - 0x…`).
-
-```bash
-npx hardhat --network localhost counter increment <ADDRESS> 2
-npx hardhat --network localhost counter decrement <ADDRESS> 1
-npx hardhat --network localhost counter decrypt-count <ADDRESS>
-npx hardhat --network localhost accounts
-```
-
-## Deploy to a public network
-
-`FHECounter` inherits `ZamaMultiChainConfig`, so it can be deployed to any
-[supported FHEVM network](https://docs.zama.org/protocol/solidity-guides/confidential-smart-contracts/configure) without
-changing the contract.
-
-Sepolia is pre-configured in `hardhat.config.ts`. Store your credentials in the Hardhat keystore:
-
-```bash
-npx hardhat keystore set SEPOLIA_RPC_URL
-npx hardhat keystore set SEPOLIA_PRIVATE_KEY
-npx hardhat keystore set ETHERSCAN_API_KEY
-```
-
-Deploy and verify:
-
-```bash
-npm run deploy:sepolia
-npm run verify:sepolia -- <ADDRESS>
-```
-
-To deploy to another supported network, add a network entry to `hardhat.config.ts` and run
-`npx hardhat ignition deploy --network <NETWORK> ignition/modules/FHECounter.ts`.
-
-> The plugin's encryption and decryption work on development networks only: in-process Hardhat, `hardhat node`, and
-> anvil.
+Fill `oracle` and `admin` in `ignition/parameters/bsc_testnet.json` (zero addresses on purpose: the deploy reverts
+until they are set), then `npm run deploy:bsc-testnet` and `npm run export`. The module uses the hackathon's
+existing USDCMock and cUSDCMock. Keep the resulting `ignition/deployments/chain-97/` folder in git (`.gitignore`
+keeps it, and ignores local deployments): its journal and build-info let anyone check and verify the deployment.
 
 ## Scripts
 
-| Script                  | Description                        |
-| ----------------------- | ---------------------------------- |
-| `npm run compile`       | Compile contracts                  |
-| `npm test`              | Run tests                          |
-| `npm run test:coverage` | Run tests with coverage            |
-| `npm run lint`          | Run ESLint and Prettier checks     |
-| `npm run build:ts`      | Type-check TypeScript              |
-| `npm run clean`         | Remove build and deployment output |
+| Script                       | Description                                                      |
+| ---------------------------- | ---------------------------------------------------------------- |
+| `npm run compile`            | Compile contracts                                                |
+| `npm test`                   | Run all tests                                                    |
+| `npm run lint`               | ESLint and Prettier checks                                       |
+| `npm run build:ts`           | Type-check TypeScript                                            |
+| `npm run chain`              | Local Hardhat node with the FHEVM mock                           |
+| `npm run deploy:local`       | Deploy `CubraLocal` to the local node                            |
+| `npm run deploy:bsc-testnet` | Deploy `CubraBscTestnet` (needs keystore entries and parameters) |
+| `npm run export`             | Build, then write `exports/` (ABIs, addresses, build-info links) |
+| `npm run hcu-report`         | Measure every transaction's HCU and write `HCU_REPORT.md`        |
+| `npm run verify:bsc-testnet` | Verify a testnet contract (`-- <ADDRESS> <constructor args>`)    |
+| `npm run clean`              | Remove build and deployment output                               |
 
 ## License
 

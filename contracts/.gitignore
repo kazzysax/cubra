@@ -13,6 +13,11 @@ dist
 node_modules
 types
 deployments
+# Ignition: keep public-network deployments (journal, build-info, artifacts) so anyone can check and verify
+# them; local ones stay out.
+!ignition/deployments/
+ignition/deployments/*
+!ignition/deployments/chain-97/
 tmp
 
 # files
