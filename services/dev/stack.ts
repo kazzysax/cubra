@@ -11,12 +11,12 @@
 // Then: npm run dev:warp -- --help (move chain time so markets close), npm run e2e.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, openSync, readFileSync, unlinkSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { LOCAL_ROLES, REPO_DIR, RUN_DIR, SERVICES_DIR, CONTRACTS_DIR, checkDeployed, getNetwork, loadAddresses, localAccount, publicClientFor, walletClientFor } from '../lib/network.ts';
+import { LOCAL_ROLES, REPO_DIR, runDirFor, SERVICES_DIR, CONTRACTS_DIR, checkDeployed, getNetwork, loadAddresses, localAccount, publicClientFor, walletClientFor } from '../lib/network.ts';
 import { chainNow, reason } from '../lib/tx.ts';
 import { createImportedMarkets, loadCurated } from '../markets/create.ts';
-import { deployLocal, portOf, fmtUsdc, fundAccount, localCloseTimes, localLog, rpcChainId, seedBets, seedCommunity, startNode, stopGroup, usdc, isOurStackNode, pidOnPort } from './local.ts';
+import { deployLocal, NODE_PORT, portOf, fmtUsdc, fundAccount, localCloseTimes, localLog, rpcChainId, seedBets, seedCommunity, startNode, stopGroup, usdc, isOurStackNode, pidOnPort } from './local.ts';
 
 const argv = process.argv.slice(2);
 const flag = (f: string) => argv.includes(f);
@@ -34,8 +34,8 @@ const FUNDING = [
 ];
 
 /** Every child gets its own process group, so stopping it also stops whatever it spawned (npm, tsx, vite). */
-function startChild(name: string, cmd: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): ChildProcess {
-  const fd = openSync(join(RUN_DIR, `${name}.log`), 'w');
+function startChild(runDir: string, name: string, cmd: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): ChildProcess {
+  const fd = openSync(join(runDir, `${name}.log`), 'w');
   return spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', fd, fd], detached: true });
 }
 
@@ -44,6 +44,9 @@ async function main() {
   const detach = flag('--detach');
   const net = getNetwork('local');
   const url = net.rpcUrl;
+  const RUN_DIR = runDirFor(net); // dev/.run/<port>/: logs, records and pids of this stack only
+  await mkdir(RUN_DIR, { recursive: true });
+  const runRel = relative(SERVICES_DIR, RUN_DIR);
   const children: { name: string; child: ChildProcess }[] = [];
   // App and keeper first, node last, each given a few seconds before SIGKILL.
   const stopAll = async () => {
@@ -109,7 +112,7 @@ async function main() {
     // 5. Keeper
     if (!flag('--no-keeper')) {
       const tsx = join(SERVICES_DIR, 'node_modules', '.bin', 'tsx');
-      const k = startChild('keeper', tsx, ['keeper/index.ts', '--network', 'local'], SERVICES_DIR, { CUBRA_RPC_URL: url });
+      const k = startChild(RUN_DIR, 'keeper', tsx, ['keeper/index.ts', '--network', 'local'], SERVICES_DIR, { CUBRA_RPC_URL: url });
       children.push({ name: 'keeper', child: k });
     }
 
@@ -121,7 +124,7 @@ async function main() {
       else {
         const config = join(SERVICES_DIR, 'dev', 'vite.stack.config.mjs'); // app's config + its own cache dir
         const viteArgs = ['--config', config, '--configLoader', 'native', '--port', String(APP_PORT), '--strictPort', '--host', '127.0.0.1', '--mode', 'local-node'];
-        const a = startChild('app', vite, viteArgs, APP_DIR, { VITE_CUBRA_MODE: 'local', VITE_LOCAL_RPC: url });
+        const a = startChild(RUN_DIR, 'app', vite, viteArgs, APP_DIR, { VITE_CUBRA_MODE: 'local', VITE_LOCAL_RPC: url, CUBRA_VITE_CACHE_DIR: join(RUN_DIR, 'vite-cache') });
         children.push({ name: 'app', child: a });
         appUrl = `http://127.0.0.1:${APP_PORT}/`;
         const t = Date.now();
@@ -129,7 +132,7 @@ async function main() {
           if (await fetch(appUrl).then((r) => r.ok, () => false)) break;
           await new Promise((r) => setTimeout(r, 500));
         }
-        if (!(await fetch(appUrl).then((r) => r.ok, () => false))) log.warn(`the app did not answer on ${appUrl} within 30 s; see services/dev/.run/app.log`);
+        if (!(await fetch(appUrl).then((r) => r.ok, () => false))) log.warn(`the app did not answer on ${appUrl} within 30 s; see services/${runRel}/app.log`);
       }
     }
 
@@ -152,14 +155,14 @@ async function main() {
       `  Keeper     ${flag('--no-keeper') ? 'not started' : `running as #${LOCAL_ROLES.keeper} ${localAccount(LOCAL_ROLES.keeper).address}`}`,
       `  App        ${appUrl ? `${appUrl}  (app/ in local-node mode; reads contracts/exports/deployments.31337.json)` : 'not started (--no-app, or app/ not installed)'}`,
       `  Records    ${relative(REPO_DIR, join(RUN_DIR, 'deployments.31337.json'))}; logs in ${relative(REPO_DIR, RUN_DIR)}/`,
-      '  Accounts   (Hardhat test mnemonic; private keys are listed at the top of services/dev/.run/node.log)',
+      `  Accounts   (Hardhat test mnemonic; private keys are listed at the top of services/${runRel}/node.log)`,
       ...FUNDING.map(
         (f) =>
           `    #${f.index} ${localAccount(f.index).address}  ${f.role}${f.mint ? `: ${fmtUsdc(f.mint - f.shield)} USDC, ${fmtUsdc(f.shield - f.deposit)} cUSDC, ${fmtUsdc(f.deposit)} in vault` : ''}`,
       ),
       '  Time       npm run dev:warp -- 1h   |   npm run dev:warp -- --close-next   |   npm run dev:warp -- --list',
       '  Outcome    npm run dev:resolve -- <id> yes|no   (oracle #1 for imported, creator #8 proposes for community)',
-      detach ? '  Stop       npm run dev:stop' : '  Stop       Ctrl+C',
+      detach ? `  Stop       npm run dev:stop${portOf(url) === NODE_PORT ? '' : ` -- --port ${portOf(url)}`}` : '  Stop       Ctrl+C',
       '',
     ];
     console.log(lines.join('\n'));
@@ -184,7 +187,7 @@ async function main() {
   process.on('SIGTERM', onStop);
   for (const { name, child } of children)
     child.on('exit', (code) => {
-      if (!stopping && code !== null && code !== 0) log.warn(`${name} exited with code ${code}; see services/dev/.run/${name}.log`);
+      if (!stopping && code !== null && code !== 0) log.warn(`${name} exited with code ${code}; see services/${runRel}/${name}.log`);
     });
   await new Promise(() => {});
 }

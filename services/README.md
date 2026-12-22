@@ -15,7 +15,7 @@ npm run typecheck
 
 ```bash
 npm run dev:stack                 # foreground; Ctrl+C stops everything it started
-npm run dev:stack -- --detach     # background; stop with: npm run dev:stop
+npm run dev:stack -- --detach     # background; stop with: npm run dev:stop  (-- --port <n>, or -- --all)
 ```
 
 It runs, in order:
@@ -24,15 +24,16 @@ It runs, in order:
    `hardhat node --network hardhatMainnet`: the fhevm plugin deploys Zama's cleartext stack (ACL, executor,
    input and KMS verifiers) at the addresses of the SDK's `hardhat` preset.
 2. **Deploy**: the contracts' `ignition/modules/CubraLocal.ts` (USDCMock → CUSDCMock → CubraVault → CubraMarkets),
-   with `dev/local-params.json` (15 min challenge window, 1 h creator deadline, for demos). Addresses are written
-   to `dev/.run/deployments.31337.json`; on a fresh node they equal `contracts/exports/deployments.31337.json`
-   (the stack warns if not), which is what the app reads.
+   with `dev/local-params.json` (15 min challenge window, 1 h creator deadline, for demos). The module binds the
+   vault to the markets contract for good (`bindMarkets`, which renounces the vault's ownership). Addresses are
+   written to `dev/.run/<port>/deployments.31337.json`; on a fresh node they equal
+   `contracts/exports/deployments.31337.json` (the stack warns if not), which is what the app reads.
 3. **Money**: USDCMock minted, shielded to cUSDC through the SDK, and deposited into the vault with one
    `confidentialTransferAndCall` (accounts below).
 4. **Markets**: the 25 curated imported markets (`markets/curated.json`, close times squeezed into the next
    20 min to 14 days, order kept), 3 community markets, and 30 private demo bets on the first four imported
    markets and the first community market (3 bettors per side, so the minimum is met; one public bet each).
-5. **Keeper** (Hardhat #9), logging to `dev/.run/keeper.log`.
+5. **Keeper** (Hardhat #9), logging to `dev/.run/<port>/keeper.log`.
 6. **App** dev server on `127.0.0.1:5173` in its `local-node` mode, if `app/node_modules` exists. It uses the
    app's own `vite.config.ts` through `dev/vite.stack.config.mjs`, which only gives it a cache directory of its
    own, so it runs next to the frontend agent's server on 5174.
@@ -40,8 +41,9 @@ It runs, in order:
 Options: `--no-app`, `--no-keeper`, `--no-seed`, `--no-bets`, `--port <n>` (node on another port, e.g. when
 someone else holds 8545; every command below takes the same `--port`), `--reuse` (deploy onto a node already
 there). Without `--reuse` the stack never touches a node it didn't start, and it only deploys onto a fresh
-chain (Hardhat #0 has sent no transaction yet), so the addresses always match `contracts/exports`. One stack at
-a time. Logs and records: `services/dev/.run/` (git-ignored).
+chain (Hardhat #0 has sent no transaction yet), so the addresses always match `contracts/exports`. Logs, records,
+`stack.json`, the keeper lock and the Vite cache are per port, in `services/dev/.run/<port>/` (git-ignored), so
+stacks on different ports run side by side (only one can have the app, on 5173: give the others `--no-app`).
 
 ### Accounts (Hardhat's public test mnemonic)
 
@@ -55,7 +57,7 @@ a time. Logs and records: `services/dev/.run/` (git-ignored).
 | 10 | `0xBcd4…4096` | newcomer: cUSDC but nothing deposited, to try the first deposit | 8,000 USDC, 2,000 cUSDC |
 | 11–13 | | used by `npm run e2e` (outsider, two keepers) | gas |
 
-The private keys are Hardhat's well-known test keys, printed at the top of `dev/.run/node.log`; import one into
+The private keys are Hardhat's well-known test keys, printed at the top of `dev/.run/<port>/node.log`; import one into
 a browser wallet with RPC `http://127.0.0.1:8545`, chain id 31337. They are worthless and only for this node.
 
 ### Driving a market locally
@@ -65,13 +67,16 @@ npm run dev:warp -- --list               # markets, states, close times, chain t
 npm run dev:warp -- --close 0            # just past market 0's close; the keeper runs the minimum check
 npm run dev:warp -- --close-next         # just past the next open market's close
 npm run dev:warp -- 2h                   # any duration: 90, 15m, 2h, 3d
-npm run dev:resolve -- 0 yes             # imported: the oracle (#1) resolves; the keeper settles (5 calls)
+npm run dev:resolve -- 0 yes             # imported: the oracle (#1) resolves; the keeper settles (5 calls) and claims
 npm run dev:resolve -- 25 no             # community: the creator (#8) proposes; after the window
 npm run dev:warp -- 16m                  #   (15 min locally) the keeper finalizes and settles
 ```
 
-Then bettors claim in the app (or with `claim(id)`). Time only moves on the local node; `dev:warp` refuses
-any other chain.
+The keeper then claims for every position (`claimFor`, winners and losers alike, challenger M-02; what this does
+and doesn't hide is in STATUS.md, "Known gaps"): payouts and refunds land in the bettors' vault balances without
+anyone pressing "claim". A bettor's own
+`claim(id)` still works if it comes first. Bets open from the block after a market's creation (`CubraTooEarly`
+before). Time only moves on the local node; `dev:warp` refuses any other chain.
 
 ## End-to-end lifecycle test
 
@@ -81,13 +86,16 @@ npm run e2e     # on the dev:stack node if it's running (state restored afterwar
 
 Through the SDK's cleartext transport, the way the app does it: 6 bettors shield and deposit; hidden and public
 bets on both sides (one bettor on both sides, one over-balance bet that must move 0); close; minimum check with
-the KMS proof; oracle resolves; **two keepers race** for the check and the settlement; everyone claims; every
+the KMS proof; oracle resolves; **two keepers race** for the check, the settlement and the claims (`claimFor` for
+all 6 positions, exactly once each, crediting the owner, never the caller); every
 payout is checked against a BigInt reference (`q = ⌊(total − fee)·2²⁰ / winning⌋`, `payout = ⌊stake·q / 2²⁰⌋`,
 fee from `feeBps()`, 0 locally and on testnet); each
 bettor decrypts their own stake and payout and **fails** to decrypt anyone else's; ACL checks on every sealed
-handle. Plus a voided run (too few bettors, full refunds), a community run (creator proposes, window passes,
-keeper finalizes, bond returned), withdrawals (including over-balance → 0, no revert) and reverts for every
-role violation. Prints a pass/fail table; exit code 1 on any failure.
+handle. Plus a voided run (too few bettors; the keeper refunds everyone, each refund readable by its owner only), a
+community run (creator proposes, window passes, keeper finalizes, settles and claims, bond returned), the keeper's
+priorities and per-pass limits (a market with bets checked before 4 without; at most 4 tx and 1 no-bet check per
+pass), a bet in the creation block (reverts, L-02), withdrawals (including over-balance → 0, no revert) and
+reverts for every role violation. 100 checks; prints a pass/fail table; exit code 1 on any failure.
 
 - `--keep`: leave the run's markets and time on the dev:stack node (default: rolled back with `evm_revert`).
 - `--reuse`: run on a node dev:stack didn't start. Refused by default, so nobody else's node is touched
@@ -97,16 +105,31 @@ role violation. Prints a pass/fail table; exit code 1 on any failure.
 
 ```bash
 npm run verify:acl                                    # local node, every market
-npm run verify:acl -- --market 3
-npm run verify:acl -- --network bscTestnet --accounts 0xabc…,0xdef… [--keeper 0x…]
+npm run verify:acl -- --market 3 [--json] [--strict]
+npm run verify:acl -- --network bscTestnet --from-block <deployment block> [--accounts 0xabc…,0xdef…] [--keeper 0x…]
+CUBRA_LOGS_RPC_URL=<an RPC that serves eth_getLogs> npm run verify:acl -- --network bscTestnet --from-block <n>
 ```
 
-No key needed. Reads Zama's ACL contract directly: for each market, the Yes/No pools, the two bettor
-counters and the settlement multiplier must be decryptable by **nobody** (admin, oracle, keeper, creator,
-vault, every bettor: `isAllowed` false, not public); each bettor's stakes and payout must be decryptable by
-that bettor only; the "minimum met" bit is the only public value. Bettors come from the contract's `Bet`
-events when the RPC serves logs (the public BSC testnet RPC doesn't: pass `--accounts`, or set `CUBRA_RPC_URL`
-to an RPC that does). Exit code 1 if any check fails.
+No key needed, no trust in us: it reads Zama's ACL contract and our contracts directly.
+
+1. **Vault binding.** `vault.markets()` must be the deployed CubraMarkets; `vault.owner()` and `pendingOwner()`
+   must be 0x0 (bindMarkets renounced it) and the code has no setter, so nobody can bind anything else; with
+   logs, exactly one `MarketsBound`.
+2. **Every grant our contracts ever made** (needs logs). Each persistent ACL grant is an `Allowed(caller,
+   account, handle)` event and each public grant an `AllowedForDecryption` event. The tool reads all of them
+   whose caller is the markets or vault contract: each account must be one of our contracts or the account named
+   by the same transaction's Bet, Claimed, Deposited or Withdrew event (so smart-contract wallets and relayers
+   pass too); the only public values must be minimum bits. This is independent of any address list and covers
+   values no view exposes (divisor, remainder, counted flags).
+3. **Per market, from views.** Pools, bettor counters and multiplier: decryptable by nobody. Each bettor's stakes
+   and payout, each participant's vault balance: their owner, and nobody else. A value its owner shared
+   themselves is reported as INFO (their choice).
+
+Bettors and depositors come from the contracts' public events. **Without logs** (the public BSC testnet RPC
+refuses `eth_getLogs`) part 2 is reported PARTIAL, part 3 checks only the roles, `--accounts` and the
+participants it knows (and lists them), and the result is PARTIAL. Set `CUBRA_LOGS_RPC_URL` to any RPC that
+serves logs to make it complete (only log reads go there). Verdict: VERIFIED, OK WITH WARNINGS, PARTIAL or
+FAILED. Exit code 1 on FAIL, 2 on PARTIAL (or with `--strict` on WARN), else 0.
 
 `npm run check:abi` checks that the ABI fragments the services use (`lib/abi.ts`) still match
 `contracts/exports/abi/*.json`. Run it after any contracts change.
@@ -119,17 +142,29 @@ npm run keeper:once                       # one pass; exit code 1 if a step fail
 npm run keeper -- --network bscTestnet    # BSC testnet, every 15 s
 ```
 
-Per market, from on-chain views only (chain time): Open past close → `requestMinimumCheck`;
-CheckRequested → public decryption of `minimumCheckHandle` with Zama's KMS proof → `finalizeMinimumCheck`;
-Resolved/Settling → `settleStep(id, settleStepsPerTx())` until Settled (13 steps per call, 5 calls, per
-`contracts/HCU_REPORT.md`); housekeeping: an unchallenged community proposal past its window, or a market past
-`voidableAfter`, → `finalize`. Options: `--interval <s>`, `--no-housekeeping`, `--verbose`. It holds no
-decryption rights and never reads anything in clear except the public minimum bit.
+Per market, by state (chain time): Open past close → `requestMinimumCheck`; CheckRequested → public decryption of
+`minimumCheckHandle` with Zama's KMS proof → `finalizeMinimumCheck`; Resolved/Settling → `settleStep(id,
+settleStepsPerTx())` until Settled (13 steps per call now, re-read every pass; 5 calls, 6 with a fee); Settled
+or Voided → `claimFor(id, account)` for every position not yet claimed, in the same pass (M-02); housekeeping:
+an unchallenged community proposal past its window, or any market past `deadlines().voidableAfter` (resolution
+or settlement timeout) → `finalize`. It holds no decryption rights and never reads anything in clear except the
+public minimum bit.
+
+**Priorities and budget** (L-04: anyone can create markets, so spam must not crowd out real work): settlement and
+claims first, then finishing checks, housekeeping, checks of closed markets with bets (imported before community,
+more bettors first), and last the markets with no bets, a few per pass (their check voids them and returns a
+community creator's bond). Per pass at most `--max-tx` transactions (100 locally, 25 on testnet),
+`--max-decrypts` public decryptions (20 / 5) and `--max-empty` no-bet checks (2 / 1); the rest waits for the next
+pass. Who bet where comes from the public `Bet` events (`--from-block` / `CUBRA_FROM_BLOCK`; logs through
+`CUBRA_LOGS_RPC_URL` if the main RPC refuses them). **Without logs the keeper can't claimFor** (it doesn't know
+the bettors) and can't skip no-bet markets; it warns at start. Other options: `--interval <s>`,
+`--no-housekeeping`, `--verbose`.
 
 **Several keepers at once are harmless** (any number, different keys): every step is guarded by the contract's
 state machine and simulated before sending, so a keeper that loses a race sees the new state, logs it at debug
 level and moves on. The worst case is one reverted transaction's gas. **Two keepers with the same key are
-impossible on one machine**: a lock file (`dev/.run/keeper-<chain>-<address>.lock`) makes the second one
+impossible on one machine**: a lock file (`dev/.run/<port>/keeper-<address>.lock`, on testnet
+`dev/.run/chain-97/`) makes the second one
 refuse to start, because they would clash on nonces. A stop signal ends the keeper within 5 s even mid-pass.
 
 Keys: locally Hardhat #9. Elsewhere `CUBRA_KEEPER_KEY_FILE` (a file **outside the repo** holding one `0x…`
@@ -161,12 +196,14 @@ the repo) and the coordinator's go-ahead.
 | `CUBRA_KEEPER_KEY_FILE` / `CUBRA_KEEPER_PRIVATE_KEY` | keeper | keeper key (testnet) |
 | `CUBRA_ADMIN_KEY_FILE` / `CUBRA_ADMIN_PRIVATE_KEY` | markets:create | admin key (testnet) |
 | `CUBRA_KEEPER_ADDRESS` | verify:acl | also check this keeper address |
+| `CUBRA_LOGS_RPC_URL` | keeper, verify:acl | RPC for `eth_getLogs` only (the public BSC testnet RPC refuses them) |
+| `CUBRA_FROM_BLOCK` | keeper, verify:acl | first block to read events from (the deployment block); or `--from-block` |
 | `CUBRA_LOG_LEVEL` | all | `debug`, `info` (default), `warn`, `error` |
 | `NODE_USE_ENV_PROXY=1` | testnet, Gamma API | let Node's fetch use the sandbox proxy (with `NODE_EXTRA_CA_CERTS`) |
 
-Addresses come from one file: locally `dev/.run/deployments.31337.json`, then `contracts/exports/deployments.31337.json`;
-on testnet `contracts/exports/deployments.97.json` (not there yet). The public BSC testnet RPC refuses
-`eth_getLogs`, so the keeper reads state through views only.
+Addresses come from one file: locally `dev/.run/<port>/deployments.31337.json`, then
+`contracts/exports/deployments.31337.json`; on testnet `contracts/exports/deployments.97.json` (not there yet).
+The keeper reads state through views; only the bettor lists come from events.
 
 ## Ports
 
@@ -174,5 +211,6 @@ on testnet `contracts/exports/deployments.97.json` (not there yet). The public B
 |---|---|
 | 8545 | services: the dev:stack / e2e Hardhat node (`--port <n>` to move it; contracts/ deploys there through `CUBRA_LOCAL_RPC_URL`) |
 | 5173 | services: the app dev server started by dev:stack |
+| 8547 | services: second test port (cold e2e runs, a second stack with `--no-app`) |
 | 8546, 5174 | frontend agent |
 | 5199 | UI critic |

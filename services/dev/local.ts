@@ -11,7 +11,7 @@ import {
   CONTRACTS_DIR,
   LOCAL_ROLES,
   REPO_DIR,
-  RUN_DIR,
+  localRunDir,
   SERVICES_DIR,
   getNetwork,
   localAccount,
@@ -65,9 +65,10 @@ export async function startNode(log: Logger, port = NODE_PORT, detach = false): 
   if (!existsSync(HARDHAT_BIN)) throw new Error(`Hardhat is not installed in contracts/ (run npm install there first)`);
   const url = `http://127.0.0.1:${port}`;
   if ((await rpcChainId(url)) !== undefined) throw new Error(`something already answers on ${url}: not starting a second node there`);
-  await mkdir(RUN_DIR, { recursive: true });
+  const runDir = localRunDir(port);
+  await mkdir(runDir, { recursive: true });
   // The log file is the child's own stdout, so a detached node keeps logging after this process exits.
-  const fd = openSync(join(RUN_DIR, 'node.log'), 'w');
+  const fd = openSync(join(runDir, 'node.log'), 'w');
   const child = spawn(HARDHAT_BIN, ['node', '--network', 'hardhatMainnet', '--port', String(port)], {
     cwd: CONTRACTS_DIR,
     stdio: ['ignore', fd, fd],
@@ -76,7 +77,7 @@ export async function startNode(log: Logger, port = NODE_PORT, detach = false): 
   });
   const t0 = Date.now();
   while (Date.now() - t0 < 180_000) {
-    if (child.exitCode !== null) throw new Error(`hardhat node exited (${child.exitCode}); see ${relative(REPO_DIR, join(RUN_DIR, 'node.log'))}`);
+    if (child.exitCode !== null) throw new Error(`hardhat node exited (${child.exitCode}); see ${relative(REPO_DIR, join(runDir, 'node.log'))}`);
     if ((await rpcChainId(url)) === 31337) {
       // Make sure the node answering is ours (someone else may have taken the port in the meantime).
       const listener = pidOnPort(port);
@@ -119,8 +120,8 @@ function run(cmd: string, args: string[], opts: { cwd: string; logFile: string; 
 
 /**
  * Deploys the contracts agent's CubraLocal Ignition module to the local node and records the addresses in
- * dev/.run/deployments.31337.json (what every local service reads first). Ignition keeps its own journal in
- * contracts/ignition/deployments/cubra-dev/ (git-ignored); --reset because each stack run is a fresh chain.
+ * dev/.run/<port>/deployments.31337.json (what every local service on that port reads first). Ignition keeps its own journal in
+ * contracts/ignition/deployments/cubra-dev-<port>/ (git-ignored); --reset because each stack run is a fresh chain.
  */
 /** The port of a local RPC URL (default 8545). */
 export const portOf = (url: string) => Number(new URL(url).port || NODE_PORT);
@@ -139,21 +140,22 @@ export async function deployLocal(log: Logger, rpcUrl: string, opts: { allowUsed
     if (!opts.allowUsedChain) throw new Error(`${msg}, so it is not a node this stack just started. Not deploying onto it: restart it fresh, or pass --reuse.`);
     log.warn(`${msg}; deploying anyway (--reuse). Addresses will differ from contracts/exports, which the app reads.`);
   }
-  await mkdir(RUN_DIR, { recursive: true });
+  const runDir = localRunDir(portOf(rpcUrl));
+  await mkdir(runDir, { recursive: true });
   const t0 = Date.now();
   const deploymentId = `${DEPLOYMENT_ID}-${portOf(rpcUrl)}`;
   const args = ['ignition', 'deploy', IGNITION_MODULE, '--network', 'localhost', '--deployment-id', deploymentId, '--reset'];
   if (existsSync(LOCAL_PARAMS)) args.push('--parameters', LOCAL_PARAMS);
   await run(HARDHAT_BIN, args, {
     cwd: CONTRACTS_DIR,
-    logFile: join(RUN_DIR, 'deploy.log'),
+    logFile: join(runDir, 'deploy.log'),
     input: 'y\n',
     env: { HARDHAT_IGNITION_CONFIRM_DEPLOYMENT: 'false', HARDHAT_IGNITION_CONFIRM_RESET: 'false', CUBRA_LOCAL_RPC_URL: rpcUrl },
   });
   const file = join(CONTRACTS_DIR, 'ignition', 'deployments', deploymentId, 'deployed_addresses.json');
   const deployed = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Address>;
   const record = { chainId: 31337, rpcUrl, deployedAt: new Date().toISOString(), module: IGNITION_MODULE, deploymentId, contracts: deployed };
-  await writeFile(join(RUN_DIR, 'deployments.31337.json'), JSON.stringify(record, null, 2) + '\n');
+  await writeFile(join(runDir, 'deployments.31337.json'), JSON.stringify(record, null, 2) + '\n');
   log.info(`deployed ${Object.keys(deployed).length} contracts in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   return deployed;
 }
@@ -268,6 +270,7 @@ export async function seedBets(net: Network, publicClient: PublicClient, addrs: 
   const bettors = LOCAL_ROLES.bettors.map((i) => localAccount(i));
   const sdks = await Promise.all(bettors.map((a) => sdkFor(net, publicClient, walletClientFor(net, a))));
   let n = 0;
+  await rpc(net.rpcUrl, 'evm_mine', []); // bets open from the block after a market's creation (CubraTooEarly)
   try {
     for (const id of ids) {
       for (const [k, account] of bettors.entries()) {
@@ -329,10 +332,10 @@ export async function stopGroup(pid: number | undefined, graceMs = 6000): Promis
   return 'killed';
 }
 
-/** True if the node answering on `rpcUrl` is the one `npm run dev:stack` started (dev/.run/stack.json, pid alive). */
+/** True if the node answering on `rpcUrl` is the one `npm run dev:stack` started (dev/.run/<port>/stack.json, pid alive). */
 export function isOurStackNode(rpcUrl: string): boolean {
   try {
-    const st = JSON.parse(readFileSync(join(RUN_DIR, 'stack.json'), 'utf8')) as { rpcUrl: string; pids: Record<string, number> };
+    const st = JSON.parse(readFileSync(join(localRunDir(portOf(rpcUrl)), 'stack.json'), 'utf8')) as { rpcUrl: string; pids: Record<string, number> };
     if (st.rpcUrl !== rpcUrl || !st.pids.node) return false;
     process.kill(st.pids.node, 0);
     return true;

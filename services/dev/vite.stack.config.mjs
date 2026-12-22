@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import base from '../../app/vite.config.ts';
 
 const appDir = fileURLToPath(new URL('../../app/', import.meta.url));
-const cacheDir = fileURLToPath(new URL('./.run/vite-cache', import.meta.url));
+const cacheDir = process.env.CUBRA_VITE_CACHE_DIR ?? fileURLToPath(new URL('./.run/vite-cache', import.meta.url));
 
 export default async (env) => {
   const cfg = typeof base === 'function' ? await base(env) : await base;

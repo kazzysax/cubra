@@ -45,6 +45,7 @@ export const marketsAbi = parseAbi([
   'function resolveOverdue(uint256 id, bool outcome)',
   'function settleStep(uint256 id, uint32 maxSteps)',
   'function claim(uint256 id)',
+  'function claimFor(uint256 id, address account)', // anyone; the keeper claims every position (M-02)
   'function vault() view returns (address)',
   'function marketCount() view returns (uint256)',
   'function getMarket(uint256 id) view returns (MarketView)',
@@ -67,6 +68,11 @@ export const marketsAbi = parseAbi([
   'function minStake() view returns (uint64)',
   'function settleStepsPerTx() view returns (uint32)',
   'function resolutionTimeout() view returns (uint64)',
+  'function settlementTimeout() view returns (uint64)',
+  'function pendingOwner() view returns (address)',
+  'event SettleStepsPerTxChanged(uint32 steps)',
+  'error ReentrancyGuardReentrantCall()',
+  'error SafeERC20FailedOperation(address token)',
   'function setOracle(address newOracle)',
   // custom errors (from contracts/exports/abi), so reverts decode to names in logs
   'error CubraAlreadyClaimed(uint256 id, address account)',
@@ -91,11 +97,21 @@ export const marketsAbi = parseAbi([
 export const vaultAbi = parseAbi([
   'event Deposited(address indexed account)',
   'event Withdrew(address indexed account)',
+  'event MarketsBound(address indexed markets)',
   'function token() view returns (address)',
+  'function owner() view returns (address)',
   'function withdraw(bytes32 amount, bytes inputProof)',
   'function balanceOf(address account) view returns (bytes32)',
-  'function setMarket(address market, bool allowed)',
+  // One-time binding (C-01): bindMarkets works once and renounces ownership; markets() is then fixed for good.
+  'function bindMarkets(address markets_)',
+  'function markets() view returns (address)',
   'function isMarket(address market) view returns (bool)',
+  'function pendingOwner() view returns (address)',
+  'error CubraVaultAlreadyBound(address markets)',
+  'error CubraVaultRenounceByBinding()',
+  'error CubraVaultWrongMarkets(address markets)',
+  'error CubraVaultZeroAddress()',
+  'error ReentrancyGuardReentrantCall()',
   // custom errors (from contracts/exports/abi), so reverts decode to names in logs
   'error CubraVaultHandleNotAllowed(address caller)',
   'error CubraVaultOnlyMarket(address caller)',
@@ -128,7 +144,12 @@ export const erc20Abi = parseAbi([
 ]);
 
 /** Zama ACL: who may decrypt a handle. */
+/** Zama's ACL (host contracts v0.14.1, ACLEvents.sol): every persistent grant and every public grant is an event. */
 export const aclAbi = parseAbi([
   'function isAllowed(bytes32 handle, address account) view returns (bool)',
   'function isAllowedForDecryption(bytes32 handle) view returns (bool)',
+  'event Allowed(address indexed caller, address indexed account, bytes32 handle)',
+  'event AllowedForDecryption(address indexed caller, bytes32[] handlesList)',
+  'event DelegatedForUserDecryption(address indexed delegator, address indexed delegate, address contractAddress, uint64 delegationCounter, uint64 oldExpirationDate, uint64 newExpirationDate)',
 ]);
+

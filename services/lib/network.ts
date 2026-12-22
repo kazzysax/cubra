@@ -32,7 +32,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const SERVICES_DIR = resolve(here, '..');
 export const REPO_DIR = resolve(SERVICES_DIR, '..');
 export const CONTRACTS_DIR = join(REPO_DIR, 'contracts');
-export const RUN_DIR = join(SERVICES_DIR, 'dev', '.run');
+/** Root of the services' local run state (git-ignored). Each chain gets its own folder below it: see runDirFor. */
+export const RUN_ROOT = join(SERVICES_DIR, 'dev', '.run');
+/** Run folder of the local node on `port`: dev/.run/<port>/ (each local port is its own chain). */
+export const localRunDir = (port: number) => join(RUN_ROOT, String(port));
+/** Run folder of a network: dev/.run/<port>/ locally, dev/.run/chain-<id>/ for a real chain. */
+export function runDirFor(net: Network): string {
+  return net.name === 'local' ? localRunDir(Number(new URL(net.rpcUrl).port || 8545)) : join(RUN_ROOT, `chain-${net.chainId}`);
+}
 
 /** The public Hardhat test mnemonic (local node only; these keys are published by Hardhat). */
 export const HARDHAT_MNEMONIC = 'test test test test test test test test test test test junk';
@@ -192,8 +199,8 @@ function pick(obj: any, names: string[]): string | undefined {
 /** Where a deployment record may live, most trusted first. */
 export function deploymentFiles(net: Network): string[] {
   const exportsFile = join(CONTRACTS_DIR, 'exports', `deployments.${net.chainId}.json`);
-  // Local: the stack this machine started (dev/.run) wins over a record from someone else's node.
-  return net.name === 'local' ? [join(RUN_DIR, `deployments.${net.chainId}.json`), exportsFile] : [exportsFile];
+  // Local: the record of the stack this machine started on this port (dev/.run/<port>) wins over exports.
+  return net.name === 'local' ? [join(runDirFor(net), `deployments.${net.chainId}.json`), exportsFile] : [exportsFile];
 }
 
 /**

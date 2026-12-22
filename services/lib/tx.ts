@@ -4,6 +4,7 @@ import {
   ContractFunctionRevertedError,
   decodeErrorResult,
   parseAbi,
+  toFunctionSelector,
   type Hex,
   type Abi,
   type Account,
@@ -100,3 +101,13 @@ export async function chainNow(publicClient: PublicClient): Promise<bigint> {
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Whether the contract at `address` has the external function `signature` (e.g. 'claimFor(uint256,address)'):
+ * its selector appears as a PUSH4 operand in the deployed code, as in every Solidity dispatcher. Used to
+ * check what a deployment contains without a revert probe (verify:acl: that the vault has no setter).
+ */
+export async function hasFunction(client: PublicClient, address: Address, signature: string): Promise<boolean> {
+  const code = (await client.getCode({ address })) ?? '0x';
+  return code.toLowerCase().includes(`63${toFunctionSelector(signature).slice(2)}`);
+}
