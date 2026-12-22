@@ -309,8 +309,10 @@ void describe('CubraMarkets', async function () {
       assert.equal(r1.blockNumber, r2.blockNumber);
       assert.equal(r1.status, 'success');
       assert.equal(r2.status, 'reverted');
+      assert.equal(await c.markets.read.bettorCount([id]), 0n, 'the refused bet listed nobody');
       await c.betPublic(alice, id, true, ONE);
       assert.equal((await c.stakes(alice, id)).yes, ONE);
+      assert.deepEqual(await c.markets.read.bettorsOf([id, 0n, 5n]), [getAddress(c.addr(alice))]);
     });
 
     void it('inputs are bound to the markets contract and the sender', async function () {
@@ -923,6 +925,137 @@ void describe('CubraMarkets', async function () {
         const winnings = (stake * (total - winning)) / winning;
         assert.ok(p <= stake + winnings - (winnings * 500n) / 10_000n);
       }
+    });
+  });
+
+  // ================================================================ bettor list (no eth_getLogs needed)
+
+  void describe('bettorCount and bettorsOf: who bet, once each, in first-bet order', function () {
+    const MAX = 2n ** 256n - 1n;
+
+    void it('a repeat bettor is counted once, on either side and with either bet kind; markets keep separate lists', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const [a, b, d] = c.bettors;
+      const { id } = await c.createImported();
+      const other = await c.createImported(DAY, 'Another market');
+      assert.equal(await c.markets.read.bettorCount([id]), 0n);
+      assert.deepEqual(await c.markets.read.bettorsOf([id, 0n, 10n]), []);
+
+      await c.betHidden(a, id, true, 2n * ONE);
+      await c.betPublic(b, id, false, ONE);
+      await c.betHidden(a, id, false, ONE); // same bettor, other side
+      await c.betPublic(a, id, true, ONE); // same bettor, public bet
+      await c.betHidden(d, id, true, ONE);
+      await c.betPublic(b, id, false, ONE);
+      await c.betHidden(d, other.id, false, ONE);
+
+      assert.equal(await c.markets.read.bettorCount([id]), 3n);
+      assert.deepEqual(
+        await c.markets.read.bettorsOf([id, 0n, 10n]),
+        [a, b, d].map((w) => getAddress(c.addr(w))),
+      );
+      assert.equal(await c.markets.read.bettorCount([other.id]), 1n);
+      assert.deepEqual(await c.markets.read.bettorsOf([other.id, 0n, 10n]), [getAddress(c.addr(d))]);
+    });
+
+    void it('pagination edges: limit 0, partial last page, offset at and past the end, a limit that would overflow', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const players = c.bettors.slice(0, 5);
+      const { id } = await c.createImported();
+      for (const w of players) await c.betPublic(w, id, true, ONE);
+      const all = players.map((w) => getAddress(c.addr(w)));
+      const page = (offset: bigint, limit: bigint) => c.markets.read.bettorsOf([id, offset, limit]);
+      assert.deepEqual(await page(0n, 0n), []);
+      assert.deepEqual(await page(0n, 2n), all.slice(0, 2));
+      assert.deepEqual(await page(2n, 2n), all.slice(2, 4));
+      assert.deepEqual(await page(4n, 2n), all.slice(4), 'last page is shorter');
+      assert.deepEqual(await page(4n, 1n), all.slice(4));
+      assert.deepEqual(await page(0n, 5n), all);
+      assert.deepEqual(await page(0n, 6n), all);
+      assert.deepEqual(await page(5n, 1n), [], 'offset == count');
+      assert.deepEqual(await page(6n, 3n), [], 'offset past the end');
+      assert.deepEqual(await page(MAX, MAX), []);
+      assert.deepEqual(await page(1n, MAX), all.slice(1), 'offset + limit would overflow: capped, no revert');
+      // Paging through in steps of 2 gives every bettor exactly once.
+      const walked: string[] = [];
+      for (let o = 0n; o < (await c.markets.read.bettorCount([id])); o += 2n) walked.push(...(await page(o, 2n)));
+      assert.deepEqual(walked, all);
+    });
+
+    void it('the same addresses as the bet events, nothing more: no side or amount; uncovered bets are listed like their events', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const [a, b] = c.bettors;
+      const broke = c.bettors[9]; // never funded: the bet goes through with an encrypted 0
+      const { id } = await c.createImported();
+      const receipts = [
+        await c.betHidden(a, id, true, 3n * ONE),
+        await c.betHidden(broke, id, false, 50n * ONE),
+        await c.betPublic(b, id, true, ONE),
+        await c.betHidden(a, id, true, ONE),
+      ];
+      const fromEvents = receipts.flatMap((r) =>
+        parseEventLogs({ abi: c.markets.abi, logs: r.logs })
+          .filter((e) => e.eventName === 'Bet' || e.eventName === 'BetWithSide')
+          .map((e) => getAddress((e.args as { account: string }).account)),
+      );
+      assert.deepEqual(await c.markets.read.bettorsOf([id, 0n, 100n]), [...new Set(fromEvents)]);
+      assert.equal(await c.vaultBalance(broke), 0n);
+      assert.equal((await c.stakes(broke, id)).no, 0n);
+
+      // The ABI: an address list and a count, never a side, a stake or a handle.
+      for (const name of ['bettorCount', 'bettorsOf']) {
+        const fn = c.markets.abi.find((x) => x.type === 'function' && x.name === name);
+        assert.ok(fn?.type === 'function');
+        assert.equal(fn.stateMutability, 'view');
+        assert.deepEqual(
+          fn.outputs.map((o) => o.type),
+          [name === 'bettorCount' ? 'uint256' : 'address[]'],
+        );
+      }
+    });
+
+    void it('a bet refused after close adds nobody (creation block: see L-02 in betting); an unknown market reverts', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const [a] = c.bettors;
+      const { id } = await c.createImported(HOUR);
+      const m = await c.markets.read.getMarket([id]);
+      await networkHelpers.time.increaseTo(m.closeTime);
+      const enc = await c.fhevm.helpers.encryptUint64({
+        value: ONE,
+        contractAddress: c.markets.address,
+        userAddress: c.addr(a),
+      });
+      await viem.assertions.revertWithCustomError(
+        c.markets.write.betPublic([id, true, enc.externalEuint64, enc.inputProof], { account: a.account }),
+        c.markets,
+        'CubraBettingClosed',
+      );
+      assert.equal(await c.markets.read.bettorCount([id]), 0n);
+      const unknown = await c.markets.read.marketCount();
+      await viem.assertions.revertWithCustomError(
+        c.markets.read.bettorCount([unknown]),
+        c.markets,
+        'CubraUnknownMarket',
+      );
+      await viem.assertions.revertWithCustomError(
+        c.markets.read.bettorsOf([unknown, 0n, 1n]),
+        c.markets,
+        'CubraUnknownMarket',
+      );
+    });
+
+    void it('a keeper can claimFor every position from bettorsOf alone, no logs', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const { id } = await awaitingMarket(c);
+      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.settle(id, 13);
+      const count = await c.markets.read.bettorCount([id]);
+      for (let o = 0n; o < count; o += 4n) {
+        for (const account of await c.markets.read.bettorsOf([id, o, 4n])) {
+          await c.wait(c.markets.write.claimFor([id, account], { account: c.keeper.account }));
+        }
+      }
+      for (const w of c.bettors.slice(0, 6)) assert.equal((await c.stakes(w, id)).claimed, true);
     });
   });
 

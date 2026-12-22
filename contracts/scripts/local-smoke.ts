@@ -114,9 +114,18 @@ while ((await markets.read.getMarket([id])).state !== 8) {
   calls++;
 }
 console.log(`settled in ${String(calls)} settleStep calls`);
+// The keeper claims for everyone (claimFor), listing positions with bettorsOf (no eth_getLogs, which the public
+// BSC testnet RPC refuses): who claims says nothing about who won.
+const count = await markets.read.bettorCount([id]);
+if (count !== BigInt(players.length))
+  throw new Error(`bettorCount ${String(count)}, expected ${String(players.length)}`);
+for (let offset = 0n; offset < count; offset += 4n) {
+  for (const account of await markets.read.bettorsOf([id, offset, 4n])) {
+    await wait(markets.write.claimFor([id, account], { account: keeper.account }));
+  }
+}
+console.log(`keeper claimed for ${String(count)} bettors listed by bettorsOf`);
 for (const [i, w] of players.entries()) {
-  // The keeper claims for everyone (claimFor): who claims says nothing about who won.
-  await wait(markets.write.claimFor([id, w.account.address], { account: keeper.account }));
   const payout = await fhevm.helpers.decryptUint64({
     euint64: await markets.read.payoutOf([id, w.account.address]),
     contractAddress: markets.address,

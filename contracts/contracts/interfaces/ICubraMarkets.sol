@@ -129,6 +129,14 @@ interface ICubraMarkets {
     function getMarkets(uint256 offset, uint256 limit) external view returns (MarketView[] memory);
     /// Markets an account has bet in (public in Phase 1: bets are public transactions).
     function marketsOf(address account) external view returns (uint256[] memory);
+    /// Number of distinct addresses that have bet in market `id` (each counted once, however many bets). Counts
+    /// every bet transaction that went through, including bets the vault balance could not cover (an encrypted 0),
+    /// exactly like the Bet/BetWithSide events: it is not the minimum-rule count. Reverts CubraUnknownMarket.
+    function bettorCount(uint256 id) external view returns (uint256);
+    /// Those addresses in first-bet order, each once: entries [offset, offset + limit), shorter at the end, empty
+    /// past it. Addresses only, never a side or an amount (the same public information as the bet events), so a
+    /// keeper can `claimFor` every position without eth_getLogs. Reverts CubraUnknownMarket.
+    function bettorsOf(uint256 id, uint256 offset, uint256 limit) external view returns (address[] memory);
     /// Encrypted stakes; only `account` may decrypt. `claimed` and the public-side flags are plain.
     function positionOf(uint256 id, address account)
         external

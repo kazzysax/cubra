@@ -8,6 +8,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { getAddress } from 'viem';
+
 import { DAY, ONE, State, createConnection, deployCubra, type CubraFixture, type Wallet } from './helpers/cubra.js';
 import { F, MarketModel, VaultModel, rng, type Side } from './helpers/model.js';
 
@@ -121,6 +123,18 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
 
   // ---- each bettor's own stakes, decrypted as that bettor
   const bettors = [...new Set(plan.map((b) => b.w))];
+  // The public bettor list: each address once, in first-bet order (a Set keeps insertion order), paged.
+  assert.equal(await c.markets.read.bettorCount([id]), BigInt(bettors.length), `seed ${String(seed)}: bettorCount`);
+  const pageSize = BigInt(rng(seed * 15_485_863).int(1, 8)); // own stream: the scenarios stay as they were
+  const listed: string[] = [];
+  for (let o = 0n; o < BigInt(bettors.length); o += pageSize) {
+    listed.push(...(await c.markets.read.bettorsOf([id, o, pageSize])));
+  }
+  assert.deepEqual(
+    listed,
+    bettors.map((w) => getAddress(c.addr(w))),
+    `seed ${String(seed)}: bettorsOf`,
+  );
   for (const w of bettors) {
     const s = await c.stakes(w, id);
     const p = m.position(c.addr(w));

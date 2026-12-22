@@ -130,6 +130,9 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     mapping(uint256 id => Sealed) private _sealed;
     mapping(uint256 id => mapping(address account => Position)) private _positions;
     mapping(address account => uint256[]) private _marketsOf;
+    /// Every address that bet in a market, once each, in first-bet order (plain storage: the same public
+    /// information as the Bet/BetWithSide events, so keepers can list positions where eth_getLogs is refused).
+    mapping(uint256 id => address[]) private _bettors;
     /// Fees taken from winnings (only when feeBps > 0), summed per market at settlement. Readable by nobody; Phase 1
     /// has no sweep on purpose (see HCU_REPORT.md, Notes).
     euint64 internal _feesAccrued;
@@ -299,6 +302,7 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         if (!p.entered) {
             p.entered = true;
             _marketsOf[msg.sender].push(id);
+            _bettors[id].push(msg.sender);
         }
     }
 
@@ -628,6 +632,25 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     /// @inheritdoc ICubraMarkets
     function marketsOf(address account) external view returns (uint256[] memory) {
         return _marketsOf[account];
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function bettorCount(uint256 id) external view returns (uint256) {
+        _market(id);
+        return _bettors[id].length;
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function bettorsOf(uint256 id, uint256 offset, uint256 limit) external view returns (address[] memory list) {
+        _market(id);
+        address[] storage all = _bettors[id];
+        uint256 count = all.length;
+        if (offset >= count) return new address[](0);
+        uint256 end = limit > count - offset ? count : offset + limit;
+        list = new address[](end - offset);
+        for (uint256 i = offset; i < end; ++i) {
+            list[i - offset] = all[i];
+        }
     }
 
     /// @inheritdoc ICubraMarkets

@@ -2,7 +2,7 @@
 
 > Kept up to date by the contracts agent. Other agents: read this to know what is ready.
 > Last update: Dec 22, 2026, milestone 3: the challenger's findings C-01, H-01 (Resolved/Settling), M-02, M-03,
-> L-01, L-02 and L-05 are fixed, each with a regression test (163 passing). HCU report, local deploy and exports
+> L-01, L-02 and L-05 are fixed, each with a regression test, plus the bettor-list views (168 passing). HCU report, local deploy and exports
 > are regenerated. H-02 and H-03 (and the CheckRequested part of H-01) are on hold for the founder. Nothing is on
 > BSC testnet yet.
 
@@ -25,6 +25,11 @@
 - **L-01:** a challenge the oracle never decides now costs the challenger its bond (it goes to the creator).
 - **L-02:** no bet in a market's creation block (`CubraTooEarly`); betting opens from the next block.
 - **L-05:** both contracts use `Ownable2Step` (`transferOwnership` nominates, `acceptOwnership` completes).
+- **Bettor list (new views, no logs needed):** `bettorCount(id)` and `bettorsOf(id, offset, limit)` list every
+  address that bet in a market, once each, in first-bet order. The public BSC testnet RPC refuses `eth_getLogs`, so
+  the keeper should page through `bettorsOf` to `claimFor` every position, and the app can show `bettorCount`.
+  Addresses only, the same as the bet events. The count includes bets the vault balance couldn't cover, so it is
+  not the minimum-rule count. Bet HCU is unchanged.
 
 ## Ready now
 
@@ -35,7 +40,7 @@
 | Local token mocks | `contracts/mocks/USDCMock.sol`, `contracts/mocks/CUSDCMock.sol`          | USDC (6 decimals, open mint) and an OpenZeppelin `ERC7984ERC20Wrapper` (rate 1), like testnet                                                 |
 | Ignition modules  | `ignition/modules/CubraLocal.ts`, `ignition/modules/CubraBscTestnet.ts`  | Both deploy on the in-process network. `CubraLocal` also deployed to a local node                                                             |
 | Exports           | `exports/abi/*.json`, `exports/abi.ts`, `exports/deployments.31337.json` | Final ABIs and local addresses (deterministic on a fresh `hardhat node`), with the build-info each contract was deployed from                 |
-| Tests             | `test/*.ts`, `test/challenge/*`, `test/helpers/{cubra,model}.ts`         | 163 passing: unit, 64 randomized scenarios vs a BigInt model, privacy/ACL audit, HCU limits, challenger regressions and open PoCs             |
+| Tests             | `test/*.ts`, `test/challenge/*`, `test/helpers/{cubra,model}.ts`         | 168 passing: unit, 64 randomized scenarios vs a BigInt model, privacy/ACL audit, HCU limits, challenger regressions and open PoCs             |
 | HCU report        | `HCU_REPORT.md` (`npm run hcu-report`)                                   | Every transaction measured; all within 15% of both limits; settlement step size 13                                                            |
 | Interface changes | `docs/interfaces/CHANGES.md`                                             | One breaking change (vault `setMarket` → `bindMarkets`); the rest additive. Read before building                                              |
 
@@ -76,7 +81,7 @@ Faster demo windows locally: `npx hardhat ignition deploy --network localhost ig
 - **Market ids are 0-based**: `0 .. marketCount()-1`.
 - **Minimum check (keeper):** after `closeTime`, `requestMinimumCheck(id)`; public-decrypt `minimumCheckHandle(id)`; `finalizeMinimumCheck(id, abiEncodedCleartexts, decryptionProof)`.
 - **Settlement (keeper):** call `settleStep(id, settleStepsPerTx())` until `state == Settled` (8); loop on the state, don't count calls, and re-read `settleStepsPerTx()` every pass (the admin may lower it). 64 steps, 13 per call: **5 calls** per market with `feeBps = 0` (testnet), 6 with a fee (the fee setup runs alone). Passing a bigger `maxSteps` is safe (capped), a smaller one too. Each call is about 8.3M HCU, 83% of the 5M depth limit at most (`HCU_REPORT.md`).
-- **Claims:** `claim(id)` once per position, in `Settled` (payout) or `Voided` (refund); a second `claim` reverts. **Keeper:** `claimFor(id, account)` for every position once a market is Settled or Voided (no-op if already claimed), so claims reveal nothing. Read `payoutOf(id, account)` and decrypt as the account.
+- **Claims:** `claim(id)` once per position, in `Settled` (payout) or `Voided` (refund); a second `claim` reverts. **Keeper:** `claimFor(id, account)` for every position once a market is Settled or Voided (no-op if already claimed), so claims reveal nothing. List the positions with `bettorsOf(id, offset, limit)` (pages of any size up to `bettorCount(id)`), not with logs. Read `payoutOf(id, account)` and decrypt as the account.
 - **Deadlines:** `deadlines(id)` → `(proposeBy, challengeUntil, voidableAfter)`. `voidableAfter` is when `finalize(id)` may void the market in its current state (AwaitingOutcome, Challenged: resolution timeout; Resolved, Settling: settlement timeout), else 0. The keeper may call `finalize` once it passes.
 - **States:** Open 0, CheckRequested 1, Voided 2, AwaitingOutcome 3, Proposed 4, Challenged 5, Resolved 6, Settling 7, Settled 8.
 - **ACL check (verifiability):** `sealedHandles(id)` returns pool, counter and multiplier handles; `ACL.isAllowed(handle, x)` is false for every account except the markets contract, and `ACL.isAllowedForDecryption(handle)` is false. Only `minimumCheckHandle(id)` is ever publicly decryptable. ACL address per chain is in `exports/deployments.<chainId>.json` → `zama.acl`. `test/Privacy.ts` does this check, plus an audit of every ACL `Allowed` event in a full lifecycle; a script over real testnet logs can reuse its logic.
@@ -84,16 +89,16 @@ Faster demo windows locally: `npx hardhat ignition deploy --network localhost ig
 - **Gas/timing:** in the cleartext mock, gas varies with values (it stores cleartexts); the tests compare the sequence of FHE operations and events instead, which is what the real chain shows. A covered and an uncovered bet, and a winning and a losing claim, are identical in that sequence.
 - The `CUSDCMock` and `USDCMock` ABIs also fit the testnet tokens (same OpenZeppelin functions; testnet `USDCMock.mint(address,uint256)` is open for small amounts).
 
-## Tests (npm test, 163 passing: 161 tests plus the two helper modules the runner counts; about 4 minutes)
+## Tests (npm test, 168 passing: 166 tests plus the two helper modules the runner counts; about 4 minutes)
 
-| File                       | What it checks                                                                                                                                                                                                                                                                                                  |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test/CubraVault.ts`       | 20: one-tx deposit, over-balance deposit/withdraw moves 0, operator deposit, hook only from the token, withdraw from an under-funded vault (M-03), markets-only debit/credit + ACL, the one-time binding, owner gone, two-step ownership                                                                        |
-| `test/CubraMarkets.ts`     | 50: parameters, creation limits, both bet kinds, no bet in the creation block, minimum rule, check request/finalize (forged/swapped proofs), both resolution paths, bonds (L-01), deadlines, timeout voids from Resolved/Settling (fee reversed), settlement, claims, claimFor, admin (step size, Ownable2Step) |
-| `test/Lifecycle.random.ts` | 64 seeded scenarios (744 bets: 30 settled, 9 voided by the settlement timeout, 25 voided at the minimum check, 11 community, 10 with a fee, 251 claims made by the keeper or another bettor) vs the BigInt model; invariants: payouts ≤ pool, winner ≥ stake, rounding bound, exact refunds                     |
-| `test/Privacy.ts`          | 9: every ACL grant in a full lifecycle (own claims and keeper claims) goes to the contract or the data's owner; nobody (team roles, other bettors) can decrypt pools, counters, q or others' stakes; only the minimum bit is public; event fields allowlist                                                     |
-| `test/Hcu.ts`              | 5: every transaction (claimFor and the timeout void included) under 85% of both limits, with and without a fee; 16 steps per call hit `HCUTransactionDepthLimitExceeded`                                                                                                                                        |
-| `test/challenge/*.ts`      | 12: the challenger's files. 8 regression tests for the fixes (C-01 ×4 with the challenger's EvilMarket, M-03, H-01 ×2, L-01, L-02) that pass when the fix holds; 4 PoCs for open problems (H-01 CheckRequested, H-02, H-03, M-01) that pass while the problem exists                                            |
+| File                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/CubraVault.ts`       | 20: one-tx deposit, over-balance deposit/withdraw moves 0, operator deposit, hook only from the token, withdraw from an under-funded vault (M-03), markets-only debit/credit + ACL, the one-time binding, owner gone, two-step ownership                                                                                                                                                                               |
+| `test/CubraMarkets.ts`     | 55: parameters, creation limits, both bet kinds, no bet in the creation block, minimum rule, check request/finalize (forged/swapped proofs), both resolution paths, bonds (L-01), deadlines, timeout voids from Resolved/Settling (fee reversed), settlement, claims, claimFor, the bettor list (repeat bettor once, pagination edges, same as the bet events, keeper claims from it), admin (step size, Ownable2Step) |
+| `test/Lifecycle.random.ts` | 64 seeded scenarios (744 bets: 30 settled, 9 voided by the settlement timeout, 25 voided at the minimum check, 11 community, 10 with a fee, 251 claims made by the keeper or another bettor) vs the BigInt model; invariants: payouts ≤ pool, winner ≥ stake, rounding bound, exact refunds, `bettorsOf` (random page sizes) = the distinct bettors in first-bet order                                                 |
+| `test/Privacy.ts`          | 9: every ACL grant in a full lifecycle (own claims and keeper claims) goes to the contract or the data's owner; nobody (team roles, other bettors) can decrypt pools, counters, q or others' stakes; only the minimum bit is public; event fields allowlist                                                                                                                                                            |
+| `test/Hcu.ts`              | 5: every transaction (claimFor and the timeout void included) under 85% of both limits, with and without a fee; 16 steps per call hit `HCUTransactionDepthLimitExceeded`                                                                                                                                                                                                                                               |
+| `test/challenge/*.ts`      | 12: the challenger's files. 8 regression tests for the fixes (C-01 ×4 with the challenger's EvilMarket, M-03, H-01 ×2, L-01, L-02) that pass when the fix holds; 4 PoCs for open problems (H-01 CheckRequested, H-02, H-03, M-01) that pass while the problem exists                                                                                                                                                   |
 
 ## Known gaps
 
