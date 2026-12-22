@@ -1,8 +1,9 @@
 # Services status
 
 > Kept up to date by the backend agent. Other agents: read this to run the local stack.
-> Last update: Dec 22, 2026, 20:35 UTC. Phase 1 services done and checked on the local node, against the
-> contracts with the challenger fixes (one-time vault binding, claimFor, settlement timeout, L-02 betting rule).
+> Last update: Dec 22, 2026, 20:55 UTC. Phase 1 services done and checked on the local node, against the
+> contracts with the challenger fixes (one-time vault binding, claimFor, settlement timeout, L-02 betting rule,
+> bettorCount / bettorsOf views). The keeper needs no eth_getLogs any more.
 > Testnet: config ready, nothing deployed or run there (no contracts on chain 97 yet, no keys).
 
 ## Run it (frontend and UI critic: this is all you need)
@@ -45,11 +46,11 @@ a market sees that block too, so wait for the next block before a creator's firs
 | Piece | Command | Checked (Dec 22, local node, final contracts) |
 |---|---|---|
 | Local stack | `npm run dev:stack [-- --detach]` | Node, deploy (vault bound to CubraMarkets by the Ignition module's `bindMarkets`), 9 accounts funded, 25 + 3 markets, 30 demo bets, keeper, app 200 on 5173 (index and `/zama/encrypt.worker.js`). A second stack on 8547 (`--no-app`) ran at the same time with its own run dir and keeper lock. `dev:stop --all` stopped both; ports free, no lock or record left |
-| Demo drive | `dev:warp`, `dev:resolve` | 2-day warp closed 14 markets: the 5 with bets were checked first, then the 9 without bets 2 per pass (voided). #0 and #1 resolved → settled (5 calls each) → 6 `claimFor` each in the same pass |
-| E2E lifecycle | `npm run e2e` | **100/100 checks pass**: on a node of its own (22 s, cold start included) and on the running dev:stack node with its keeper racing (10 s, state restored afterwards). Earlier today, on the same contracts: 93/93 on 8545 and on 8547 at the same time |
-| ACL check | `npm run verify:acl` | **VERIFIED, 221 OK** across 28 markets after the demo drive: vault bound to CubraMarkets, owner and pendingOwner 0x0, one MarketsBound; 543 ACL grants by our contracts scanned, all to our contracts or the account the transaction acted for; 14 public values, each a minimum bit. Without logs (a proxy that refuses `eth_getLogs`, like the public BSC RPC): PARTIAL, exit 2, listing what it could not check |
-| Keeper | `npm run keeper`, `keeper:once` | Minimum check with proof, settlement, claimFor for every position of settled and voided markets, community finalize, timeout voids; priorities and per-pass limits (e2e group "keeper budget"); same-key lock refuses a second keeper on the same port; stops within 5 s of a signal |
-| ABI drift | `npm run check:abi` | All 105 fragments in `lib/abi.ts` match `contracts/exports/abi` (no setMarket or MarketAuthorized left) |
+| Demo drive | `dev:warp`, `dev:resolve` | 2-day warp closed 14 markets: the 5 with bets (#0–#3, #25) were checked first, then the 9 without bets 2 per pass (voided). #0 and #1 resolved → settled (5 calls each) → 6 `claimFor` each in the same pass, bettors listed with `bettorsOf` |
+| E2E lifecycle | `npm run e2e` | **106/106 checks pass**: on a node of its own (25 s, cold start included) and on the running dev:stack node with its keeper racing (14 s, state restored afterwards). Includes a keeper that reaches the chain only through a proxy refusing `eth_getLogs`: it checked, settled and made all 6 claimFor, and asked for logs 0 times |
+| ACL check | `npm run verify:acl` | **VERIFIED, 221 OK** across 28 markets after the demo drive: vault bound to CubraMarkets, owner and pendingOwner 0x0, one MarketsBound; 543 ACL grants by our contracts scanned, all to our contracts or the account the transaction acted for; 14 public values, each a minimum bit. Without logs (a proxy that refuses `eth_getLogs`, like the public BSC RPC): 218 OK and 1 PARTIAL (the ACL-grant scan), every bettor still found through `bettorsOf`; exit 2 |
+| Keeper | `npm run keeper`, `keeper:once` | Minimum check with proof, settlement, claimFor for every position of settled and voided markets, community finalize, timeout voids; priorities and per-pass limits (e2e group "keeper budget"); views only (e2e group "no-logs keeper"; `keeper:once` through the no-logs proxy: no warning, 0 errors); same-key lock refuses a second keeper on the same port; stops within 5 s of a signal |
+| ABI drift | `npm run check:abi` | All 107 fragments in `lib/abi.ts` match `contracts/exports/abi` (exports of 20:47; no setMarket or MarketAuthorized left) |
 | Importer | `markets:fetch`, `markets:curate`, `markets:create` | 25 markets (`markets/curated.md`), created locally by the stack; reruns skip existing ones |
 | Typecheck | `npm run typecheck` | clean |
 
@@ -61,7 +62,8 @@ alike, exactly once each** (6 Claimed events), crediting the owner and never the
 keeper refunds all 5 positions; each bettor decrypts their own stake, payout and refund and fails on anyone
 else's (and so does the keeper); payouts equal the BigInt reference to the micro-cUSDC and never exceed the pool;
 community bonds come back; a market with bets is checked before 4 older markets without bets, and per-pass limits
-hold (4 tx, 1 no-bet check); a bettor's own claim after the keeper's, claimFor without a position, non-oracle
+hold (4 tx, 1 no-bet check); `bettorsOf` lists a market's 6 bettors once each in first-bet order, and a keeper
+without logs claims all of them; a bettor's own claim after the keeper's, claimFor without a position, non-oracle
 resolution, betting after close and foreign encrypted inputs revert.
 
 ## verify:acl: what it proves now (challenger M-04)
@@ -73,14 +75,16 @@ transaction's Bet, Claimed (also from claimFor), Deposited or Withdrew event nam
 smart-contract wallets and relayers). Since only an allowed account can grant a value, and our contracts are where
 every value starts, this covers the pools, counters, multiplier, divisor, remainder and counted flags too,
 including values no view exposes. The only public values must be minimum bits. Per market and participant it then
-checks the sealed handles, the stakes, payouts and vault balances from views. A value its owner shared themselves
+checks the sealed handles, the stakes, payouts and vault balances from views; every bettor of every market comes
+from `bettorCount` / `bettorsOf` (no logs needed), depositors who never bet from Deposited events. A value its owner shared themselves
 is INFO (their choice). The vault check reads `vault.markets()` (must be the deployed CubraMarkets), `owner()` and
 `pendingOwner()` (must be 0x0), the absence of a setter, and with logs the single MarketsBound event; no logs
 needed for the binding itself.
 
-Without logs (the public BSC testnet RPC refuses `eth_getLogs`): the binding is still fully checked; the grant
-scan is reported PARTIAL; values are checked against the roles, `--accounts` and known participants only, and the
-tool lists those addresses; exit code 2. `CUBRA_LOGS_RPC_URL=<any RPC that serves logs>` makes it complete again
+Without logs (the public BSC testnet RPC refuses `eth_getLogs`): the binding is still fully checked; every bettor's
+stakes, payouts and balance are still checked (bettors come from the views); only the scan of the ACL's own events
+is PARTIAL (they have no view), so other holders are looked for among the roles, all bettors and `--accounts`, and
+the tool lists those addresses; exit code 2. `CUBRA_LOGS_RPC_URL=<any RPC that serves logs>` makes it complete again
 (tested through the no-logs proxy). `--from-block <deployment block>` keeps the scan short on testnet.
 
 ## Keeper: priorities and budget (challenger L-04)
@@ -93,11 +97,10 @@ Anyone can create community markets, so a pass does what moves money first, with
    most 2 per pass locally, 1 on testnet.
 
 Per pass: at most 100 tx and 20 public decryptions locally, 25 and 5 on testnet (`--max-tx`, `--max-decrypts`,
-`--max-empty`). Deferred work is logged and done in later passes. Bet counts come from the public Bet events
-(`--from-block` / `CUBRA_FROM_BLOCK`); `settleStepsPerTx()` is re-read every pass.
-**Without logs** the keeper can't tell which markets have bets (all closed markets count as "maybe") and can't
-list bettors, so it **cannot claimFor anyone**: it says so at start. On testnet, set `CUBRA_LOGS_RPC_URL`, or the
-contracts add a bettor-list view (requested).
+`--max-empty`). Deferred work is logged and done in later passes. Bet counts and the positions to claim come from
+the views `bettorCount(id)` and `bettorsOf(id, offset, limit)` (paged, 200 at a time), so the keeper reads no
+logs at all and runs as is on the public BSC testnet RPC (tested through a proxy that refuses `eth_getLogs`);
+`settleStepsPerTx()` is re-read every pass.
 
 ## Keeper races: harmless by design, same-key clashes impossible
 
@@ -128,7 +131,8 @@ deploys go there through `CUBRA_LOCAL_RPC_URL`.
 - **Nothing run on BSC testnet.** The keeper, importer and ACL check have a `bscTestnet` config (SDK `bscTestnet`
   preset, `node()` relayer), but there's no `contracts/exports/deployments.97.json` and no keys yet; they stop
   with a clear message. Public decryption with a real KMS proof is untested until our contracts are on testnet.
-- **claimFor on testnet needs logs** (see the keeper section): the public RPC refuses `eth_getLogs`.
+- **verify:acl's grant scan needs logs** (the ACL's events have no view): on the public BSC testnet RPC it reports
+  PARTIAL until `CUBRA_LOGS_RPC_URL` points at an RPC that serves logs.
 - **Claim timing:** the keeper claims in the pass that settles, but a winner can still claim before the keeper
   (between the last settleStep and the keeper's claims, or with the keeper down); that early claim hints at a win.
   Settling and claiming in one keeper pass keeps the window to seconds.

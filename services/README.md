@@ -125,9 +125,10 @@ No key needed, no trust in us: it reads Zama's ACL contract and our contracts di
    and payout, each participant's vault balance: their owner, and nobody else. A value its owner shared
    themselves is reported as INFO (their choice).
 
-Bettors and depositors come from the contracts' public events. **Without logs** (the public BSC testnet RPC
-refuses `eth_getLogs`) part 2 is reported PARTIAL, part 3 checks only the roles, `--accounts` and the
-participants it knows (and lists them), and the result is PARTIAL. Set `CUBRA_LOGS_RPC_URL` to any RPC that
+Bettors come from the views `bettorCount` / `bettorsOf` (every market, no logs needed); depositors who never bet
+from Deposited events. **Without logs** (the public BSC testnet RPC refuses `eth_getLogs`) parts 1 and 3 still run
+in full for every bettor; part 2 is reported PARTIAL (the ACL's events have no view), other holders are looked for
+among the roles, all bettors and `--accounts` (listed), and the result is PARTIAL. Set `CUBRA_LOGS_RPC_URL` to any RPC that
 serves logs to make it complete (only log reads go there). Verdict: VERIFIED, OK WITH WARNINGS, PARTIAL or
 FAILED. Exit code 1 on FAIL, 2 on PARTIAL (or with `--strict` on WARN), else 0.
 
@@ -155,10 +156,9 @@ claims first, then finishing checks, housekeeping, checks of closed markets with
 more bettors first), and last the markets with no bets, a few per pass (their check voids them and returns a
 community creator's bond). Per pass at most `--max-tx` transactions (100 locally, 25 on testnet),
 `--max-decrypts` public decryptions (20 / 5) and `--max-empty` no-bet checks (2 / 1); the rest waits for the next
-pass. Who bet where comes from the public `Bet` events (`--from-block` / `CUBRA_FROM_BLOCK`; logs through
-`CUBRA_LOGS_RPC_URL` if the main RPC refuses them). **Without logs the keeper can't claimFor** (it doesn't know
-the bettors) and can't skip no-bet markets; it warns at start. Other options: `--interval <s>`,
-`--no-housekeeping`, `--verbose`.
+pass. Who bet where comes from the views `bettorCount(id)` and `bettorsOf(id, offset, limit)` (paged), so the
+keeper reads **no logs at all** and runs as is on the public BSC testnet RPC (the e2e proves it through a proxy
+that refuses `eth_getLogs`). Other options: `--interval <s>`, `--no-housekeeping`, `--verbose`.
 
 **Several keepers at once are harmless** (any number, different keys): every step is guarded by the contract's
 state machine and simulated before sending, so a keeper that loses a race sees the new state, logs it at debug
@@ -196,14 +196,15 @@ the repo) and the coordinator's go-ahead.
 | `CUBRA_KEEPER_KEY_FILE` / `CUBRA_KEEPER_PRIVATE_KEY` | keeper | keeper key (testnet) |
 | `CUBRA_ADMIN_KEY_FILE` / `CUBRA_ADMIN_PRIVATE_KEY` | markets:create | admin key (testnet) |
 | `CUBRA_KEEPER_ADDRESS` | verify:acl | also check this keeper address |
-| `CUBRA_LOGS_RPC_URL` | keeper, verify:acl | RPC for `eth_getLogs` only (the public BSC testnet RPC refuses them) |
-| `CUBRA_FROM_BLOCK` | keeper, verify:acl | first block to read events from (the deployment block); or `--from-block` |
+| `CUBRA_LOGS_RPC_URL` | verify:acl | RPC for `eth_getLogs` only (the public BSC testnet RPC refuses them) |
+| `CUBRA_FROM_BLOCK` | verify:acl | first block to read events from (the deployment block); or `--from-block` |
 | `CUBRA_LOG_LEVEL` | all | `debug`, `info` (default), `warn`, `error` |
 | `NODE_USE_ENV_PROXY=1` | testnet, Gamma API | let Node's fetch use the sandbox proxy (with `NODE_EXTRA_CA_CERTS`) |
 
 Addresses come from one file: locally `dev/.run/<port>/deployments.31337.json`, then
 `contracts/exports/deployments.31337.json`; on testnet `contracts/exports/deployments.97.json` (not there yet).
-The keeper reads state through views; only the bettor lists come from events.
+The keeper reads everything through views, bettor lists included; only verify:acl's scan of the ACL's own events
+needs logs.
 
 ## Ports
 

@@ -17,10 +17,12 @@
 //     its owner shared themselves (an ACL grant whose caller is the owner) is reported as INFO, not FAIL.
 //  3. Per handle, from views: each market's sealed handles (pools, counters, multiplier) are not public and no
 //     account but the markets contract was granted them; each bettor's stakes and payout, and each participant's
-//     vault balance, are allowed to their owner and granted to nobody else.
-// Parts 1 and 2 need eth_getLogs. On an RPC without logs (the public BSC testnet RPC) the tool falls back to
-// checking a list of addresses, says PARTIAL, and lists them. CUBRA_LOGS_RPC_URL points log reads at an RPC
-// that serves them; --from-block (or CUBRA_FROM_BLOCK) is where to start (the deployment block).
+//     vault balance, are allowed to their owner and granted to nobody else. Every bettor of every market comes
+//     from the bettorCount / bettorsOf views; depositors who never bet come from Deposited events (logs).
+// Parts 1 and 3 need no logs; part 2 needs eth_getLogs (the ACL's events have no view). On an RPC without logs
+// (the public BSC testnet RPC) part 2 is PARTIAL and part 3 cross-checks against the roles, every bettor and
+// --accounts, and lists them. CUBRA_LOGS_RPC_URL points log reads at an RPC that serves them; --from-block (or
+// CUBRA_FROM_BLOCK) is where to start (the deployment block).
 //
 //   npm run verify:acl                         # local node on 8545 (--port <n> for another), every market
 //   npm run verify:acl -- --market 3
@@ -29,7 +31,7 @@
 // Exit code: 1 if any check FAILs; 2 if the result is PARTIAL (or, with --strict, has a WARN); else 0.
 import { decodeEventLog, getAddress, isAddress, type Address, type Hex } from 'viem';
 import { aclAbi, marketsAbi, MarketState, stateName, vaultAbi } from '../lib/abi.ts';
-import { BetIndex, logsClientFor, scanLogs } from '../lib/bets.ts';
+import { bettorsOf as listBettors, logsClientFor, scanLogs } from '../lib/bets.ts';
 import { LOCAL_ROLES, getNetwork, loadAddresses, localAccount, networkFromArgs, publicClientFor } from '../lib/network.ts';
 import { hasFunction, reason } from '../lib/tx.ts';
 
@@ -118,12 +120,13 @@ async function main() {
   const count = await read<bigint>(markets, marketsAbi, 'marketCount');
   const only = opt('--market');
   const ids = only !== undefined ? [BigInt(only)] : [...Array(Number(count)).keys()].map(BigInt);
-  const bets = new BetIndex(logs, markets, fromBlock);
-  await bets.refresh();
+  // Bettors from the markets contract's views (bettorCount / bettorsOf): complete, and no logs needed.
+  const marketBettors = new Map<bigint, Address[]>();
+  for (const id of ids) marketBettors.set(id, await listBettors(publicClient, markets, id));
   const extra = (opt('--accounts') ?? '').split(',').map((a) => a.trim()).filter((a) => isAddress(a)).map((a) => getAddress(a));
   const depositors = new Set<Address>();
   for (const l of (await tryLogs(() => scanLogs(logs, { address: vault, event: vaultAbi.find((x: any) => x.name === 'Deposited') }, fromBlock))) ?? []) depositors.add(getAddress(l.args.account));
-  const bettorsOf = (id: bigint) => new Set<Address>([...(bets.bettorsOf(id) ?? []), ...extra]);
+  const bettorsOf = (id: bigint) => new Set<Address>([...(marketBettors.get(id) ?? []), ...extra]);
   const participants = new Set<Address>([...extra, ...depositors]);
   for (const id of ids) for (const b of bettorsOf(id)) participants.add(b);
   const roles = [...new Set([admin, oracle, vaultOwner, ...(keeper ? [keeper] : [])])].filter((a) => a !== ZERO_ADDR);

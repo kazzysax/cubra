@@ -1,16 +1,30 @@
-// Who bet in which market, from the markets contract's public Bet / BetWithSide events. In Phase 1 that a wallet
-// bet is public anyway (docs/CONFIDENTIALITY.md §3); no event carries an amount, and a side appears only when the
-// bettor chose to show it. Read incrementally, in block chunks, so a long-running keeper stays cheap.
+// Who bet in which market, from the markets contract's views bettorCount(id) / bettorsOf(id, offset, limit): every
+// address that bet, once each, in first-bet order. In Phase 1 that a wallet bet is public anyway (the Bet events
+// show it; docs/CONFIDENTIALITY.md §3); no amount and no hidden side is in there. Views only, so this works on the
+// public BSC testnet RPC, which refuses eth_getLogs.
 //
-// The public BSC testnet RPC refuses eth_getLogs. Then `supported` is false and callers fall back (the keeper treats
-// bet counts as unknown; verify:acl says what it could not check). CUBRA_LOGS_RPC_URL points these reads (and only
-// these) at any RPC that serves logs.
+// Also the log helpers verify:acl needs for the ACL's own events (those have no view): CUBRA_LOGS_RPC_URL points
+// log reads (and only those) at any RPC that serves them.
 import { createPublicClient, getAddress, http, type Address, type PublicClient } from 'viem';
 import { marketsAbi } from './abi.ts';
 import type { Network } from './network.ts';
-import { reason } from './tx.ts';
 
-const BET_EVENTS = marketsAbi.filter((x: any) => x.type === 'event' && (x.name === 'Bet' || x.name === 'BetWithSide'));
+/** Number of distinct bettors of market `id`. */
+export async function bettorCount(client: PublicClient, markets: Address, id: bigint): Promise<number> {
+  return Number(await client.readContract({ address: markets, abi: marketsAbi, functionName: 'bettorCount', args: [id] }));
+}
+
+/** All bettors of market `id`, paging through bettorsOf up to bettorCount. */
+export async function bettorsOf(client: PublicClient, markets: Address, id: bigint, page = 200): Promise<Address[]> {
+  const n = BigInt(await bettorCount(client, markets, id));
+  const out: Address[] = [];
+  for (let off = 0n; off < n; off += BigInt(page)) {
+    const got = (await client.readContract({ address: markets, abi: marketsAbi, functionName: 'bettorsOf', args: [id, off, BigInt(page)] })) as readonly Address[];
+    out.push(...got.map((a) => getAddress(a)));
+    if (got.length === 0) break; // defensive: never loop on an empty page
+  }
+  return out;
+}
 
 /** The client to read logs with: CUBRA_LOGS_RPC_URL if set, else the network's own RPC. */
 export function logsClientFor(net: Network, fallback: PublicClient): PublicClient {
@@ -18,67 +32,12 @@ export function logsClientFor(net: Network, fallback: PublicClient): PublicClien
   return url ? (createPublicClient({ chain: net.chain, transport: http(url, { retryCount: 2 }) }) as PublicClient) : fallback;
 }
 
-export class BetIndex {
-  /** False once the RPC has refused logs before any read worked: the index stays empty and says so. */
-  supported = true;
-  /** Why logs are unavailable, for messages. */
-  why = '';
-  private next: bigint;
-  private worked = false;
-  private bettors = new Map<bigint, Set<Address>>();
-
-  constructor(
-    private client: PublicClient,
-    private markets: Address,
-    fromBlock = 0n,
-    private chunk = 5_000n,
-  ) {
-    this.next = fromBlock;
-  }
-
-  /** Reads new events up to the latest block. Returns false if logs are unavailable. */
-  async refresh(): Promise<boolean> {
-    if (!this.supported) return false;
-    try {
-      const latest = await this.client.getBlockNumber({ cacheTime: 0 }); // viem caches it 4 s by default
-      while (this.next <= latest) {
-        const to = this.next + this.chunk - 1n < latest ? this.next + this.chunk - 1n : latest;
-        const logs = await this.client.getLogs({ address: this.markets, events: BET_EVENTS as any, fromBlock: this.next, toBlock: to });
-        for (const l of logs as any[]) {
-          const set = this.bettors.get(l.args.id) ?? new Set<Address>();
-          set.add(getAddress(l.args.account));
-          this.bettors.set(l.args.id, set);
-        }
-        this.next = to + 1n;
-        this.worked = true;
-      }
-      return true;
-    } catch (e) {
-      // Refused from the start: this RPC serves no logs. Failing later: a hiccup, retried on the next refresh.
-      if (!this.worked) {
-        this.supported = false;
-        this.why = reason(e).slice(0, 120);
-      }
-      return this.worked;
-    }
-  }
-
-  /** Distinct bettors of a market, or undefined when logs are unavailable. */
-  bettorsOf(id: bigint): Set<Address> | undefined {
-    return this.supported ? (this.bettors.get(id) ?? new Set()) : undefined;
-  }
-
-  count(id: bigint): number | undefined {
-    return this.bettorsOf(id)?.size;
-  }
-}
-
 /**
  * All logs matching `filter` from `fromBlock` to the latest block, read in chunks. Throws if the RPC refuses logs.
  * `filter` is what viem's getLogs takes (address, event or events, args).
  */
 export async function scanLogs(client: PublicClient, filter: Record<string, unknown>, fromBlock = 0n, chunk = 5_000n): Promise<any[]> {
-  const latest = await client.getBlockNumber({ cacheTime: 0 });
+  const latest = await client.getBlockNumber({ cacheTime: 0 }); // viem caches it 4 s by default
   const out: any[] = [];
   for (let from = fromBlock; from <= latest; from += chunk) {
     const to = from + chunk - 1n < latest ? from + chunk - 1n : latest;

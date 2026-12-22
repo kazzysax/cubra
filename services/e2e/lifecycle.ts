@@ -14,6 +14,8 @@
 // Run B (voided): too few qualifying bettors -> minimum not met -> the keeper refunds everyone, nothing revealed.
 // Run C (community): creator proposes, window passes, keeper finalizes, settles and claims; creator bond returned.
 // Keeper budget (L-04): markets with bets are checked before markets without; per-pass limits hold.
+// No-logs keeper: through a proxy that refuses eth_getLogs (like the public BSC RPC), a keeper still checks,
+// settles and claims every position, listing them with bettorCount / bettorsOf; it never asks for logs.
 // Also: a withdrawal, an over-balance withdrawal (sends 0), own claims after the keeper, claimFor without a
 // position, bets in the creation block and non-oracle resolution revert.
 //
@@ -22,10 +24,11 @@
 import type { ChildProcess } from 'node:child_process';
 import type { Account, Address, Hex, PublicClient } from 'viem';
 import { aclAbi, cTokenAbi, erc20Abi, MarketState, marketsAbi, stateName, vaultAbi } from '../lib/abi.ts';
-import { LOCAL_ROLES, checkDeployed, getNetwork, loadAddresses, localAccount, publicClientFor, sdkFor, walletClientFor, type Addresses } from '../lib/network.ts';
+import { LOCAL_ROLES, checkDeployed, getNetwork, loadAddresses, localAccount, publicClientFor, sdkFor, walletClientFor, type Addresses, type Network } from '../lib/network.ts';
 import { chainNow, makeLogger, reason, send, type Sender } from '../lib/tx.ts';
 import { Keeper } from '../keeper/core.ts';
-import { BetIndex } from '../lib/bets.ts';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { deployLocal, fmtUsdc, isOurStackNode, pidOnPort, portOf, rpc, rpcChainId, startNode, usdc, warpTo } from '../dev/local.ts';
 import type { ZamaSDK } from '@zama-fhe/sdk';
 
@@ -58,10 +61,41 @@ interface Actor {
   sdk: ZamaSDK;
 }
 
-async function actor(publicClient: PublicClient, name: string, index: number): Promise<Actor> {
+async function actor(publicClient: PublicClient, name: string, index: number, n: Network = net): Promise<Actor> {
   const account = localAccount(index);
-  const walletClient = walletClientFor(net, account);
-  return { name, index, account, s: { publicClient, walletClient, account }, sdk: await sdkFor(net, publicClient, walletClient) };
+  const walletClient = walletClientFor(n, account);
+  return { name, index, account, s: { publicClient, walletClient, account }, sdk: await sdkFor(n, publicClient, walletClient) };
+}
+
+/**
+ * A JSON-RPC proxy to `target` that refuses eth_getLogs, like the public BSC testnet RPC, and counts the
+ * attempts. Used to show the keeper needs no logs (bettorCount / bettorsOf views).
+ */
+async function noLogsProxy(target: string): Promise<{ url: string; getLogsAttempts: () => number; close: () => Promise<void> }> {
+  let attempts = 0;
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const c of req) body += c;
+    const one = async (m: any) => {
+      if (m.method === 'eth_getLogs') {
+        attempts++;
+        return { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'the method eth_getLogs does not exist/is not available' } };
+      }
+      return (await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m) })).json();
+    };
+    try {
+      const msg = JSON.parse(body);
+      const out = Array.isArray(msg) ? await Promise.all(msg.map(one)) : await one(msg);
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.statusCode = 502;
+      res.end(String(e));
+    }
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const { port } = server.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}`, getLogsAttempts: () => attempts, close: () => new Promise((ok) => server.close(() => ok())) };
 }
 
 /** User decryption through the SDK (EIP-712 permit, then the relayer; cleartext transport locally). */
@@ -147,10 +181,10 @@ async function main() {
     // A keeper account of its own, so a dev:stack keeper (#9) running beside us never shares a nonce.
     const keeperActor = await actor(publicClient, 'keeper', LOCAL_ROLES.e2eKeepers[0]);
     const bettors = await Promise.all(LOCAL_ROLES.bettors.map((i, k) => actor(publicClient, `B${k + 1}`, i)));
-    const keeper = new Keeper({ markets: addrs.markets, sender: keeperActor.s, sdk: keeperActor.sdk, log: makeLogger('keeper'), bets: new BetIndex(publicClient, addrs.markets) });
+    const keeper = new Keeper({ markets: addrs.markets, sender: keeperActor.s, sdk: keeperActor.sdk, log: makeLogger('keeper') });
     // A second, independent keeper (own key) to race the first one on purpose in run A.
     const keeperActor2 = await actor(publicClient, 'keeper2', LOCAL_ROLES.e2eKeepers[1]);
-    const keeper2 = new Keeper({ markets: addrs.markets, sender: keeperActor2.s, sdk: keeperActor2.sdk, log: makeLogger('keeper2'), bets: new BetIndex(publicClient, addrs.markets) });
+    const keeper2 = new Keeper({ markets: addrs.markets, sender: keeperActor2.s, sdk: keeperActor2.sdk, log: makeLogger('keeper2') });
     // M-02: the keepers claimFor every position as they settle or void a market; bettors never need to claim.
     const claimedEvents = async (id: bigint) =>
       (await publicClient.getLogs({ address: addrs.markets, event: marketsAbi.find((x: any) => x.name === 'Claimed') as any, args: { id } as any, fromBlock: 0n })).length;
@@ -480,8 +514,7 @@ async function main() {
       }
       await warpTo(net.rpcUrl, publicClient, nowK + 3601n);
       const mine = new Set([...empty, idK]);
-      const kb = new Keeper({ markets: addrs.markets, sender: keeperActor.s, sdk: keeperActor.sdk, log: makeLogger('keeper-budget'), bets: new BetIndex(publicClient, addrs.markets), maxTxPerPass: 4, maxDecryptsPerPass: 5, maxEmptyChecksPerPass: 1 });
-      await kb.refreshBets();
+      const kb = new Keeper({ markets: addrs.markets, sender: keeperActor.s, sdk: keeperActor.sdk, log: makeLogger('keeper-budget'), maxTxPerPass: 4, maxDecryptsPerPass: 5, maxEmptyChecksPerPass: 1 });
       const order = (await kb.plan(await kb.listMarkets())).filter((t) => mine.has(t.m.id));
       check(GK, 'the market with bets comes first, the 4 without bets last', order[0]?.m.id === idK && order[0]?.kind === 'check' && order.slice(1).every((t) => t.kind === 'emptyCheck'), order.map((t) => `#${t.m.id} ${t.kind}${t.bettors >= 0 ? ` (${t.bettors} bettors)` : ''}`).join(', '));
       const r1 = await kb.pass();
@@ -500,6 +533,57 @@ async function main() {
       }
       const voided = (await Promise.all(empty.map(async (id) => Number((await c.market(id)).state)))).filter((st) => st === MarketState.Voided).length;
       check(GK, 'markets without bets are still voided, a few per pass', voided === empty.length && maxTx <= 4 && maxEmpty <= 1, `${voided}/${empty.length} voided after ${passes} passes; per pass at most ${maxTx} tx, ${maxEmpty} no-bet check(s)`);
+    }
+
+    // ---- 3d. a keeper that can't read logs (like on the public BSC testnet RPC) still checks, settles and claims
+    // for every position: who bet comes from bettorCount / bettorsOf, not from Bet events.
+    const GN = 'no-logs keeper';
+    {
+      const proxy = await noLogsProxy(net.rpcUrl);
+      try {
+        const pnet: Network = { ...net, rpcUrl: proxy.url };
+        const pClient = publicClientFor(pnet);
+        const refused = await pClient.getLogs({ address: addrs.markets, fromBlock: 0n }).then(() => false, () => true);
+        check(GN, 'the proxy refuses eth_getLogs', refused, `${proxy.url} answers eth_getLogs with an error, everything else is forwarded`);
+        const nk = await actor(pClient, 'nologs-keeper', LOCAL_ROLES.e2eKeepers[1], pnet);
+        const keeperN = new Keeper({ markets: addrs.markets, sender: nk.s, sdk: nk.sdk, log: makeLogger('keeper-nologs') });
+        const nowN = await chainNow(publicClient);
+        await send(admin.s, { address: addrs.markets, abi: marketsAbi, functionName: 'createImported', args: ['E2E: settled by a keeper without logs?', 'Tech', nowN + 3600n, 'e2e'] });
+        await rpc(net.rpcUrl, 'evm_mine', []); // bets open from the block after creation
+        const idN = ((await c.read<bigint>(addrs.markets, marketsAbi, 'marketCount')) as bigint) - 1n;
+        for (const [k, b] of bettors.entries()) {
+          const enc = await b.sdk.encrypt({ values: [{ type: 'ebool', value: k % 2 === 0 }, { type: 'euint64', value: usdc(1) }], contractAddress: addrs.markets, userAddress: b.account.address });
+          await send(b.s, { address: addrs.markets, abi: marketsAbi, functionName: 'betHidden', args: [idN, enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof] });
+        }
+        const listed = await c.read<readonly Address[]>(addrs.markets, marketsAbi, 'bettorsOf', [idN, 0n, 100n]);
+        check(GN, 'bettorsOf lists the 6 bettors, once each, in first-bet order', listed.length === 6 && listed.every((a, k) => a.toLowerCase() === bettors[k].account.address.toLowerCase()), `bettorCount ${await c.read<bigint>(addrs.markets, marketsAbi, 'bettorCount', [idN])}; ${listed.map((a) => a.slice(0, 6)).join(', ')}`);
+        await warpTo(net.rpcUrl, publicClient, nowN + 3601n);
+        await keeperN.pass();
+        check(GN, 'minimum check done through the proxy', Number((await c.market(idN)).state) === MarketState.AwaitingOutcome, stateName(Number((await c.market(idN)).state)));
+        await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idN, true] });
+        let claimsByIt = 0;
+        const errs: string[] = [];
+        for (let k = 0; k < 5 && Number((await c.market(idN)).state) !== MarketState.Settled; k++) {
+          const r = await keeperN.pass();
+          claimsByIt += r.actions.filter((a) => a.id === idN && a.action === 'claimFor').length;
+          errs.push(...r.errors.map((e) => `#${e.id} ${e.action}: ${e.reason}`));
+        }
+        const unclaimed: string[] = [];
+        for (const b of bettors) if (!(await c.read<readonly [Hex, Hex, boolean, boolean, boolean]>(addrs.markets, marketsAbi, 'positionOf', [idN, b.account.address]))[2]) unclaimed.push(b.name);
+        const ev = await claimedEvents(idN); // read directly, not through the proxy
+        check(
+          GN,
+          'settled and every position claimed by a keeper with no logs (bettorsOf)',
+          Number((await c.market(idN)).state) === MarketState.Settled && unclaimed.length === 0 && ev === 6 && errs.length === 0 && (node ? claimsByIt === 6 : true),
+          `${stateName(Number((await c.market(idN)).state))}; ${ev} Claimed events, ${claimsByIt} claimFor by this keeper${node ? '' : ' (the dev:stack keeper may have claimed some)'}${unclaimed.length ? `; unclaimed: ${unclaimed.join(', ')}` : ''}${errs.length ? `; errors: ${errs.join('; ')}` : ''}`,
+        );
+        check(GN, 'the keeper never asked for logs', proxy.getLogsAttempts() === 1, `${proxy.getLogsAttempts() - 1} eth_getLogs from the keeper (the 1 refused above was this script's own test)`);
+        const b0 = bettors[0];
+        const r1 = await tryDecrypt(nk, await c.payout(idN, b0.account.address), addrs.markets);
+        check(GN, `the keeper that claimed cannot decrypt ${b0.name}'s payout`, !r1.ok, r1.why);
+      } finally {
+        await proxy.close();
+      }
     }
 
     // ---- 4. withdrawals

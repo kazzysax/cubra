@@ -1,6 +1,6 @@
-// The keeper's work, one pass at a time. Decisions come from on-chain views (plus, where the RPC serves them, the
-// public Bet events, to know which markets have bets), so a pass is idempotent and a restarted or duplicated
-// keeper simply picks up where the chain is.
+// The keeper's work, one pass at a time. Every decision comes from on-chain views (no logs, no local state:
+// bettorCount / bettorsOf say who bet where), so a pass is idempotent, it works on the public BSC testnet RPC
+// (which refuses eth_getLogs), and a restarted or duplicated keeper simply picks up where the chain is.
 //
 // Per market, by state (chain time, not wall-clock time):
 //   Open, closeTime passed       -> requestMinimumCheck(id)
@@ -20,16 +20,16 @@
 //   1. settlement of resolved markets (well inside the 30-day settlement timeout), then claims for every
 //      position of settled and voided markets
 //   2. finishing requested checks   3. housekeeping finalize
-//   4. minimum checks of closed markets with bets (or unknown bets): imported (admin-curated) before community,
-//      community ordered by number of bettors
-//   5. markets known to have NO bets: at most `maxEmptyChecksPerPass` per pass (their check only voids them and
+//   4. minimum checks of closed markets with bets (bettorCount > 0): imported (admin-curated) before community,
+//      then by number of bettors
+//   5. markets with NO bets: at most `maxEmptyChecksPerPass` per pass (their check only voids them and
 //      returns a community creator's bond; anyone can also call requestMinimumCheck themselves)
 // Budgets per pass: `maxTxPerPass` transactions and `maxDecryptsPerPass` public decryptions. What doesn't fit is
 // counted in `deferred` and done in a later pass, in the same order.
 import type { Address, Hex, PublicClient } from 'viem';
 import type { ZamaSDK } from '@zama-fhe/sdk';
 import { MarketKind, MarketState, marketsAbi, stateName } from '../lib/abi.ts';
-import type { BetIndex } from '../lib/bets.ts';
+import { bettorCount, bettorsOf } from '../lib/bets.ts';
 import { chainNow, reason, send, type Logger, type Sender } from '../lib/tx.ts';
 
 export interface MarketRow {
@@ -49,14 +49,11 @@ export interface KeeperOptions {
   log: Logger;
   /** Also finalize unchallenged community outcomes and void timed-out markets. Default true. */
   housekeeping?: boolean;
-  /** Who bet where (public Bet events). Without it, or when the RPC serves no logs, bet counts are unknown and
-   * closed markets are all treated as possibly having bets (still imported first, still within budget). */
-  bets?: BetIndex;
   /** Most transactions per pass. Default 100. */
   maxTxPerPass?: number;
   /** Most public decryptions (relayer calls) per pass. Default 20. */
   maxDecryptsPerPass?: number;
-  /** Most minimum checks per pass on markets known to have no bets. Default 2. */
+  /** Most minimum checks per pass on markets with no bets. Default 2. */
   maxEmptyChecksPerPass?: number;
 }
 
@@ -85,16 +82,9 @@ export class Keeper {
   private stepsPerTx: number | undefined;
   private lastError = new Map<string, string>();
   private lastDeferred = 0;
-  private claimedDone = new Set<bigint>(); // settled markets whose every known position is claimed
+  private claimedDone = new Set<bigint>(); // settled or voided markets whose every position is claimed
   private claimed = new Set<string>(); // `${id}:${account}` known claimed
-  private warned = new Set<string>();
   constructor(private o: KeeperOptions) {}
-
-  private warnOnce(key: string, msg: string) {
-    if (this.warned.has(key)) return;
-    this.warned.add(key);
-    this.o.log.warn(msg);
-  }
 
 
 
@@ -155,55 +145,56 @@ export class Keeper {
     this.o.log.info(`market ${id}: ${action}${detail ? ` (${detail})` : ''}${tx ? ` tx ${tx}` : ''}`);
   }
 
-  /** Reads new Bet events now (pass() does this itself; for callers of plan()). */
-  async refreshBets(): Promise<void> {
-    if (this.o.bets) await this.o.bets.refresh();
-  }
-
   /** Decides what this pass should do, most important first. Reads chain time once. */
   async plan(rows: MarketRow[]): Promise<Task[]> {
     const now = await chainNow(this.publicClient);
     const tasks: Task[] = [];
-    const bettorsOf = (id: bigint) => this.o.bets?.count(id) ?? -1;
     for (const m of rows) {
       const imported = m.kind === MarketKind.Imported ? 0 : 1;
       switch (m.state) {
         case MarketState.Resolved:
         case MarketState.Settling:
-          tasks.push({ kind: 'settle', m, priority: 10 + imported, bettors: bettorsOf(m.id) });
+          tasks.push({ kind: 'settle', m, priority: 10 + imported, bettors: -1 });
           // Settlement timeout (contracts with settlementTimeout()): only if settling never finished.
-          if (this.o.housekeeping !== false) tasks.push({ kind: 'housekeeping', m, priority: 30 + imported, bettors: bettorsOf(m.id) });
+          if (this.o.housekeeping !== false) tasks.push({ kind: 'housekeeping', m, priority: 30 + imported, bettors: -1 });
           break;
         case MarketState.Settled:
         case MarketState.Voided:
-          if (!this.claimedDone.has(m.id)) tasks.push({ kind: 'claims', m, priority: 15 + imported, bettors: bettorsOf(m.id) });
+          if (!this.claimedDone.has(m.id)) tasks.push({ kind: 'claims', m, priority: 15 + imported, bettors: -1 });
           break;
         case MarketState.CheckRequested:
-          tasks.push({ kind: 'finalizeCheck', m, priority: 20 + imported, bettors: bettorsOf(m.id) });
+          tasks.push({ kind: 'finalizeCheck', m, priority: 20 + imported, bettors: -1 });
           break;
         case MarketState.Proposed:
         case MarketState.AwaitingOutcome:
         case MarketState.Challenged:
-          if (this.o.housekeeping !== false) tasks.push({ kind: 'housekeeping', m, priority: 30 + imported, bettors: bettorsOf(m.id) });
+          if (this.o.housekeeping !== false) tasks.push({ kind: 'housekeeping', m, priority: 30 + imported, bettors: -1 });
           break;
-        case MarketState.Open: {
-          if (now < m.closeTime) break;
-          const n = bettorsOf(m.id);
-          if (n === 0) tasks.push({ kind: 'emptyCheck', m, priority: 50 + imported, bettors: 0 });
-          else tasks.push({ kind: 'check', m, priority: 40 + imported, bettors: n });
+        case MarketState.Open:
+          if (now >= m.closeTime) tasks.push({ kind: 'check', m, priority: 40 + imported, bettors: -1 });
           break;
-        }
         default:
           break;
       }
     }
+    // bettorCount(id) for each market with a task (a few reads at a time). A closed market with none is an
+    // emptyCheck: its check only voids it. If the read fails, it counts as unknown and is checked normally.
+    for (let i = 0; i < tasks.length; i += 10)
+      await Promise.all(
+        tasks.slice(i, i + 10).map(async (t) => {
+          t.bettors = await bettorCount(this.publicClient, this.o.markets, t.m.id).catch(() => -1);
+          if (t.kind === 'check' && t.bettors === 0) {
+            t.kind = 'emptyCheck';
+            t.priority += 10;
+          }
+        }),
+      );
     // Most important first; among equals, more bettors (more money waiting) first, then the oldest market.
     return tasks.sort((a, b) => a.priority - b.priority || b.bettors - a.bettors || Number(a.m.id - b.m.id));
   }
 
   async pass(): Promise<PassResult> {
     const r: PassResult = { markets: 0, actions: [], errors: [], deferred: 0 };
-    if (this.o.bets) await this.o.bets.refresh();
     await this.refreshSettleSteps();
     const rows = await this.listMarkets();
     r.markets = rows.length;
@@ -357,9 +348,11 @@ export class Keeper {
    * nothing on a claimed position, so racing keepers or users cost gas but never fail.
    */
   async claimAll(m: MarketRow, r: PassResult, b: Budget) {
-    const bettors = this.o.bets?.bettorsOf(m.id);
-    if (!bettors) {
-      this.warnOnce('claims-nologs', 'no bettor list (this RPC serves no logs; set CUBRA_LOGS_RPC_URL): claimFor for settled and voided markets skipped');
+    let bettors: Address[];
+    try {
+      bettors = await bettorsOf(this.publicClient, this.o.markets, m.id); // pages through bettorsOf up to bettorCount
+    } catch (e) {
+      this.fail(r, m.id, 'bettorsOf', e);
       return;
     }
     let left = 0;

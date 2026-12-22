@@ -51,6 +51,10 @@ export const marketsAbi = parseAbi([
   'function getMarket(uint256 id) view returns (MarketView)',
   'function getMarkets(uint256 offset, uint256 limit) view returns (MarketView[])',
   'function marketsOf(address account) view returns (uint256[])',
+  // Every address that bet in a market, once each, first-bet order (public anyway through Bet events). The keeper
+  // and verify:acl list positions with these, so neither needs eth_getLogs for it.
+  'function bettorCount(uint256 id) view returns (uint256)',
+  'function bettorsOf(uint256 id, uint256 offset, uint256 limit) view returns (address[])',
   'function positionOf(uint256 id, address account) view returns (bytes32 stakeYes, bytes32 stakeNo, bool claimed, bool publicYes, bool publicNo)',
   'function payoutOf(uint256 id, address account) view returns (bytes32)',
   'function minimumCheckHandle(uint256 id) view returns (bytes32)',

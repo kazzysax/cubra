@@ -6,9 +6,10 @@
 //
 // Options: --interval <seconds>, --no-housekeeping, --verbose, and per-pass limits (challenger L-04):
 //   --max-tx <n> (default 100 local, 25 testnet), --max-decrypts <n> (20 / 5), --max-empty <n> (2 / 1: minimum
-//   checks of markets with no bets), --from-block <n> (where to start reading Bet events; CUBRA_FROM_BLOCK).
-// Order of work in a pass: settlement, finishing checks, housekeeping, then checks of closed markets with bets
-// (imported before community, more bettors first), then a few markets with no bets. See core.ts.
+//   checks of markets with no bets).
+// Order of work in a pass: settlement and claimFor for every position, finishing checks, housekeeping, then
+// checks of closed markets with bets (imported before community, more bettors first), then a few markets with no
+// bets. Views only (bettorCount / bettorsOf for who bet where): no eth_getLogs needed. See core.ts.
 //
 // Several keepers at once are HARMLESS by design: every step is guarded by the contract's state machine
 // (requestMinimumCheck only while Open, finalizeMinimumCheck only once for the stored handle, settleStep
@@ -27,7 +28,6 @@ import { formatEther } from 'viem';
 import { getNetwork, loadAddresses, publicClientFor, roleAccount, sdkFor, walletClientFor, LOCAL_ROLES, runDirFor } from '../lib/network.ts';
 import { makeLogger, reason, setLogLevel, sleep } from '../lib/tx.ts';
 import { Keeper } from './core.ts';
-import { BetIndex, logsClientFor } from '../lib/bets.ts';
 
 const argv = process.argv.slice(2);
 const flag = (f: string) => argv.includes(f);
@@ -69,10 +69,6 @@ async function main() {
   if (chainId !== net.chainId) throw new Error(`RPC ${net.rpcUrl} is chain ${chainId}, expected ${net.chainId}`);
   takeLock(runDirFor(net), chainId, account.address); // per local port, or per real chain
   const sdk = await sdkFor(net, publicClient, walletClient);
-  // Which markets have bets, from public Bet events (skips spam markets with none). On an RPC without logs
-  // (public BSC testnet) bet counts are unknown: set CUBRA_LOGS_RPC_URL to an RPC that serves them.
-  const fromBlock = BigInt(opt('--from-block') ?? process.env.CUBRA_FROM_BLOCK ?? '0');
-  const bets = new BetIndex(logsClientFor(net, publicClient), addrs.markets, fromBlock);
   const local = net.name === 'local';
   const num = (f: string, d: number) => {
     const v = Number(opt(f) ?? d);
@@ -85,7 +81,6 @@ async function main() {
     sdk,
     log,
     housekeeping: !flag('--no-housekeeping'),
-    bets,
     maxTxPerPass: num('--max-tx', local ? 100 : 25),
     maxDecryptsPerPass: num('--max-decrypts', local ? 20 : 5),
     maxEmptyChecksPerPass: num('--max-empty', local ? 2 : 1),
@@ -95,7 +90,6 @@ async function main() {
   log.info(`network ${net.name} (chain ${net.chainId}) at ${net.rpcUrl}, markets ${addrs.markets} (addresses from ${addrs.source})`);
   log.info(`keeper ${account.address}, gas balance ${formatEther(bal)}`);
   if (bal === 0n) log.warn('keeper has no gas: transactions will fail');
-  if (!(await bets.refresh())) log.warn(`no logs from this RPC (${bets.why}): bet counts unknown, so markets without bets can't be skipped; set CUBRA_LOGS_RPC_URL to an RPC that serves eth_getLogs`);
 
   if (flag('--once')) {
     const r = await keeper.pass();
