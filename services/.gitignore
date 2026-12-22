@@ -1,0 +1,6 @@
+node_modules/
+# Raw Polymarket API responses (contain their descriptions): local cache only
+markets/.cache/
+# Local dev stack state (pids, logs, generated addresses)
+dev/.run/
+*.log

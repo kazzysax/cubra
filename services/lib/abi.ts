@@ -1,0 +1,134 @@
+// Human-readable ABIs for what the services call, matching contracts/contracts/interfaces/*.sol
+// (and docs/interfaces/CHANGES.md as of Dec 21). If contracts/exports/ ships full ABIs, these stay valid:
+// viem only needs the fragments we use. Encrypted types (euint64, ebool, externalEuint64, ...) are bytes32.
+import { parseAbi } from 'viem';
+
+export const MarketKind = { Imported: 0, Community: 1 } as const;
+
+export const MarketState = {
+  Open: 0,
+  CheckRequested: 1,
+  Voided: 2,
+  AwaitingOutcome: 3,
+  Proposed: 4,
+  Challenged: 5,
+  Resolved: 6,
+  Settling: 7,
+  Settled: 8,
+} as const;
+export type MarketStateName = keyof typeof MarketState;
+export const stateName = (s: number): MarketStateName =>
+  (Object.keys(MarketState) as MarketStateName[]).find((k) => MarketState[k] === s) ?? (`Unknown(${s})` as MarketStateName);
+
+export const marketsAbi = parseAbi([
+  'struct MarketView { uint256 id; uint8 kind; uint8 state; string question; string category; string resolution; address creator; uint64 createdAt; uint64 closeTime; uint64 proposedAt; bool outcome; uint32 settleDone; uint32 settleTotal; }',
+  'event MarketCreated(uint256 indexed id, uint8 kind, address indexed creator)',
+  'event Bet(uint256 indexed id, address indexed account)',
+  'event BetWithSide(uint256 indexed id, address indexed account, bool isYes)',
+  'event MinimumCheckRequested(uint256 indexed id, bytes32 handle)',
+  'event MinimumCheckFinalized(uint256 indexed id, bool met)',
+  'event Resolved(uint256 indexed id, bool outcome)',
+  'event SettleProgress(uint256 indexed id, uint32 done, uint32 total)',
+  'event Claimed(uint256 indexed id, address indexed account)',
+  'event MarketVoided(uint256 indexed id)',
+  'function createImported(string question, string category, uint64 closeTime, string sourceRef) returns (uint256 id)',
+  'function createCommunity(string question, string category, uint64 closeTime, string criteria) returns (uint256 id)',
+  'function betHidden(uint256 id, bytes32 isYes, bytes32 amount, bytes inputProof)',
+  'function betPublic(uint256 id, bool isYes, bytes32 amount, bytes inputProof)',
+  'function requestMinimumCheck(uint256 id)',
+  'function finalizeMinimumCheck(uint256 id, bytes abiEncodedCleartexts, bytes decryptionProof)',
+  'function resolve(uint256 id, bool outcome)',
+  'function proposeOutcome(uint256 id, bool outcome)',
+  'function challenge(uint256 id)',
+  'function decideChallenge(uint256 id, bool outcome)',
+  'function finalize(uint256 id)',
+  'function resolveOverdue(uint256 id, bool outcome)',
+  'function settleStep(uint256 id, uint32 maxSteps)',
+  'function claim(uint256 id)',
+  'function vault() view returns (address)',
+  'function marketCount() view returns (uint256)',
+  'function getMarket(uint256 id) view returns (MarketView)',
+  'function getMarkets(uint256 offset, uint256 limit) view returns (MarketView[])',
+  'function marketsOf(address account) view returns (uint256[])',
+  'function positionOf(uint256 id, address account) view returns (bytes32 stakeYes, bytes32 stakeNo, bool claimed, bool publicYes, bool publicNo)',
+  'function payoutOf(uint256 id, address account) view returns (bytes32)',
+  'function minimumCheckHandle(uint256 id) view returns (bytes32)',
+  'function deadlines(uint256 id) view returns (uint64 proposeBy, uint64 challengeUntil, uint64 voidableAfter)',
+  'function sealedHandles(uint256 id) view returns (bytes32 poolYes, bytes32 poolNo, bytes32 qualYes, bytes32 qualNo, bytes32 multiplier)',
+  'function oracle() view returns (address)',
+  'function owner() view returns (address)',
+  'function bondToken() view returns (address)',
+  'function creatorBond() view returns (uint256)',
+  'function challengeBond() view returns (uint256)',
+  'function challengeWindow() view returns (uint64)',
+  'function creatorDeadline() view returns (uint64)',
+  'function feeBps() view returns (uint16)',
+  'function minBettors() view returns (uint32)',
+  'function minStake() view returns (uint64)',
+  'function settleStepsPerTx() view returns (uint32)',
+  'function resolutionTimeout() view returns (uint64)',
+  'function setOracle(address newOracle)',
+  // custom errors (from contracts/exports/abi), so reverts decode to names in logs
+  'error CubraAlreadyClaimed(uint256 id, address account)',
+  'error CubraBettingClosed(uint256 id)',
+  'error CubraBettingStillOpen(uint256 id)',
+  'error CubraCreatorCannotChallenge()',
+  'error CubraDeadlinePassed(uint256 id)',
+  'error CubraInvalidParameter()',
+  'error CubraNoPosition(uint256 id, address account)',
+  'error CubraNotCreator(address caller)',
+  'error CubraNotOracle(address caller)',
+  'error CubraTooEarly(uint256 id)',
+  'error CubraUnknownMarket(uint256 id)',
+  'error CubraWrongKind(uint256 id)',
+  'error CubraWrongState(uint256 id, uint8 state)',
+  'error CubraZeroSteps()',
+  'error InvalidKMSSignatures()',
+  'error OwnableUnauthorizedAccount(address account)',
+  'error SenderNotAllowedToUseHandle(bytes32 handle, address sender)',
+]);
+
+export const vaultAbi = parseAbi([
+  'event Deposited(address indexed account)',
+  'event Withdrew(address indexed account)',
+  'function token() view returns (address)',
+  'function withdraw(bytes32 amount, bytes inputProof)',
+  'function balanceOf(address account) view returns (bytes32)',
+  'function setMarket(address market, bool allowed)',
+  'function isMarket(address market) view returns (bool)',
+  // custom errors (from contracts/exports/abi), so reverts decode to names in logs
+  'error CubraVaultHandleNotAllowed(address caller)',
+  'error CubraVaultOnlyMarket(address caller)',
+  'error CubraVaultOnlyToken(address caller)',
+  'error OwnableUnauthorizedAccount(address account)',
+  'error SenderNotAllowedToUseHandle(bytes32 handle, address sender)',
+]);
+
+/** OpenZeppelin ERC-7984 + ERC7984ERC20Wrapper (cUSDC). */
+export const cTokenAbi = parseAbi([
+  'function confidentialBalanceOf(address account) view returns (bytes32)',
+  'function confidentialTransferAndCall(address to, bytes32 encryptedAmount, bytes inputProof, bytes data) returns (bytes32)',
+  'function confidentialTransfer(address to, bytes32 encryptedAmount, bytes inputProof) returns (bytes32)',
+  'function wrap(address to, uint256 amount)',
+  'function underlying() view returns (address)',
+  'function decimals() view returns (uint8)',
+  // custom errors (from contracts/exports/abi), so reverts decode to names in logs
+  'error ERC7984InvalidReceiver(address receiver)',
+  'error ERC7984UnauthorizedCaller(address caller)',
+  'error ERC7984UnauthorizedUseOfEncryptedAmount(bytes32 amount, address user)',
+  'error SenderNotAllowedToUseHandle(bytes32 handle, address sender)',
+]);
+
+export const erc20Abi = parseAbi([
+  'function balanceOf(address) view returns (uint256)',
+  'function approve(address spender, uint256 amount) returns (bool)',
+  'function allowance(address owner, address spender) view returns (uint256)',
+  'function mint(address to, uint256 amount)',
+  'function decimals() view returns (uint8)',
+]);
+
+/** Zama ACL: who may decrypt a handle. */
+export const aclAbi = parseAbi([
+  'function isAllowed(bytes32 handle, address account) view returns (bool)',
+  'function isAllowedForDecryption(bytes32 handle) view returns (bool)',
+]);
