@@ -88,15 +88,16 @@ function scramble(el, text, ms = 600, done) {
 }
 // seal: clear text → dots, right to left. Used the moment encryption starts on submit.
 function seal(el, dots = '••••••', ms = 600, done) {
+  // v1.1: each character from the right becomes one ice dot in place (width kept), then the row settles to
+  // the standard sealed dots. No random digits: they read as the amount changing.
   const text = el.value !== undefined ? el.value : el.textContent;
-  if (still) { done && done(); return; }
+  const set = (v) => { if (el.value !== undefined) el.value = v; else el.textContent = v; };
+  if (still) { set(el.value !== undefined ? '' : dots); done && done(); return; }
   const t0 = performance.now();
   const step = (t) => {
     const k = Math.min(1, (t - t0) / ms), n = Math.ceil((1 - k) * text.length);
-    const mid = [...text.slice(n, Math.min(text.length, n + 3))].map(() => GLYPHS[(Math.random() * GLYPHS.length) | 0]).join('');
-    const out = text.slice(0, n) + mid;
-    if (el.value !== undefined) el.value = k < 1 ? out : ''; else el.textContent = k < 1 ? out : dots;
-    if (k < 1) requestAnimationFrame(step); else done && done();
+    if (k < 1) { set(text.slice(0, n) + '•'.repeat(text.length - n)); requestAnimationFrame(step); }
+    else { set(el.value !== undefined ? '' : dots); done && done(); }
   };
   requestAnimationFrame(step);
 }

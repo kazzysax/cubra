@@ -1,6 +1,7 @@
 # Cubra UI quality bar
 
 > v1, 21 Dec 2026, by the UI critic. Read this before building any screen.
+> v1.1, 22 Dec 2026: rulings from `CRITIQUE-01.md` folded in (placeholder colour, source host name, toasts, Zama loading, mobile bars). Changed lines say "(v1.1)".
 > Reference mocks: `review/ui/mocks/` (open the `.html` files from the repo; screenshots in `mocks/shots/`).
 > `mocks/cubra.css` and `mocks/cubra.js` are a working reference for every token, component and effect below. Copy from them freely.
 > Precedence: `brand/BRAND.md` for colour, logo and type. `docs/CONFIDENTIALITY.md` for every privacy word. This file for everything else in the UI. Where they conflict, raise it; don't pick silently.
@@ -260,6 +261,8 @@ Errors name the cause and the next step, Frost text with an outline "!" icon:
 **Never red for errors.** Red means No, green means Yes or profit (BRAND).
 
 ### 5.10 Toasts
+(v1.1) Toasts exist for one job only: a transaction that outlives the screen it started on. Progress stays inside the ticket or card. If the user leaves mid-transaction, one toast carries the remaining steps and the result ("Position sealed · View" or the error). Until that is built, the minimum is that a run never fails silently: an error after the component unmounts must still reach the user.
+
 Bottom right (desktop), 24 px from the edges, above the action bar on mobile; max 3 stacked, newest on top. 360 px, Step 2, radius 16, `--line-2` border, `--float`. Enter: 12 px rise + fade, 240 ms `--ease`; exit: fade 180 ms `--ease-in`. Progress and errors persist until done or dismissed; success auto-dismisses after 6 s, paused on hover or focus. `role="status"` for progress and success, `role="alert"` for errors.
 
 ### 5.11 Empty, loading and error states
@@ -370,6 +373,7 @@ Section 5.7. CSS only. It's the one ambient motion on most screens, so it must s
 ### 8.4 Seal and reveal
 - **Reveal** (`scramble()` in cubra.js): on request only. Dots → the clear value, left to right, 600 ms. Unopened digits cycle as random **tabular digits** in ice (85% opacity), so the width never changes; opened digits are Frost. Separators (`,` `.`) and the unit stay put. Reserve the final width before starting. Letters, if any, use the kit's glyph set. (The kit's quadrant glyphs `▚▞▖▗` look like broken blocks above ~20 px, which is why amounts use digits.)
 - **Seal** (`seal()`): the moment the user presses "Place sealed position", the typed amount turns into ice dots right to left in 600 ms, and the field's label switches to `● Sealed in this browser`. This is the most important animation in the product: it shows the encryption happening where it happens.
+  (v1.1) Exact frames: the typed characters stay as typed (Frost) on the left; each character from the right end becomes one ice `•` in its place, so the width never changes; at 600 ms the row settles to the standard 6-dot sealed value. Never show a digit the user did not type (no random digits in the seal: they read as the amount changing). Keep the sealing view on screen until the 600 ms finish even if the transaction is faster, then swap to the success state. Same seal on Money "Deposit" and "Withdraw".
 - After reveal: the badge becomes `● Only you`, the button becomes "Hide". Revealed values live in memory for the session only; cleared on account switch, chain switch, "Hide amounts", "Reset private state" and tab close. Never auto-reveal on load, even with a valid permit.
 - First reveal of a session asks for one signature: "Sign in your wallet to open. The permit lets this browser read your own Cubra values. It covers Cubra only and expires in {N days}. It can't move funds." Use the real duration from the SDK config; don't write a number the code doesn't use.
 
@@ -405,6 +409,7 @@ Section 5.7. CSS only. It's the one ambient motion on most screens, so it must s
 ## 11. Performance (part of how quality feels)
 
 - Markets must paint (header, hero text, card skeletons) before any wallet or Zama code loads. **Lazy-load the Zama SDK** (and its WASM) on first intent: when the ticket gets focus, a Reveal is pressed or Money opens. Start the field after first paint (`requestIdleCallback`).
+- (v1.1) Measured on the real build: the SDK's JavaScript (`ZamaBridge`, about 200 kB gzip) may load on idle after first paint on any page, because it does not delay paint and it makes the first click instant. The encryption worker (`encrypt.worker-*.js`, 2.9 MB gzip, both TFHE versions inlined) loads only on intent: a connected wallet on a market page with an open ticket, or Money. Never on Markets, Portfolio or Verify. While it loads, the gold button says "Loading encryption" and the step says how much is left ("Loading encryption, once per browser"). Serve `/assets/*` with `Cache-Control: public, max-age=31536000, immutable` so it loads once.
 - Preload only Figtree 400 and 300. Subset to Latin (the `@fontsource` latin files).
 - CLS 0: skeletons match, images have sizes, fonts swap with matching metrics.
 - Market data from contract views (no `eth_getLogs`): cache with TanStack Query, refetch on focus, show stale data with a quiet "Updated 20 s ago" rather than a spinner.
@@ -424,7 +429,7 @@ Section 5.7. CSS only. It's the one ambient motion on most screens, so it must s
 - Auto-revealing values, revealing on a timer, re-sealing on a timer.
 - Uppercase letter-spaced labels, title case, em dashes, exclamation marks, emoji.
 - Spinners that rotate, count-up numbers, bounce, confetti, parallax.
-- The Polymarket name, logo, colours or images on imported markets (Cubra is not affiliated; a "Source market" link is fine).
+- The Polymarket name, logo, colours or images on imported markets (Cubra is not affiliated; a "Source market" link is fine). (v1.1) The source's plain host name (`polymarket.com`) inside that link, in Steel, lowercase, in the Rules section only, is attribution and is fine. No favicon, no logo, no brand colour, no capitalised brand name, and never on cards, the Markets list, the hero or share images.
 - Privacy claims stronger than CONFIDENTIALITY.md.
 
 ---
