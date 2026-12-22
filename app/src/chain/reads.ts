@@ -1,0 +1,176 @@
+/**
+ * Reads from contract views only. The public BNB testnet RPC refuses eth_getLogs, so nothing here uses logs.
+ */
+import { zeroAddress, zeroHash, type Address, type Hex } from 'viem';
+import { getBlock, readContract } from 'wagmi/actions';
+import { ADDRESSES } from '../config/mode';
+import { aclAbi, runtimeAbi } from '../lib/abi';
+import type { CubraReads, Deadlines, Market, MarketKind, MarketState, Params, Position, SealedHandles } from '../data/types';
+import { wagmiConfig } from './wagmi';
+
+const PAGE = 50n;
+
+function need(a: Address | undefined, name: string): Address {
+  if (!a) throw new Error(`No ${name} address yet. Waiting for contracts/exports.`);
+  return a;
+}
+
+interface RawMarket {
+  id: bigint;
+  kind: number;
+  state: number;
+  question: string;
+  category: string;
+  resolution: string;
+  creator: Address;
+  createdAt: bigint;
+  closeTime: bigint;
+  proposedAt: bigint;
+  outcome: boolean;
+  settleDone: number;
+  settleTotal: number;
+}
+
+const toMarket = (m: RawMarket): Market => ({
+  id: m.id,
+  kind: m.kind as MarketKind,
+  state: m.state as MarketState,
+  question: m.question,
+  category: m.category,
+  resolution: m.resolution,
+  creator: m.creator,
+  createdAt: Number(m.createdAt),
+  closeTime: Number(m.closeTime),
+  proposedAt: Number(m.proposedAt),
+  outcome: m.outcome,
+  settleDone: Number(m.settleDone),
+  settleTotal: Number(m.settleTotal),
+});
+
+const markets = () => need(ADDRESSES.markets, 'markets');
+const vault = () => need(ADDRESSES.vault, 'vault');
+
+async function opt<T>(p: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await p;
+  } catch {
+    return fallback;
+  }
+}
+
+export const chainReads: CubraReads = {
+  async markets() {
+    const count = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'marketCount' });
+    const out: Market[] = [];
+    for (let offset = 0n; offset < count; offset += PAGE) {
+      const page = await readContract(wagmiConfig, {
+        address: markets(),
+        abi: runtimeAbi.markets,
+        functionName: 'getMarkets',
+        args: [offset, PAGE],
+      });
+      out.push(...(page as readonly RawMarket[]).map(toMarket));
+    }
+    return out;
+  },
+  async market(id) {
+    const m = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'getMarket', args: [id] });
+    return toMarket(m as RawMarket);
+  },
+  async marketsOf(account) {
+    const ids = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'marketsOf', args: [account] });
+    return [...ids];
+  },
+  async position(id, account): Promise<Position> {
+    const [stakeYes, stakeNo, claimed, publicYes, publicNo] = await readContract(wagmiConfig, {
+      address: markets(),
+      abi: runtimeAbi.markets,
+      functionName: 'positionOf',
+      args: [id, account],
+    });
+    return { stakeYes, stakeNo, claimed, publicYes, publicNo };
+  },
+  async payout(id, account) {
+    const handle = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'payoutOf', args: [id, account] });
+    return { handle, contract: markets() };
+  },
+  async vaultBalance(account) {
+    const handle = await readContract(wagmiConfig, { address: vault(), abi: runtimeAbi.vault, functionName: 'balanceOf', args: [account] });
+    return { handle, contract: vault() };
+  },
+  async cusdcBalance(account) {
+    const cusdc = need(ADDRESSES.cusdc, 'cUSDC');
+    const handle = await readContract(wagmiConfig, { address: cusdc, abi: runtimeAbi.cusdc, functionName: 'confidentialBalanceOf', args: [account] });
+    return { handle, contract: cusdc };
+  },
+  async usdcBalance(account) {
+    return readContract(wagmiConfig, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc, functionName: 'balanceOf', args: [account] });
+  },
+  async params(): Promise<Params> {
+    const r = <F extends 'oracle' | 'bondToken' | 'creatorBond' | 'challengeBond' | 'challengeWindow' | 'creatorDeadline' | 'feeBps'>(functionName: F) =>
+      readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName });
+    const o = <F extends 'minBettors' | 'minStake' | 'settleStepsPerTx' | 'resolutionTimeout'>(functionName: F, fallback: bigint) =>
+      opt(readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName }) as Promise<number | bigint>, fallback as number | bigint);
+    const [oracle, bondToken, creatorBond, challengeBond, challengeWindow, creatorDeadline, feeBps, minBettors, minStake, steps, timeout] =
+      await Promise.all([
+        r('oracle'),
+        r('bondToken'),
+        r('creatorBond'),
+        r('challengeBond'),
+        r('challengeWindow'),
+        r('creatorDeadline'),
+        r('feeBps'),
+        o('minBettors', 3n),
+        o('minStake', 1_000_000n),
+        o('settleStepsPerTx', 0n),
+        o('resolutionTimeout', 30n * 86400n),
+      ]);
+    const admin = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'owner' }).catch(() => zeroAddress);
+    return {
+      oracle: oracle as Address,
+      admin: admin as Address,
+      bondToken: bondToken as Address,
+      creatorBond: creatorBond as bigint,
+      challengeBond: challengeBond as bigint,
+      challengeWindow: Number(challengeWindow),
+      creatorDeadline: Number(creatorDeadline),
+      feeBps: Number(feeBps),
+      minBettors: Number(minBettors),
+      minStake: BigInt(minStake),
+      settleStepsPerTx: Number(steps),
+      resolutionTimeout: Number(timeout),
+    };
+  },
+  async minimumCheck(id) {
+    return readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'minimumCheckHandle', args: [id] });
+  },
+  async deadlines(id): Promise<Deadlines> {
+    const r = await opt(
+      readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'deadlines', args: [id] }),
+      [0n, 0n, 0n] as readonly [bigint, bigint, bigint],
+    );
+    return { proposeBy: Number(r[0]), challengeUntil: Number(r[1]), voidableAfter: Number(r[2]) };
+  },
+  async sealedHandles(id): Promise<SealedHandles> {
+    const z = zeroHash as Hex;
+    const r = await opt(
+      readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'sealedHandles', args: [id] }),
+      [z, z, z, z, z] as readonly [Hex, Hex, Hex, Hex, Hex],
+    );
+    return { poolYes: r[0], poolNo: r[1], qualYes: r[2], qualNo: r[3], multiplier: r[4] };
+  },
+  async isAllowed(handle, account) {
+    if (handle === zeroHash || account === zeroAddress) return false;
+    return readContract(wagmiConfig, { address: ADDRESSES.acl, abi: aclAbi, functionName: 'isAllowed', args: [handle, account] });
+  },
+  async isPublic(handle) {
+    if (handle === zeroHash) return false;
+    return readContract(wagmiConfig, { address: ADDRESSES.acl, abi: aclAbi, functionName: 'isAllowedForDecryption', args: [handle] });
+  },
+};
+
+/** The latest block's timestamp (unix seconds): the clock the contracts use. */
+export async function latestBlockTime(): Promise<number> {
+  const b = await getBlock(wagmiConfig, { blockTag: 'latest' });
+  return Number(b.timestamp);
+}

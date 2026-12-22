@@ -1,0 +1,208 @@
+/**
+ * Real actions against the contracts, through the Zama React SDK and wagmi.
+ * - Deposit: ONE wallet transaction, cUSDC.confidentialTransferAndCall(vault, enc, proof, "") with the input
+ *   encrypted for (contract = cUSDC, user = wallet) by the SDK's useConfidentialTransferAndCall.
+ * - Bets: isYes (ebool) and amount (euint64) in ONE encrypt call for (contract = markets, user = wallet), so
+ *   they share a proof. Public bets encrypt only the amount.
+ * - Withdraw: amount encrypted for (contract = vault, user = wallet).
+ * Every stage reported to the UI is a real step: the SDK's own encrypt/submit events or our own tx lifecycle.
+ */
+import {
+  useConfidentialTransferAndCall,
+  useEncrypt,
+  useShield,
+  useUnshield,
+  useZamaSDK,
+} from '@zama-fhe/react-sdk';
+import type { ZamaSDKEvent } from '@zama-fhe/sdk';
+import { useMemo } from 'react';
+import type { Abi, Address, Hex } from 'viem';
+import { useConnection } from 'wagmi';
+import { waitForTransactionReceipt, writeContract } from 'wagmi/actions';
+import { ADDRESSES } from '../config/mode';
+import { runtimeAbi } from '../lib/abi';
+import type { Clear, CubraActions, OnStage } from '../data/types';
+import { zamaEvents } from './events';
+import { chainReads } from './reads';
+import { wagmiConfig } from './wagmi';
+
+function need(a: Address | undefined, name: string): Address {
+  if (!a) throw new Error(`No ${name} address yet. Waiting for contracts/exports.`);
+  return a;
+}
+
+/** Map SDK lifecycle events to the stages the UI shows, while `run` is in flight. */
+async function tracked<T>(on: OnStage, run: () => Promise<T>): Promise<T> {
+  const off = zamaEvents.on((e: ZamaSDKEvent) => {
+    switch (e.type) {
+      case 'encrypt:start':
+        return on('encrypting');
+      case 'encrypt:end':
+        return on('wallet');
+      case 'approveUnderlying:submitted':
+        return on('approve', { txHash: e.txHash });
+      case 'shield:submitted':
+      case 'wrap:submitted':
+      case 'transfer:submitted':
+      case 'unwrap:submitted':
+      case 'unshield:phase1_submitted':
+        return on('confirming', { txHash: e.txHash });
+      case 'unshield:phase2_started':
+        return on('proof');
+      case 'unshield:phase2_submitted':
+      case 'finalizeUnwrap:submitted':
+        return on('finalizing', { txHash: e.txHash });
+      case 'decrypt:start':
+        return on('decrypting');
+      default:
+        return undefined;
+    }
+  });
+  try {
+    const out = await run();
+    on('done');
+    return out;
+  } finally {
+    off();
+  }
+}
+
+/** Send one contract write and wait for its block, reporting the real stages. */
+async function send(
+  on: OnStage,
+  req: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[]; account: Address },
+): Promise<Hex> {
+  on('wallet');
+  const hash = await writeContract(wagmiConfig, req as never);
+  on('confirming', { txHash: hash });
+  const receipt = await waitForTransactionReceipt(wagmiConfig, { hash });
+  if (receipt.status !== 'success') throw new Error('The transaction reverted.');
+  return hash;
+}
+
+export function useChainActions(): CubraActions {
+  const sdk = useZamaSDK();
+  const { address } = useConnection();
+  const { mutateAsync: encryptAsync } = useEncrypt();
+  const cusdc = ADDRESSES.cusdc ?? '0x0000000000000000000000000000000000000000';
+  const { mutateAsync: shieldAsync } = useShield({ address: cusdc });
+  const { mutateAsync: unshieldAsync } = useUnshield(cusdc);
+  const { mutateAsync: transferAndCallAsync } = useConfidentialTransferAndCall({ address: cusdc });
+
+  return useMemo<CubraActions>(() => {
+    const me = () => {
+      if (!address) throw new Error('Connect a wallet first.');
+      return address;
+    };
+    const markets = () => need(ADDRESSES.markets, 'markets');
+    const vault = () => need(ADDRESSES.vault, 'vault');
+    const M = runtimeAbi.markets as Abi;
+    const call = (on: OnStage, functionName: string, args: readonly unknown[]) =>
+      send(on, { address: markets(), abi: M, functionName, args, account: me() }).then(() => on('done'));
+
+    return {
+      async mintUsdc(amount, on) {
+        await send(on, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc as Abi, functionName: 'mint', args: [me(), amount], account: me() });
+        on('done');
+      },
+      async shield(amount, on) {
+        me();
+        await tracked(on, () => {
+          on('wallet');
+          return shieldAsync({ amount });
+        });
+      },
+      async deposit(amount, on) {
+        me();
+        const contracts = [need(ADDRESSES.cusdc, 'cUSDC')];
+        // The SDK's balance pre-check decrypts the user's own cUSDC balance; only run it if a permit exists,
+        // so a deposit stays one wallet prompt. A short balance moves an encrypted 0, never a revert.
+        const skipBalanceCheck = !(await sdk.permits.hasPermit(contracts).catch(() => false));
+        await tracked(on, () => transferAndCallAsync({ to: vault(), amount, data: '0x', skipBalanceCheck }));
+      },
+      async withdraw(amount, on) {
+        on('encrypting');
+        const enc = await encryptAsync({ values: [{ type: 'euint64', value: amount }], contractAddress: vault(), userAddress: me() });
+        await send(on, { address: vault(), abi: runtimeAbi.vault as Abi, functionName: 'withdraw', args: [enc.encryptedValues[0], enc.inputProof], account: me() });
+        on('done');
+      },
+      async unshield(amount, on) {
+        me();
+        await tracked(on, () => {
+          on('encrypting');
+          return unshieldAsync({ amount });
+        });
+      },
+      async bet(id, isYes, amount, hideSide, on) {
+        on('encrypting');
+        if (hideSide) {
+          const enc = await encryptAsync({
+            values: [
+              { type: 'ebool', value: isYes },
+              { type: 'euint64', value: amount },
+            ],
+            contractAddress: markets(),
+            userAddress: me(),
+          });
+          await send(on, { address: markets(), abi: M, functionName: 'betHidden', args: [id, enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof], account: me() });
+        } else {
+          const enc = await encryptAsync({ values: [{ type: 'euint64', value: amount }], contractAddress: markets(), userAddress: me() });
+          await send(on, { address: markets(), abi: M, functionName: 'betPublic', args: [id, isYes, enc.encryptedValues[0], enc.inputProof], account: me() });
+        }
+        on('done');
+      },
+      claim: (id, on) => call(on, 'claim', [id]),
+      async createCommunity(q, category, closeTime, criteria, on) {
+        const bondToken = need(ADDRESSES.usdc, 'USDC');
+        const bond = (await chainReads.params()).creatorBond;
+        on('approve');
+        await send(on, { address: bondToken, abi: runtimeAbi.usdc as Abi, functionName: 'approve', args: [markets(), bond], account: me() });
+        await call(on, 'createCommunity', [q, category, BigInt(closeTime), criteria]);
+      },
+      createImported: (q, category, closeTime, sourceRef, on) => call(on, 'createImported', [q, category, BigInt(closeTime), sourceRef]),
+      proposeOutcome: (id, outcome, on) => call(on, 'proposeOutcome', [id, outcome]),
+      async challenge(id, on) {
+        const bond = (await chainReads.params()).challengeBond;
+        on('approve');
+        await send(on, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc as Abi, functionName: 'approve', args: [markets(), bond], account: me() });
+        await call(on, 'challenge', [id]);
+      },
+      finalize: (id, on) => call(on, 'finalize', [id]),
+      decideChallenge: (id, outcome, on) => call(on, 'decideChallenge', [id, outcome]),
+      resolve: (id, outcome, on) => call(on, 'resolve', [id, outcome]),
+      resolveOverdue: (id, outcome, on) => call(on, 'resolveOverdue', [id, outcome]),
+      requestMinimumCheck: (id, on) => call(on, 'requestMinimumCheck', [id]),
+      async finalizeMinimumCheck(id, on) {
+        const handle = await chainReads.minimumCheck(id);
+        on('proof');
+        const res = await sdk.decryption.decryptPublicValuesWithProof([handle]);
+        await call(on, 'finalizeMinimumCheck', [id, res.abiEncodedClearValues, res.decryptionProof]);
+      },
+      settleStep: (id, maxSteps, on) => call(on, 'settleStep', [id, maxSteps]),
+      async resetPrivate() {
+        me();
+        await sdk.permits.revokePermits();
+      },
+      async decrypt(items, on) {
+        me();
+        const contracts = [...new Set(items.map((i) => i.contract))];
+        const has = await sdk.permits.hasPermit(contracts).catch(() => false);
+        if (!has) {
+          on('permit');
+          // Scoped to Cubra's contracts, never a wildcard (CONFIDENTIALITY section 4).
+          const scope = [ADDRESSES.markets, ADDRESSES.vault, ADDRESSES.cusdc].filter(Boolean) as Address[];
+          await sdk.permits.grantPermit([...new Set([...scope, ...contracts])]);
+        }
+        on('decrypting');
+        const res = await sdk.decryption.decryptValues(items.map((i) => ({ encryptedValue: i.handle, contractAddress: i.contract })));
+        on('done');
+        const out: Record<Hex, Clear> = {};
+        for (const i of items) {
+          const v = res[i.handle];
+          out[i.handle] = typeof v === 'boolean' ? v : BigInt((v as bigint | string | number | undefined) ?? 0);
+        }
+        return out;
+      },
+    };
+  }, [address, sdk, encryptAsync, shieldAsync, unshieldAsync, transferAndCallAsync]);
+}
