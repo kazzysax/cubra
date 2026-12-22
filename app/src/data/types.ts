@@ -56,14 +56,42 @@ export interface Params {
   minBettors: number;
   minStake: bigint;
   settleStepsPerTx: number;
+  /** Seconds after the minimum check: a market still without a final outcome can then be cancelled (refunds). */
   resolutionTimeout: number;
+  /** Seconds after the outcome: a market whose settlement didn't finish can then be cancelled (refunds). */
+  settlementTimeout: number;
 }
 
-/** Community deadlines, unix seconds; 0 when not applicable. */
+/**
+ * Deadlines, unix seconds; 0 when not applicable. `voidableAfter` follows the state: the resolution timeout in
+ * AwaitingOutcome and Challenged, the settlement timeout in Resolved and Settling, 0 in every other state
+ * (Proposed included). `proposeBy` is set only for community markets whose minimum was met.
+ */
 export interface Deadlines {
   proposeBy: number;
   challengeUntil: number;
   voidableAfter: number;
+}
+
+/**
+ * Why a market was cancelled. All refunds are exact stakes.
+ * - minimum: the minimum rule wasn't met at close.
+ * - resolution: no final outcome within the resolution timeout of the minimum check.
+ * - settlement: the outcome was set, but settlement didn't finish within the settlement timeout.
+ * - timeout: one of the two timeouts, and this RPC can't tell which.
+ */
+export type VoidReason = 'minimum' | 'resolution' | 'settlement' | 'timeout';
+
+/** The vault's binding to its one markets contract (challenger C-01), read live for the Verify page. */
+export interface VaultBinding {
+  /** vault.markets(): the only contract that may debit or credit a Cubra balance. */
+  markets: Address;
+  /** vault.owner(): 0x0 once bound. */
+  owner: Address;
+  /** vault.pendingOwner() (Ownable2Step); undefined where the vault has no such view. */
+  pendingOwner?: Address;
+  /** markets.vault(): the markets contract's own vault, for the two-way check. */
+  marketsVault: Address;
 }
 
 /** Handles nobody may decrypt (pools, qualifying counters, multiplier). For the public ACL check. */
@@ -95,6 +123,11 @@ export type Stage =
   | 'finalizing' // the second transaction of a cash out: pays out the publicly decrypted amount
   | 'done';
 
+/** Stage note from `claim` when the position was already paid (by the keeper's claimFor, or another tab). */
+export const ALREADY_PAID = 'already-paid';
+/** Stage note from `bet` while it waits one block for a just-created market to open (L-02). */
+export const MARKET_OPENING = 'market-opening';
+
 export type OnStage = (stage: Stage, info?: { txHash?: Hex; note?: string }) => void;
 
 export interface CubraReads {
@@ -113,6 +146,14 @@ export interface CubraReads {
   /** Zama ACL: may `account` decrypt `handle`? (Verify page) */
   isAllowed(handle: Hex, account: Address): Promise<boolean>;
   isPublic(handle: Hex): Promise<boolean>;
+  /**
+   * Distinct addresses that bet in this market, from the contract's bettorCount(id) view (participation is public,
+   * the same fact as the Bet events). `null` when it can't be read (and in demo mode, which never invents counts).
+   */
+  bettorCount(id: bigint): Promise<number | null>;
+  /** Why a cancelled market was cancelled, from public data; null when this RPC can't tell. */
+  voidReason(m: Market): Promise<VoidReason | null>;
+  vaultBinding(): Promise<VaultBinding>;
 }
 
 export interface CubraActions {
@@ -122,6 +163,11 @@ export interface CubraActions {
   withdraw(amount: bigint, on: OnStage): Promise<void>;
   unshield(amount: bigint, on: OnStage): Promise<void>;
   bet(id: bigint, isYes: boolean, amount: bigint, hideSide: boolean, on: OnStage): Promise<void>;
+  /**
+   * Claim the connected account's payout or refund. Reads `claimed` first: the keeper claims for every position
+   * after settlement (claimFor), and `claim` reverts on a claimed position. Already claimed: no transaction, and
+   * the last stage carries the note ALREADY_PAID.
+   */
   claim(id: bigint, on: OnStage): Promise<void>;
   createCommunity(q: string, category: string, closeTime: number, criteria: string, on: OnStage): Promise<void>;
   createImported(q: string, category: string, closeTime: number, sourceRef: string, on: OnStage): Promise<void>;

@@ -20,6 +20,14 @@ export const CHAIN_ID = MODE === 'testnet' ? 97 : 31337;
 
 export const LOCAL_RPC = String(import.meta.env.VITE_LOCAL_RPC ?? 'http://127.0.0.1:8545');
 export const BSC_RPC = String(import.meta.env.VITE_BSC_RPC ?? 'https://bsc-testnet.bnbchain.org');
+/**
+ * Where to start reading public events, used only to tell why a market was cancelled (chain/reads.ts voidReason).
+ * The local node has every block; on testnet set VITE_LOGS_FROM_BLOCK to the markets contract's deploy block and use
+ * an RPC that serves eth_getLogs. Unset on testnet: the app tells what the views can, otherwise "Cancelled".
+ * (The few-bettors note no longer needs logs: it reads the contract's bettorCount(id) view.)
+ */
+const logsFrom = import.meta.env.VITE_LOGS_FROM_BLOCK as string | undefined;
+export const LOGS_FROM_BLOCK: bigint | undefined = logsFrom && /^\d+$/.test(logsFrom) ? BigInt(logsFrom) : MODE === 'local' ? 0n : undefined;
 
 /** The hackathon's own tokens on BSC testnet (SPEC section 0). Used when no deployments.97.json exists yet. */
 const BSC_TESTNET_TOKENS = {
@@ -105,5 +113,8 @@ export const CHAIN_NAME: Record<CubraMode, string> = {
 };
 export const ON_CHAIN = CHAIN_NAME[MODE];
 
-/** Decryption permits: scoped to Cubra contracts, short-lived (CONFIDENTIALITY section 4). Used by the SDK config. */
+/**
+ * Decryption permits: they name the Cubra contracts and cUSDC (chain/actions.ts) and last this many days. The SDK's
+ * transport key pair in IndexedDB is capped to the same lifetime (chain/zama.ts, CHALLENGE M-05).
+ */
 export const PERMIT_TTL_DAYS = 1;

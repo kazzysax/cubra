@@ -7,9 +7,11 @@ import { ADDRESSES, CONTRACTS_READY, IS_DEMO } from '../config/mode';
 import { DEMO_ACCOUNT, DEMO_MARKETS, demoReads, onDemoChange } from '../demo/store';
 import { useActions } from './actionsContext';
 import { demoConnection, remember, resetRevealedFor, useDemoConnected, useRevealed } from './session';
-import type { Clear, CubraActions, CubraReads, Market, OnStage, Sealed, Stage } from './types';
+import type { Clear, CubraActions, CubraReads, Market, OnStage, Position, Sealed, Stage } from './types';
 import { MarketState } from './types';
+import { runs, type RunMeta } from './runs';
 import { chainNow, setClockOffset } from '../lib/time';
+import { contractErrorName } from '../lib/errors';
 
 export const reads: CubraReads = IS_DEMO ? demoReads : chainReads;
 const READS_READY = IS_DEMO || CONTRACTS_READY;
@@ -77,6 +79,32 @@ export function useDeadlines(id: bigint | undefined, enabled = true) {
   });
 }
 
+/** Why a cancelled market was cancelled (public data only); null while unknown. */
+export function useVoidReason(m: Market | undefined) {
+  const voided = m?.state === MarketState.Voided;
+  return useQuery({
+    queryKey: ['cubra', 'void', m?.id.toString(), m?.settleDone],
+    queryFn: () => reads.voidReason(m as Market),
+    enabled: READS_READY && voided,
+    staleTime: Infinity,
+  });
+}
+
+/** The vault's binding (challenger C-01), read live. */
+export function useVaultBinding() {
+  return useQuery({ queryKey: ['cubra', 'binding'], queryFn: () => reads.vaultBinding(), enabled: READS_READY, refetchInterval: IS_DEMO ? false : 30_000 });
+}
+
+/** Distinct addresses that bet in a market (the bettorCount view); null when it can't be read (CHALLENGE M-01). */
+export function useBettorCount(id: bigint | undefined) {
+  return useQuery({
+    queryKey: ['cubra', 'bettors', id?.toString()],
+    queryFn: () => reads.bettorCount(id as bigint),
+    enabled: READS_READY && id !== undefined,
+    refetchInterval: IS_DEMO ? false : 15_000,
+  });
+}
+
 export function useMine() {
   const { address } = useMe();
   return useQuery({
@@ -90,6 +118,8 @@ export const positionQuery = (id: bigint | undefined, address: Address | undefin
   queryKey: ['cubra', 'position', id?.toString(), address],
   queryFn: () => reads.position(id as bigint, address as Address),
   enabled: READS_READY && id !== undefined && Boolean(address),
+  // The keeper's claimFor can pay a position in while the page is open: keep unclaimed ones fresh.
+  refetchInterval: (q: { state: { data?: Position } }) => (!IS_DEMO && q.state.data && !q.state.data.claimed ? 15_000 : false),
 });
 
 export function usePosition(id: bigint | undefined) {
@@ -148,11 +178,27 @@ export interface RunState {
 
 const IDLE: RunState = { stage: null, stages: [], at: {}, busy: false };
 
+/** Contract errors the app can name (the exported ABIs carry them, so viem decodes the revert). */
+const NAMED: Record<string, string> = {
+  CubraAlreadyClaimed: 'Already claimed: it’s in your Cubra balance, sealed.',
+  CubraTooEarly: 'Too early for this step. Nothing was taken.',
+  CubraBettingClosed: 'Betting has closed on this market. Nothing was taken.',
+  CubraDeadlinePassed: 'The deadline for this step has passed. Nothing was taken.',
+  CubraWrongState: 'The market moved on before this landed. Nothing was taken.',
+  CubraNoPosition: 'This wallet has no position in this market.',
+  CubraNotCreator: 'Only the market’s creator can do this. Nothing was taken.',
+  CubraNotOracle: 'Only the oracle can do this. Nothing was taken.',
+  OwnableUnauthorizedAccount: 'Only the team multisig can do this. Nothing was taken.',
+  CubraCreatorCannotChallenge: 'A creator can’t challenge their own outcome.',
+};
+
 /** Name the cause and the next step. Never blames the user; never red (the UI shows these in Frost). */
 export function friendlyError(e: unknown, stage?: Stage | null): string {
   const err = e as { shortMessage?: string; message?: string; name?: string; code?: number; details?: string };
   const msg = err?.shortMessage ?? err?.message ?? String(e);
   if (isDeclined(e)) return 'You declined in your wallet. Nothing was sent.';
+  const named = contractErrorName(e);
+  if (named && NAMED[named]) return NAMED[named];
   if (/insufficient funds/i.test(msg)) return 'Your wallet needs a little BNB for gas. Nothing was sent.';
   if (stage === 'encrypting') return 'Couldn’t seal this in your browser. Reload and try again.';
   if (stage === 'decrypting' || stage === 'permit') return 'Zama’s key network didn’t answer in time. Your values are still sealed and safe. Try again.';
@@ -171,21 +217,46 @@ export function isDeclined(e: unknown): boolean {
   return err?.code === 4001 || err?.cause?.code === 4001 || err?.name === 'UserRejectedRequestError' || err?.name === 'SigningRejectedError' || /user (rejected|denied)|rejected the request/i.test(msg);
 }
 
-/** Run one action, tracking its real stages, then refresh everything that might have changed. */
+interface Live {
+  meta: RunMeta | undefined;
+  stage: Stage | null;
+  txHash?: Hex;
+  busy: boolean;
+  /** Set once the run was handed to the toast registry. */
+  orphan: number | null;
+}
+
+/**
+ * Run one action, tracking its real stages, then refresh everything that might have changed.
+ * If the component unmounts mid-run, the run is handed to the toast registry (data/runs.ts), so its result or
+ * error still reaches the user (QUALITY_BAR 5.10). `meta` names it in that toast; without it only an error shows.
+ */
 export function useRun() {
   const qc = useQueryClient();
   const [state, setState] = useState<RunState>(IDLE);
   const mounted = useRef(true);
+  const live = useRef<Live>({ meta: undefined, stage: null, busy: false, orphan: null });
   useEffect(() => {
     mounted.current = true;
+    const l = live.current;
     return () => {
       mounted.current = false;
+      if (l.busy && l.orphan === null) l.orphan = runs.put({ meta: l.meta, stage: l.stage, busy: true, txHash: l.txHash });
     };
   }, []);
   const m = useMutation({
-    mutationFn: async (fn: (on: OnStage) => Promise<unknown>) => {
+    mutationFn: async ({ fn, meta }: { fn: (on: OnStage) => Promise<unknown>; meta?: RunMeta }) => {
+      const l = live.current;
+      l.meta = meta;
+      // The run may start after an immediate navigation already unmounted the component: hand it over now.
+      if (!mounted.current && l.orphan === null) l.orphan = runs.put({ meta, stage: null, busy: true });
       const on: OnStage = (stage, info) => {
-        if (!mounted.current) return;
+        l.stage = stage;
+        if (info?.txHash) l.txHash = info.txHash;
+        if (!mounted.current) {
+          if (l.orphan !== null) runs.update(l.orphan, { stage, txHash: l.txHash });
+          return;
+        }
         setState((s) => ({
           ...s,
           stage,
@@ -196,19 +267,39 @@ export function useRun() {
         }));
       };
       setState({ ...IDLE, busy: true, at: {} });
-      return fn(on);
-    },
-    onSuccess: () => {
-      if (mounted.current) setState((s) => ({ ...s, busy: false, stage: 'done', at: { ...s.at, done: Date.now() } }));
-      void qc.invalidateQueries({ queryKey: ['cubra'] });
-    },
-    onError: (e) => {
-      if (mounted.current) setState((s) => ({ ...s, busy: false, error: friendlyError(e, s.stage), declined: isDeclined(e) }));
-      void qc.invalidateQueries({ queryKey: ['cubra'] });
+      try {
+        const out = await fn(on);
+        l.busy = false;
+        if (mounted.current) setState((s) => ({ ...s, busy: false, stage: 'done', at: { ...s.at, done: Date.now() } }));
+        else if (l.orphan !== null) {
+          if (l.meta) runs.update(l.orphan, { busy: false, stage: 'done' });
+          else runs.dismiss(l.orphan);
+        }
+        return out;
+      } catch (e) {
+        l.busy = false;
+        const error = friendlyError(e, l.stage);
+        const declined = isDeclined(e);
+        if (mounted.current) setState((s) => ({ ...s, busy: false, error, declined }));
+        else if (l.orphan !== null) runs.update(l.orphan, { busy: false, error, declined });
+        throw e;
+      } finally {
+        void qc.invalidateQueries({ queryKey: ['cubra'] });
+      }
     },
   });
   const { mutateAsync } = m;
-  const run = useCallback((fn: (on: OnStage) => Promise<unknown>) => mutateAsync(fn).then(() => true, () => false), [mutateAsync]);
+  const run = useCallback(
+    (fn: (on: OnStage) => Promise<unknown>, meta?: RunMeta) => {
+      // Mark busy synchronously, in the click handler, so an unmount right after the click still hands the run over.
+      Object.assign(live.current, { meta, stage: null, txHash: undefined, busy: true, orphan: null });
+      return mutateAsync({ fn, meta }).then(
+        () => true,
+        () => false,
+      );
+    },
+    [mutateAsync],
+  );
   const reset = useCallback(() => setState(IDLE), []);
   return { ...state, run, reset };
 }

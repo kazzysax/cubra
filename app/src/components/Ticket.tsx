@@ -2,19 +2,20 @@
  * The ticket: "Take a position". Side picker, Hide my side (on by default), amount, the gold
  * "Place sealed position", the live "The public sees" line, and the real steps while it runs.
  */
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useConnection, useSwitchChain } from 'wagmi';
 import { CHAIN_ID, explorerTx, IS_DEMO, MODE, MODE_LABEL, ON_CHAIN } from '../config/mode';
+import { isFirstEncryption, usePrefetchEncryption } from '../config/zamaWorker';
 import { useActions } from '../data/actionsContext';
-import { useBalances, useMe, useParams, useReveal, useRun, valueOf } from '../data/hooks';
+import { useBalances, useBettorCount, useMe, useParams, useReveal, useRun, valueOf } from '../data/hooks';
 import { openConnect } from '../data/ui';
-import type { Market } from '../data/types';
+import { MARKET_OPENING, type Market } from '../data/types';
 import { formatAmount, parseAmount, shortAddress } from '../lib/format';
-import { SIDE_HIDDEN_SHORT, SIDE_SHOWN_SHORT } from '../lib/privacy';
+import { FEW_BETTORS, FEW_BETTORS_NOTE, SIDE_HIDDEN_SHORT, SIDE_SHOWN_SHORT, SMALL_MARKET_NOTE } from '../lib/privacy';
 import { busyLabel } from '../lib/stages';
 import { Icon } from './Icon';
-import { Dots, SealedAmount, SealingText, SealedTag } from './Sealed';
+import { Dots, SEAL_HOLD_MS, SealedAmount, SealingText, SealedTag } from './Sealed';
 import { EclProg, OkLine, Steps } from './Steps';
 import { Switch } from './Switch';
 
@@ -22,13 +23,18 @@ export type Side = 'yes' | 'no' | null;
 
 const NO_WALLET_HINT = {
   demo: 'No side is picked for you. The demo wallet uses sample funds; nothing is sent to a chain.',
-  local: 'No side is picked for you. Use a Hardhat test account, or any EVM wallet on the local node.',
+  local: 'Connect a Hardhat test account, or any wallet on the local node, to take a position.',
   testnet: 'No side is picked for you. Cubra works with any EVM wallet on BSC testnet.',
 } as const;
 
-const PLAN = (hide: boolean) =>
+const PLAN = (hide: boolean, loading = false) =>
   [
-    { stage: 'encrypting', label: hide ? 'Seal side and amount' : 'Seal the amount', done: hide ? 'Side and amount sealed' : 'Amount sealed' },
+    {
+      stage: 'encrypting',
+      // The first encryption of a page load also starts Zama's encryption worker (testnet only).
+      label: loading ? 'Loading encryption, once per browser' : hide ? 'Seal side and amount' : 'Seal the amount',
+      done: hide ? 'Side and amount sealed' : 'Amount sealed',
+    },
     { stage: 'wallet', label: 'Confirm in your wallet', done: 'Confirmed in your wallet' },
     { stage: 'confirming', label: `Recorded on ${ON_CHAIN}` },
   ] as const;
@@ -56,10 +62,21 @@ export function Ticket({
   const bal = useBalances();
   const rev = useReveal();
   const run = useRun();
+  const bettors = useBettorCount(market.id);
   const [text, setText] = useState('');
   const [sealedText, setSealedText] = useState('');
   const [placedHide, setPlacedHide] = useState(hide);
+  const [loadingEnc, setLoadingEnc] = useState(false);
+  // CRITIQUE-01 M1: keep the sealing view on screen until the seal animation finishes, even on a fast chain.
+  const [hold, setHold] = useState(false);
+  useEffect(() => {
+    if (!hold) return;
+    const t = setTimeout(() => setHold(false), SEAL_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [hold]);
   const pick = useRef<HTMLDivElement>(null);
+  // QUALITY_BAR 11: the encryption worker loads on intent, when a connected wallet has this ticket open.
+  usePrefetchEncryption(me.isConnected);
 
   const amount = parseAmount(text);
   const vaultHandle = bal.data?.vault.handle;
@@ -67,8 +84,9 @@ export function Ticket({
   const minStake = params.data?.minStake ?? 1_000_000n;
   const fee = params.data ? params.data.feeBps / 100 : undefined;
   const wrongNet = !IS_DEMO && me.isConnected && conn.chainId !== CHAIN_ID;
-  const sealing = run.busy || run.stage === 'done';
-  const done = run.stage === 'done' && !run.busy && !run.error;
+  const sealing = run.busy || run.stage === 'done' || (hold && !run.error);
+  const done = run.stage === 'done' && !run.busy && !run.error && !hold;
+  const loading = loadingEnc && run.stage === 'encrypting';
 
   const onPickKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -86,7 +104,15 @@ export function Ticket({
     if (!side || !amount || amount === 0n) return;
     setSealedText(formatAmount(amount));
     setPlacedHide(hide);
-    void run.run((on) => actions.bet(market.id, side === 'yes', amount, hide, on));
+    setLoadingEnc(MODE === 'testnet' && isFirstEncryption());
+    setHold(true);
+    void run.run((on) => actions.bet(market.id, side === 'yes', amount, hide, on), {
+      title: 'Your sealed position',
+      success: 'Position sealed',
+      failure: 'Your position wasn’t placed',
+      to: `/market/${market.id}`,
+      toLabel: 'View market',
+    });
   };
 
   if (done) {
@@ -125,11 +151,16 @@ export function Ticket({
   const under = amount !== undefined && amount > 0n && amount < minStake;
   const noFunds = balance === 0n;
 
+  // L-02: the run waited for a just-created market's first block (chain/actions.ts whenOpen); the error is calm.
+  const opening = run.note === MARKET_OPENING;
   let gold: { label: string; onClick?: () => void; to?: string; disabled?: boolean; busy?: boolean };
   if (!me.isConnected) gold = { label: 'Connect wallet', onClick: openConnect };
   else if (wrongNet) gold = { label: `Switch to ${MODE_LABEL[MODE]}`, onClick: () => switchChain({ chainId: CHAIN_ID }), busy: switching };
   else if (noFunds) gold = { label: 'Add funds privately', to: '/money' };
-  else if (run.busy) gold = { label: busyLabel(run.stage, 'Encrypting your position'), busy: true };
+  else if (run.busy && opening) gold = { label: 'Market opens in a moment', busy: true };
+  else if (run.busy) gold = { label: loading ? 'Loading encryption' : busyLabel(run.stage, 'Encrypting your position'), busy: true };
+  // The sealing view is up before the run reports its first stage, and stays a moment after it ends (the hold).
+  else if (sealing) gold = run.stage === 'done' ? { label: 'Position sealed', disabled: true } : { label: loadingEnc ? 'Loading encryption' : 'Encrypting your position', busy: true };
   else if (!side) gold = { label: 'Pick Yes or No', disabled: true };
   else if (!amount) gold = { label: 'Enter an amount', disabled: true };
   else if (!ready) gold = { label: 'Loading encryption', disabled: true };
@@ -144,8 +175,12 @@ export function Ticket({
         </div>
       )}
       {run.error && (
-        <OkLine ok={false} title={run.declined ? 'You declined in your wallet' : 'Your position wasn’t placed'}>
-          {run.declined ? 'Nothing was sent. Your amount was never readable outside this browser.' : run.error}
+        <OkLine ok={false} title={run.declined ? 'You declined in your wallet' : opening ? 'Market opens in a moment' : 'Your position wasn’t placed'}>
+          {run.declined
+            ? 'Nothing was sent. Your amount was never readable outside this browser.'
+            : opening
+              ? 'Betting starts one block after a market is created. Try again in a few seconds. Nothing was sent.'
+              : run.error}
         </OkLine>
       )}
       <div className="side-pick" role="radiogroup" aria-label="Side" ref={pick} onKeyDown={onPickKey}>
@@ -157,7 +192,7 @@ export function Ticket({
             role="radio"
             aria-checked={side === s}
             tabIndex={side === s || (side === null && s === 'yes') ? 0 : -1}
-            disabled={run.busy}
+            disabled={sealing}
             onClick={() => setSide(s)}
           >
             <Icon name="check" />
@@ -170,7 +205,7 @@ export function Ticket({
           <b id="hide-l">Hide my side</b>
           <small aria-live="polite">{hide ? SIDE_HIDDEN_SHORT : SIDE_SHOWN_SHORT}</small>
         </div>
-        <Switch checked={hide} onChange={setHide} labelledBy="hide-l" disabled={run.busy} />
+        <Switch checked={hide} onChange={setHide} labelledBy="hide-l" disabled={sealing} />
       </div>
       <div className={sealing ? 'amt sealing-on' : 'amt'}>
         <div className="row">
@@ -249,6 +284,13 @@ export function Ticket({
         </p>
       )}
       {noFunds && !run.busy && <p className="hint">Your Cubra balance is 0. Add funds privately first, then come back.</p>}
+      {/* CHALLENGE M-01: participation is public, so say plainly when a market is small enough to deduce from. */}
+      {!sealing && (bettors.data === null || (bettors.data !== undefined && bettors.data < FEW_BETTORS)) && (
+        <p className="hint few">
+          <Icon name="info" />
+          {bettors.data === null ? SMALL_MARKET_NOTE : FEW_BETTORS_NOTE}
+        </p>
+      )}
       <div className="sumrows">
         <div className="r">
           <span>Your payout</span>
@@ -272,7 +314,7 @@ export function Ticket({
           {gold.label}
         </button>
       )}
-      {run.busy && <Steps run={run} plan={PLAN(hide)} />}
+      {sealing && <Steps run={run} plan={PLAN(placedHide, loading)} />}
       {run.busy && run.stage === 'wallet' && (
         <div className="walletprompt">
           <span className="mono">What your wallet will show</span>

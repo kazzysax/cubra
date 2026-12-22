@@ -119,7 +119,21 @@ export function MarketsPage() {
             <Icon name="search" />
             <span className="sr">Search markets</span>
             <input ref={search} type="search" placeholder="Search markets" value={q} onChange={(e) => setQ(e.target.value)} />
-            <kbd aria-hidden="true">/</kbd>
+            {q ? (
+              <button
+                type="button"
+                className="clr"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQ('');
+                  search.current?.focus();
+                }}
+              >
+                <Icon name="x" />
+              </button>
+            ) : (
+              <kbd aria-hidden="true">/</kbd>
+            )}
           </label>
           <label className="select">
             <span className="steel only-d">Sort</span>
@@ -150,7 +164,9 @@ export function MarketsPage() {
         </div>
         {!markets.isLoading && markets.isSuccess && list.length === 0 && (
           <Empty
-            title={ofKind.length === 0 ? (tab === 'community' ? 'No community markets yet' : 'No markets yet') : 'Nothing matches'}
+            title={
+              ofKind.length === 0 ? (tab === 'community' ? 'No community markets yet' : 'No markets yet') : needle ? `No markets match “${q.trim()}”` : 'Nothing matches'
+            }
             action={
               ofKind.length === 0 ? (
                 tab === 'community' ? (
@@ -167,7 +183,7 @@ export function MarketsPage() {
                     set('cat', null);
                   }}
                 >
-                  Clear filters
+                  {needle ? 'Clear search' : 'Clear filters'}
                 </button>
               )
             }

@@ -15,7 +15,7 @@ import { CONTRACTS_READY, IS_DEMO, ON_CHAIN } from '../config/mode';
 import { useActions } from '../data/actionsContext';
 import { phaseOf, useDeadlines, useMarkets, useMe, useParams, useRun, type Phase } from '../data/hooks';
 import { MarketKind, type Market } from '../data/types';
-import { formatAmount, formatClose, shortAddress } from '../lib/format';
+import { duration, formatAmount, formatClose, shortAddress } from '../lib/format';
 import { BONDS_PUBLIC } from '../lib/privacy';
 import { busyLabel, TX_STEPS } from '../lib/stages';
 import { countdown, useNow } from '../lib/time';
@@ -53,28 +53,8 @@ export default function ResolvePage() {
         {BONDS_PUBLIC} The creator proposes; anyone can challenge within the window; the team multisig decides challenges.
       </p>
 
-      <h2 className="t-h sect">Community markets</h2>
-      {community.length ? (
-        <div className="rs-list">
-          {community.map((m) => (
-            <ResolveRow key={String(m.id)} m={m} now={now} focus={String(m.id) === focus} />
-          ))}
-        </div>
-      ) : (
-        !markets.isLoading && <p className="steel rs-empty">No community market is waiting for an outcome.</p>
-      )}
-
-      <h2 className="t-h sect">Imported markets</h2>
-      {imported.length ? (
-        <div className="rs-list">
-          {imported.map((m) => (
-            <ResolveRow key={String(m.id)} m={m} now={now} focus={String(m.id) === focus} />
-          ))}
-        </div>
-      ) : (
-        !markets.isLoading && <p className="steel rs-empty">No imported market is waiting for the oracle.</p>
-      )}
-      {!markets.isLoading && list.length === 0 && (
+      {/* CRITIQUE-01 m9: with nothing waiting, one empty state and no section headers. */}
+      {!markets.isLoading && list.length === 0 ? (
         <Empty
           title="Nothing to resolve"
           action={
@@ -85,6 +65,30 @@ export default function ResolvePage() {
         >
           Markets show here after they close and the minimum is met.
         </Empty>
+      ) : (
+        <>
+          <h2 className="t-h sect">Community markets</h2>
+          {community.length ? (
+            <div className="rs-list">
+              {community.map((m) => (
+                <ResolveRow key={String(m.id)} m={m} now={now} focus={String(m.id) === focus} />
+              ))}
+            </div>
+          ) : (
+            !markets.isLoading && <p className="steel rs-empty">No community market is waiting for an outcome.</p>
+          )}
+
+          <h2 className="t-h sect">Imported markets</h2>
+          {imported.length ? (
+            <div className="rs-list">
+              {imported.map((m) => (
+                <ResolveRow key={String(m.id)} m={m} now={now} focus={String(m.id) === focus} />
+              ))}
+            </div>
+          ) : (
+            !markets.isLoading && <p className="steel rs-empty">No imported market is waiting for the oracle.</p>
+          )}
+        </>
       )}
     </div>
   );
@@ -101,12 +105,22 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
   const d = dl.data;
   const mine = me.address?.toLowerCase() === m.creator.toLowerCase();
   const community = m.kind === MarketKind.Community;
-  const go = (f: Parameters<typeof run.run>[0]) => void run.run(f);
+  const go = (f: Parameters<typeof run.run>[0]) =>
+    void run.run(f, { title: 'Your resolution step', success: 'Resolution step recorded', to: `/resolve?id=${m.id}`, toLabel: 'Open resolution' });
   const ok = run.stage === 'done' && !run.error && !run.busy;
 
   let line: ReactNode;
   const acts: { label: string; f: Parameters<typeof run.run>[0]; bond?: boolean }[] = [];
-  if (phase === 'awaiting') {
+  // voidableAfter is the resolution timeout here (Awaiting, Challenged); it is 0 while Proposed, so not read then.
+  const timedOut = (phase === 'awaiting' || phase === 'challenged') && Boolean(d && d.voidableAfter > 0 && now > d.voidableAfter);
+  const limit = p ? duration(p.resolutionTimeout) : '30 days';
+  if (timedOut) {
+    line =
+      phase === 'challenged'
+        ? `The challenge wasn’t decided within ${limit} of the minimum check. Anyone can cancel the market: everyone gets their exact stake back, and the creator gets both bonds.`
+        : `No outcome came within ${limit} of the minimum check. Anyone can cancel the market: everyone gets their exact stake back.`;
+    acts.push({ label: 'Cancel with refunds', f: (on) => actions.finalize(m.id, on) });
+  } else if (phase === 'awaiting') {
     if (community) {
       const overdue = d?.proposeBy && now > d.proposeBy;
       line = overdue
@@ -129,7 +143,9 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
       acts.push({ label: `Challenge for ${formatAmount(p?.challengeBond ?? 10_000_000n)} USDC`, f: (on) => actions.challenge(m.id, on), bond: true });
     if (!open) acts.push({ label: 'Finalize the outcome', f: (on) => actions.finalize(m.id, on) });
   } else if (phase === 'challenged') {
-    line = 'Challenged. The team multisig decides; the side that loses the dispute loses its bond.';
+    line = `Challenged. The team multisig decides; the side that loses the dispute loses its bond.${
+      d?.voidableAfter ? ` Not decided by ${formatClose(d.voidableAfter)}: the market can be cancelled with refunds, and the creator gets both bonds.` : ''
+    }`;
   } else {
     line = 'Not waiting for an outcome.';
   }

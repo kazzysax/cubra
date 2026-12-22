@@ -5,17 +5,18 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { Dots, SealedAmount, SealedTag, WhoTag } from '../components/Sealed';
+import { Dots, SEAL_HOLD_MS, SealedAmount, SealedTag, SealingText, WhoTag } from '../components/Sealed';
 import { Empty, NotDeployed } from '../components/States';
 import { OkLine, Steps, type StepDef } from '../components/Steps';
-import { CONTRACTS_READY, IS_DEMO, ON_CHAIN } from '../config/mode';
+import { CONTRACTS_READY, IS_DEMO, MODE, ON_CHAIN } from '../config/mode';
+import { isFirstEncryption, usePrefetchEncryption } from '../config/zamaWorker';
 import { useActions } from '../data/actionsContext';
 import { useBalances, useMe, useReveal, useRun, valueOf } from '../data/hooks';
 import { forget } from '../data/session';
 import { openConnect } from '../data/ui';
 import type { OnStage, Sealed } from '../data/types';
 import { formatAmount, parseAmount } from '../lib/format';
-import { TIMING_TIP } from '../lib/privacy';
+import { CASH_OUT_TIP, TIMING_TIP } from '../lib/privacy';
 import { busyLabel, TX_STEPS } from '../lib/stages';
 
 const TEST_MINT = 100_000_000n; // 100 USDC: the testnet mock mints small amounts
@@ -45,6 +46,8 @@ export default function MoneyPage() {
   const mint = useRun();
   const { hash } = useLocation();
   const b = bal.data;
+  // QUALITY_BAR 11: Money with a connected wallet is an intent to encrypt; warm the worker (testnet only).
+  usePrefetchEncryption(me.isConnected);
 
   useEffect(() => {
     if (!hash) return;
@@ -69,7 +72,9 @@ export default function MoneyPage() {
           id="get"
           disabled={mint.busy || !ready}
           aria-busy={mint.busy || undefined}
-          onClick={() => void mint.run((on) => actions.mintUsdc(TEST_MINT, on))}
+          onClick={() =>
+            void mint.run((on) => actions.mintUsdc(TEST_MINT, on), { title: 'Test USDC', success: 'Test USDC received', to: '/money', toLabel: 'Open Money' })
+          }
         >
           {mint.busy ? busyLabel(mint.stage) : `Get ${formatAmount(TEST_MINT).replace(/\.00$/, '')} test USDC`}
         </button>
@@ -188,6 +193,7 @@ export default function MoneyPage() {
             unit="USDC"
             label="Shield"
             plan={PLANS.shield}
+            toast={{ title: 'Shielding USDC', success: 'Shielded into cUSDC', to: '/money#add' }}
             done="Shielded. It’s now cUSDC in your wallet, sealed."
             check={(a) => (usdc !== undefined && a > usdc ? 'That’s more than the USDC in your wallet.' : undefined)}
             act={(a, on) => actions.shield(a, on)}
@@ -211,6 +217,8 @@ export default function MoneyPage() {
             label="Deposit"
             gold
             plan={PLANS.deposit}
+            seal
+            toast={{ title: 'Your private deposit', success: 'Deposited into Cubra', to: '/money#add' }}
             done="Deposited. Your Cubra balance is ready to bet, sealed."
             check={(a) => (cusdc !== undefined && a > cusdc ? 'That’s more than your cUSDC. It would go through as 0.' : undefined)}
             act={(a, on) => actions.deposit(a, on)}
@@ -246,6 +254,8 @@ export default function MoneyPage() {
             unit="cUSDC"
             label="Withdraw"
             plan={PLANS.withdraw}
+            seal
+            toast={{ title: 'Your withdrawal', success: 'Withdrawn to cUSDC', to: '/money#out' }}
             done="Withdrawn. It’s cUSDC in your wallet, still sealed."
             check={(a) => (vault !== undefined && a > vault ? 'That’s more than your Cubra balance. It would go through as 0.' : undefined)}
             act={(a, on) => actions.withdraw(a, on)}
@@ -266,11 +276,16 @@ export default function MoneyPage() {
             unit="cUSDC"
             label="Unshield"
             plan={PLANS.unshield}
+            toast={{ title: 'Unshielding cUSDC', success: 'Unshielded into USDC', to: '/money#out' }}
             done="Unshielded. Public USDC is in your wallet."
             check={(a) => (cusdc !== undefined && a > cusdc ? 'That’s more than your cUSDC.' : undefined)}
             act={(a, on) => actions.unshield(a, on)}
             ready={ready}
           />
+          <p className="hint tip">
+            <Icon name="info" />
+            {CASH_OUT_TIP}
+          </p>
         </section>
       </div>
     </div>
@@ -288,6 +303,8 @@ function MoneyStep({
   label,
   gold,
   plan,
+  seal,
+  toast,
   done,
   check,
   act,
@@ -303,6 +320,10 @@ function MoneyStep({
   label: string;
   gold?: boolean;
   plan: readonly StepDef[];
+  /** Encrypted in the browser like a bet: the amount seals on screen (QUALITY_BAR 8.4). */
+  seal?: boolean;
+  /** How this run reads in a toast if the user leaves the page mid-way (QUALITY_BAR 5.10). */
+  toast: { title: string; success: string; to: string };
   done: string;
   check: (amount: bigint) => string | undefined;
   act: (amount: bigint, on: OnStage) => Promise<void>;
@@ -316,10 +337,25 @@ function MoneyStep({
   const bad = text !== '' && amount === undefined;
   const warn = bad ? 'Use a number with up to 6 decimals.' : amount ? check(amount) : undefined;
   const ok = run.stage === 'done' && !run.error && !run.busy;
+  const [hold, setHold] = useState(false);
+  const [loadingEnc, setLoadingEnc] = useState(false);
+  useEffect(() => {
+    if (!hold) return;
+    const t = setTimeout(() => setHold(false), SEAL_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [hold]);
+  const encrypts = plan.some((p) => p.stage === 'encrypting');
+  const sealView = Boolean(seal) && sent !== undefined && (run.busy || hold) && !run.error;
+  const loading = loadingEnc && run.stage === 'encrypting';
+  const steps = loading ? plan.map((p) => (p.stage === 'encrypting' ? { ...p, label: 'Loading encryption, once per browser' } : p)) : plan;
   const go = () => {
     if (!amount) return;
     setSent(amount);
-    void run.run((on) => act(amount, on)).then((fine) => fine && setText(''));
+    setLoadingEnc(encrypts && MODE === 'testnet' && isFirstEncryption());
+    if (seal) {
+      setHold(true);
+    }
+    void run.run((on) => act(amount, on), { ...toast, failure: 'That didn’t go through', toLabel: 'Open Money' }).then((fine) => fine && setText(''));
   };
   return (
     <div className="mstep">
@@ -337,28 +373,38 @@ function MoneyStep({
           <label className="sr" htmlFor={id}>
             {title}, amount in {unit}
           </label>
-          <div className="min">
-            <input
-              id={id}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={text}
-              disabled={run.busy}
-              aria-invalid={bad || undefined}
-              onChange={(e) => setText(e.target.value.replace(/[^0-9.,]/g, ''))}
-            />
-            <span className="u">{unit}</span>
-            <button
-              type="button"
-              className="mx"
-              aria-disabled={max === undefined}
-              title={max === undefined ? maxHint : undefined}
-              onClick={() => max !== undefined && setText(formatAmount(max).replace(/,/g, ''))}
-            >
-              Max
-            </button>
-          </div>
+          {sealView && sent !== undefined ? (
+            <div className="min sealing-on" aria-label={`${title}: amount sealed in this browser`} role="group">
+              <span className="seal-v">
+                <SealingText text={formatAmount(sent)} size="sm" />
+              </span>
+              <SealedTag>Sealed in this browser</SealedTag>
+              <span className="u">{unit}</span>
+            </div>
+          ) : (
+            <div className="min">
+              <input
+                id={id}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                value={text}
+                disabled={run.busy}
+                aria-invalid={bad || undefined}
+                onChange={(e) => setText(e.target.value.replace(/[^0-9.,]/g, ''))}
+              />
+              <span className="u">{unit}</span>
+              <button
+                type="button"
+                className="mx"
+                aria-disabled={max === undefined}
+                title={max === undefined ? maxHint : undefined}
+                onClick={() => max !== undefined && setText(formatAmount(max).replace(/,/g, ''))}
+              >
+                Max
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className={gold ? 'btn btn-gold' : 'btn btn-ghost'}
@@ -366,7 +412,7 @@ function MoneyStep({
             aria-busy={run.busy || undefined}
             onClick={run.busy ? undefined : go}
           >
-            {run.busy ? busyLabel(run.stage, 'Sealing') : label}
+            {run.busy ? (loading ? 'Loading encryption' : busyLabel(run.stage, 'Sealing')) : label}
           </button>
         </div>
         <p className="who-line">{who(run.busy || ok ? sent : amount)}</p>
@@ -376,13 +422,13 @@ function MoneyStep({
             {warn}
           </p>
         )}
-        {(run.busy || run.error) && <Steps run={run} plan={plan} />}
+        {(run.busy || run.error) && <Steps run={run} plan={steps} />}
         {run.error && (
           <OkLine ok={false} title={run.declined ? 'You declined in your wallet' : 'That didn’t go through'}>
             {run.declined ? 'Nothing was sent.' : run.error}
           </OkLine>
         )}
-        {ok && <OkLine ok title={done} />}
+        {ok && !hold && <OkLine ok title={done} />}
       </div>
     </div>
   );

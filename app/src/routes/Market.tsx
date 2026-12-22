@@ -12,6 +12,7 @@ import { Empty, ErrorState, PageLoading } from '../components/States';
 import { OkLine, Steps } from '../components/Steps';
 import { Ticket, type Side } from '../components/Ticket';
 import { WhoCanSeePanel } from '../components/WhoCanSee';
+import { PERMIT_NOTE_FOR } from '../lib/privacy';
 import { useActions } from '../data/actionsContext';
 import {
   MARKETS_ADDRESS,
@@ -26,11 +27,12 @@ import {
   usePosition,
   useReveal,
   useRun,
+  useVoidReason,
   valueOf,
   type Phase,
 } from '../data/hooks';
 import { forget } from '../data/session';
-import { MarketKind, MarketState, type Market, type Sealed } from '../data/types';
+import { ALREADY_PAID, MarketKind, MarketState, type Market, type Sealed, type VoidReason } from '../data/types';
 import { duration, formatAmount, formatClose, formatDate, shortAddress } from '../lib/format';
 import { MOBILE, useMedia } from '../lib/media';
 import { busyLabel, TX_STEPS } from '../lib/stages';
@@ -50,6 +52,32 @@ const PHASE_TAG: Record<Phase, string> = {
   voided: 'Cancelled, refunds open',
 };
 
+/** The status tag of a cancelled market, by why it was cancelled (same calm styling for all). */
+const VOID_TAG: Record<VoidReason, string> = {
+  minimum: 'Minimum not met, refunds',
+  resolution: 'No outcome in time, refunds',
+  settlement: 'No outcome in time, refunds',
+  timeout: 'No outcome in time, refunds',
+};
+
+/** One sentence on why a market was cancelled. `days` are the contract's timeouts, read from its views. */
+function voidLine(why: VoidReason | null, p?: { resolutionTimeout: number; settlementTimeout: number }): string {
+  const res = p ? duration(p.resolutionTimeout) : '30 days';
+  const set = p ? duration(p.settlementTimeout) : '30 days';
+  switch (why) {
+    case 'minimum':
+      return 'The minimum wasn’t met. Nothing was revealed.';
+    case 'resolution':
+      return `No outcome came within ${res} of the minimum check.`;
+    case 'settlement':
+      return `The outcome was set, but settlement didn’t finish within ${set}.`;
+    case 'timeout':
+      return 'No final outcome came in time.';
+    default:
+      return 'This market was cancelled.';
+  }
+}
+
 const Word = ({ yes }: { yes: boolean }) => <span className={yes ? 'y' : 'n'}>{yes ? 'Yes' : 'No'}</span>;
 
 export default function MarketPage() {
@@ -65,6 +93,7 @@ export default function MarketPage() {
   const [openAcc, setOpenAcc] = useState(() => !matchMedia(MOBILE).matches);
   const [openRules, setOpenRules] = useState(() => !matchMedia(MOBILE).matches);
   const now = useNow();
+  const why = useVoidReason(q.data).data ?? null;
 
   if (id === undefined) return <NotFound />;
   if (q.isLoading) return <PageLoading />;
@@ -104,7 +133,7 @@ export default function MarketPage() {
               <div className="mmeta">
                 <span className="tag status-tag">
                   <span className="sdot" aria-hidden="true" />
-                  {PHASE_TAG[phase]}
+                  {phase === 'voided' && why ? VOID_TAG[why] : PHASE_TAG[phase]}
                 </span>
                 <span>
                   <Icon name="clock" />
@@ -118,26 +147,26 @@ export default function MarketPage() {
             </div>
           </div>
 
-          <SealedVault />
+          <SealedVault phase={phase} why={why} />
 
           <section className="panel" aria-labelledby="tlh">
             <h2 className="sr" id="tlh">
               Timeline
             </h2>
-            <Timeline m={m} phase={phase} />
+            <Timeline m={m} phase={phase} why={why} />
           </section>
 
           <Rules m={m} open={openRules} onToggle={setOpenRules} />
           <WhoCanSeePanel hide={hide} open={openAcc} onToggle={setOpenAcc} />
         </div>
 
-        <aside className="mp-side" aria-label="Take a position">
+        <aside className="mp-side" id="side" tabIndex={-1} aria-label={bettable ? 'Take a position' : 'Market status'}>
           {bettable && !mobile && (
-            <div className="ticket desk" id="ticket">
+            <div className="ticket desk">
               <Ticket market={m} side={side} setSide={setSide} hide={hide} setHide={setHide} />
             </div>
           )}
-          {!bettable && <StatusCard m={m} phase={phase} now={now} />}
+          {!bettable && <StatusCard m={m} phase={phase} now={now} why={why} />}
           <PositionCard m={m} />
         </aside>
       </div>
@@ -186,25 +215,47 @@ function NotFound() {
   );
 }
 
-/** Where a price chart would be: the pool is sealed, for everyone. */
-function SealedVault() {
+/** Where a price chart would be: the pool is sealed, for everyone. The copy follows the market's phase. */
+function SealedVault({ phase, why }: { phase: Phase; why: VoidReason | null }) {
   const params = useParams();
   const minBettors = params.data?.minBettors ?? 3;
   const minStake = params.data ? formatAmount(params.data.minStake).replace(/\.00$/, '') : '1';
+  let last: string;
+  let rule: string | null;
+  if (phase === 'open' || phase === 'closing') {
+    last = 'Bet what you believe.';
+    rule = `Runs only with ${minBettors} or more bettors on each side, each with at least ${minStake} cUSDC. If not, everyone is refunded and nothing is revealed.`;
+  } else if (phase === 'closed' || phase === 'checking') {
+    last = 'Betting is over. The pools stay sealed.';
+    rule = `Checking privately for ${minBettors} or more bettors on each side. If not, everyone is refunded and nothing is revealed.`;
+  } else if (phase === 'voided') {
+    last =
+      why === 'minimum'
+        ? 'The minimum wasn’t met. Everyone gets their stake back; nothing was revealed.'
+        : why
+          ? 'No outcome came in time. Everyone gets their exact stake back. The pools stay sealed.'
+          : 'Cancelled. Everyone gets their exact stake back. The pools stay sealed.';
+    rule = null;
+  } else if (phase === 'settled') {
+    last = 'Settled on sealed pools. The pools stay sealed, for good.';
+    rule = null;
+  } else {
+    last = 'Betting is over. The pools stay sealed.';
+    rule = `Minimum met: ${minBettors} or more on each side.`;
+  }
   return (
     <section className="vault" aria-labelledby="vh">
       <Field pitch={0.55} light={[0.7, 5]} horizon={0.18} ice={false} />
       <div className="vault-top">
         <div>
           <h2 id="vh">The pool is sealed.</h2>
-          <p>Nobody can see the pool sizes or the odds: not the Cubra team, not the oracle, not even after settlement. Bet what you believe.</p>
-          <p className="minrule">
-            <Icon name="info" />
-            <span>
-              Runs only with {minBettors} or more bettors on each side, each with at least {minStake} cUSDC. If not, everyone is refunded and nothing is
-              revealed.
-            </span>
-          </p>
+          <p>Nobody can see the pool sizes or the odds: not the Cubra team, not the oracle, not even after settlement. {last}</p>
+          {rule && (
+            <p className="minrule">
+              <Icon name="info" />
+              <span>{rule}</span>
+            </p>
+          )}
         </div>
       </div>
       <div className="pools">
@@ -226,22 +277,26 @@ function SealedVault() {
 
 type TlState = 'done' | 'now' | 'todo';
 
-function Timeline({ m, phase }: { m: Market; phase: Phase }) {
-  const dl = useDeadlines(m.id);
+function Timeline({ m, phase, why }: { m: Market; phase: Phase; why: VoidReason | null }) {
   const order: Phase[] = ['open', 'closing', 'closed', 'checking', 'awaiting', 'proposed', 'challenged', 'resolved', 'settling', 'settled'];
   const at = order.indexOf(phase);
   const st = (from: Phase[], doneAfter: Phase): TlState => (from.includes(phase) ? 'now' : at > order.indexOf(doneAfter) ? 'done' : 'todo');
   const community = m.kind === MarketKind.Community;
   let steps: { b: string; small: ReactNode; s: TlState }[];
   if (phase === 'voided') {
-    const afterCheck = (dl.data?.voidableAfter ?? 0) > 0;
+    const cause: { b: string; small: string } =
+      why === 'minimum'
+        ? { b: 'Minimum not met', small: 'Nothing revealed' }
+        : why === 'settlement'
+          ? { b: 'No outcome in time', small: 'Settlement didn’t finish' }
+          : why
+            ? { b: 'No outcome in time', small: 'Cancelled after the timeout' }
+            : { b: 'Cancelled', small: 'Refunds for everyone' };
     steps = [
       { b: 'Created', small: formatDate(m.createdAt), s: 'done' },
       { b: 'Betting closed', small: formatDate(m.closeTime), s: 'done' },
-      afterCheck
-        ? { b: 'No outcome in time', small: 'Cancelled after the timeout', s: 'done' }
-        : { b: 'Minimum not met', small: 'Nothing revealed', s: 'done' },
-      { b: 'Refunds open', small: 'Claim your stake back', s: 'now' },
+      { ...cause, s: 'done' },
+      { b: 'Refunds open', small: 'Exact stakes, sealed', s: 'now' },
     ];
   } else {
     steps = [
@@ -337,19 +392,20 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
           <p className="steel">
             Community market by <span className="mono">{shortAddress(m.creator)}</span>. The creator proposes the outcome
             {p ? ` within ${duration(p.creatorDeadline)} of the minimum check` : ''}. Anyone can challenge it
-            {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the team multisig decides challenges. Bonds
-            are public. <Link className="link" to={`/resolve?id=${m.id}`}>Resolution</Link>
+            {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the team multisig decides challenges, and
+            the side it agrees with gets both bonds. If a challenge is still undecided {p ? duration(p.resolutionTimeout) : '30 days'} after the minimum check, the
+            market can be cancelled with refunds, and the creator gets both bonds. Bonds are public. <Link className="link" to={`/resolve?id=${m.id}`}>Resolution</Link>
           </p>
         ) : (
           <p className="steel">Imported from a public market. The Cubra oracle (the team multisig) posts the result. It can’t see any position.</p>
         )}
         {r.url && (
           <p className="src">
+            {/* QUALITY_BAR 12 (v1.1): the plain host, lowercase, in Steel, inside the link so a screen reader hears where it goes. */}
             <a className="quiet-link" href={r.url} target="_blank" rel="noreferrer noopener" title={r.url}>
-              Source market
+              Source market<span className="steel"> · {hostOf(r.url)}</span>
               <Icon name="ext" className="inl" />
             </a>
-            <span className="steel"> · {hostOf(r.url)}</span>
           </p>
         )}
       </div>
@@ -382,6 +438,9 @@ function PositionCard({ m }: { m: Market }) {
   const voided = m.state === MarketState.Voided;
   const canClaim = (settled || voided) && !p.claimed;
   const publicSide = p.publicYes || p.publicNo;
+  // The keeper claims for every position (claimFor), so it can be paid in before this click lands: then no tx.
+  const claimDone = claim.stage === 'done' && !claim.error;
+  const alreadyPaid = claimDone && claim.note === ALREADY_PAID;
 
   let sideCell: ReactNode;
   if (yes !== undefined && no !== undefined && (yes > 0n || no > 0n)) {
@@ -433,33 +492,46 @@ function PositionCard({ m }: { m: Market }) {
       {p.claimed && (
         <PosRow
           k={voided ? 'Refund' : 'Payout'}
-          v={pay !== undefined ? <RevealText text={formatAmount(pay)} animate /> : <Dots label="Sealed. Only you can reveal it." />}
+          v={pay !== undefined ? <RevealText text={formatAmount(pay)} animate /> : <Dots label="Paid and sealed. Ready to reveal, only you can." />}
           unit={pay !== undefined}
         />
       )}
+      {p.claimed && pay === undefined && !claimDone && (
+        <p className="t-cap pos-note">Paid to your Cubra balance, sealed. Ready to reveal.</p>
+      )}
       {rev.error && <p className="hint">{rev.error}</p>}
       {rev.busy && rev.stage === 'permit' && (
-        <p className="hint">The permit lets this browser read your own Cubra values. It covers Cubra only and expires in {PERMIT_TTL_DAYS === 1 ? '1 day' : `${PERMIT_TTL_DAYS} days`}. It can’t move funds.</p>
+        <p className="hint">{PERMIT_NOTE_FOR(PERMIT_TTL_DAYS)}</p>
       )}
-      {(canClaim || (claim.stage === 'done' && !claim.error)) && (
+      {(canClaim || claimDone) && (
         <div className="pos-claim">
-          {claim.stage === 'done' && !claim.error ? (
-            <OkLine ok title={voided ? 'Refund claimed' : 'Payout claimed'}>
-              Added to your Cubra balance, sealed. Only you can open it.
+          {claimDone ? (
+            <OkLine ok title="Paid to your Cubra balance">
+              {alreadyPaid ? 'It was claimed for you first, so nothing was sent. ' : 'Sealed. '}
+              {pay === undefined ? 'Reveal it above; only you can.' : 'Only you can open it.'}
             </OkLine>
           ) : (
             <>
               <p className="t-cap">
-                {voided
-                  ? 'Your stake comes back to your Cubra balance, sealed.'
-                  : 'Claim adds your payout to your Cubra balance, sealed. Only you will see the amount.'}
+                Not paid yet. {voided ? 'Claim returns your exact stake to your Cubra balance, sealed.' : 'Claim adds your payout to your Cubra balance, sealed. Only you will see the amount.'}
               </p>
               <button
                 type="button"
                 className="btn btn-gold block"
                 aria-busy={claim.busy || undefined}
                 disabled={!ready}
-                onClick={claim.busy ? undefined : () => void claim.run((on) => actions.claim(m.id, on))}
+                onClick={
+                  claim.busy
+                    ? undefined
+                    : () =>
+                        void claim.run((on) => actions.claim(m.id, on), {
+                          title: voided ? 'Your refund' : 'Your payout',
+                          success: 'Paid to your Cubra balance',
+                          failure: 'The claim didn’t go through',
+                          to: `/market/${m.id}`,
+                          toLabel: 'View market',
+                        })
+                }
               >
                 {claim.busy ? busyLabel(claim.stage) : voided ? 'Claim refund' : 'Claim payout'}
               </button>
@@ -486,7 +558,7 @@ function PosRow({ k, v, unit }: { k: string; v: ReactNode; unit?: boolean }) {
 }
 
 /** When betting is over: where the market stands, and the public steps anyone can run. */
-function StatusCard({ m, phase, now }: { m: Market; phase: Phase; now: number }) {
+function StatusCard({ m, phase, now, why }: { m: Market; phase: Phase; now: number; why: VoidReason | null }) {
   const { actions, ready } = useActions();
   const params = useParams();
   const dl = useDeadlines(m.id);
@@ -494,7 +566,15 @@ function StatusCard({ m, phase, now }: { m: Market; phase: Phase; now: number })
   const community = m.kind === MarketKind.Community;
   const steps = params.data?.settleStepsPerTx || 16;
   const d = dl.data;
-  const canFinalize = (phase === 'proposed' && d && d.challengeUntil > 0 && now > d.challengeUntil) || (d && d.voidableAfter > 0 && now > d.voidableAfter && (phase === 'awaiting' || phase === 'challenged'));
+  const go = (title: string, success: string, fn: Parameters<typeof r.run>[0]) => () =>
+    void r.run(fn, { title, success, to: `/market/${m.id}`, toLabel: 'View market' });
+  const windowOver = phase === 'proposed' && Boolean(d && d.challengeUntil > 0 && now > d.challengeUntil);
+  // voidableAfter follows the state: the resolution timeout (Awaiting, Challenged), the settlement timeout
+  // (Resolved, Settling), and 0 elsewhere, Proposed included, so it is read only in those four phases.
+  const timedOut =
+    (phase === 'awaiting' || phase === 'challenged' || phase === 'resolved' || phase === 'settling') && Boolean(d && d.voidableAfter > 0 && now > d.voidableAfter);
+  const pr = params.data;
+  const refundsNote = 'Anyone can now cancel it: everyone gets their exact stake back, sealed.';
 
   let title: string;
   let line: ReactNode;
@@ -504,25 +584,32 @@ function StatusCard({ m, phase, now }: { m: Market; phase: Phase; now: number })
     case 'closed':
       title = 'Betting closed';
       line = 'Next: the minimum check, run on sealed counters. Anyone can start it.';
-      action = { label: 'Start the minimum check', run: () => void r.run((on) => actions.requestMinimumCheck(m.id, on)) };
+      action = { label: 'Start the minimum check', run: go('Starting the minimum check', 'Minimum check started', (on) => actions.requestMinimumCheck(m.id, on)) };
       break;
     case 'checking':
       title = 'Checking the minimum';
       line = 'Only one bit is made public: minimum met or not met. Anyone can finish the check with its proof.';
-      action = { label: 'Finish the minimum check', run: () => void r.run((on) => actions.finalizeMinimumCheck(m.id, on)) };
+      action = { label: 'Finish the minimum check', run: go('Finishing the minimum check', 'Minimum check finished', (on) => actions.finalizeMinimumCheck(m.id, on)) };
       break;
     case 'awaiting':
       title = 'Waiting for the outcome';
-      line = community
-        ? `The creator proposes the outcome${d?.proposeBy ? ` by ${formatClose(d.proposeBy)}` : ''}.`
-        : 'The Cubra oracle (the team multisig) posts the result. It can’t see any position.';
+      line = timedOut
+        ? `No outcome came within ${pr ? duration(pr.resolutionTimeout) : '30 days'} of the minimum check. ${refundsNote}`
+        : community
+          ? `The creator proposes the outcome${d?.proposeBy ? ` by ${formatClose(d.proposeBy)}` : ''}.`
+          : 'The Cubra oracle (the team multisig) posts the result. It can’t see any position.';
       if (community) link = { to: `/resolve?id=${m.id}`, label: 'Open resolution' };
       break;
     case 'proposed':
       title = 'Outcome proposed';
       line = (
         <>
-          The creator proposed <Word yes={m.outcome} />.{' '}
+          The creator{' '}
+          <span className="who-in">
+            <Identicon address={m.creator} size={16} />
+            <span className="mono">{shortAddress(m.creator)}</span>
+          </span>{' '}
+          proposed <Word yes={m.outcome} />.{' '}
           {d?.challengeUntil && now < d.challengeUntil ? `Anyone can challenge for ${countdown(d.challengeUntil, now)} more.` : 'The challenge window is over.'}
         </>
       );
@@ -530,42 +617,50 @@ function StatusCard({ m, phase, now }: { m: Market; phase: Phase; now: number })
       break;
     case 'challenged':
       title = 'Challenged';
-      line = 'The team multisig decides the outcome. The loser of the dispute loses its bond.';
+      line = timedOut
+        ? `The challenge wasn’t decided within ${pr ? duration(pr.resolutionTimeout) : '30 days'} of the minimum check. ${refundsNote} The creator gets both bonds.`
+        : `The team multisig decides the outcome. The loser of the dispute loses its bond.${d?.voidableAfter ? ` If it isn’t decided by ${formatClose(d.voidableAfter)}, the market can be cancelled with refunds and the creator gets both bonds.` : ''}`;
       link = { to: `/resolve?id=${m.id}`, label: 'Open resolution' };
       break;
     case 'resolved':
     case 'settling':
       title = phase === 'resolved' ? 'Resolved' : `Settling, step ${m.settleDone} of ${m.settleTotal}`;
-      line = (
+      line = timedOut ? (
+        <>
+          Resolved <Word yes={m.outcome} />, but settlement didn’t finish within {pr ? duration(pr.settlementTimeout) : '30 days'}. {refundsNote}
+        </>
+      ) : (
         <>
           Resolved <Word yes={m.outcome} />. Settlement divides on the sealed pools, a few steps per transaction. Anyone can run them; they reveal nothing.
         </>
       );
-      action = { label: 'Run settlement steps', run: () => void r.run((on) => actions.settleStep(m.id, steps, on)) };
+      action = { label: 'Run settlement steps', run: go('Running settlement steps', 'Settlement steps recorded', (on) => actions.settleStep(m.id, steps, on)) };
       break;
     case 'settled':
       title = 'Payouts open';
       line = (
         <>
-          Resolved <Word yes={m.outcome} />. The pools stay sealed, for good. Winners claim their sealed payout.
+          Resolved <Word yes={m.outcome} />. The pools stay sealed, for good. Payouts go to each bettor’s Cubra balance, sealed. The keeper pays everyone; you
+          can also claim your own.
         </>
       );
       break;
     case 'voided':
-      title = 'Cancelled, refunds open';
-      line = 'Nothing was revealed. Everyone can claim their stake back, sealed.';
+      title = why && why !== 'minimum' ? 'No outcome in time, refunds' : 'Cancelled, refunds open';
+      line = `${voidLine(why, pr)} Everyone gets their exact stake back, sealed${why === 'minimum' ? '' : '. The pools stay sealed'}.`;
       break;
     default:
       title = '';
       line = '';
   }
-  if (canFinalize) action = { label: 'Finalize the outcome', run: () => void r.run((on) => actions.finalize(m.id, on)) };
+  if (windowOver) action = { label: 'Finalize the outcome', run: go('Finalizing the outcome', 'Outcome finalized', (on) => actions.finalize(m.id, on)) };
+  // The keeper does this too; finalize() voids a timed-out market, so every bettor can take their stake back.
+  if (timedOut) action = { label: 'Cancel with refunds', run: go('Cancelling with refunds', 'Cancelled, refunds open', (on) => actions.finalize(m.id, on)) };
 
   return (
     <div className="ticket status">
       <div className="th">
         <h2 className="t-h">{title}</h2>
-        {community && <Identicon address={m.creator} />}
       </div>
       <p className="st-line">{line}</p>
       {action && (

@@ -27,6 +27,8 @@ const SCREENS = [
   { name: 'market-proposed', path: '/market/15', connect: true },
   { name: 'market-disconnected', path: '/market/2' },
   { name: 'market-voided', path: '/market/11', connect: true },
+  { name: 'market-voided-timeout', path: '/market/17', connect: true },
+  { name: 'market-challenged', path: '/market/16', connect: true },
   { name: 'portfolio', path: '/portfolio', connect: true },
   { name: 'money', path: '/money', connect: true },
   { name: 'create', path: '/create', connect: true },

@@ -62,9 +62,12 @@ export const SIDE_SHOWN = 'Your side will appear in the bet’s public event and
 export const SIDE_HIDDEN_SHORT = 'Only you can see which side you took.';
 export const SIDE_SHOWN_SHORT = 'Everyone will see your side. Your amount stays sealed.';
 
-/** CONFIDENTIALITY §3, failed bets. */
+/**
+ * CONFIDENTIALITY §3, failed bets. CHALLENGE M-05: "costs the same gas" is not measured yet (on the local mock an
+ * over-balance bet costs less gas), so the app says only what the contract guarantees: no revert, same events.
+ */
 export const FAILED_BET =
-  'If your Cubra balance is too small, the bet becomes an encrypted 0. It looks exactly like a real bet and costs the same gas, so it reveals nothing about your balance.';
+  'If your Cubra balance is too small, the bet becomes an encrypted 0. It doesn’t revert and emits the same events as a real bet. Equal gas is not measured on BSC testnet yet; on the local test node the gas differs.';
 
 /** CONFIDENTIALITY §3, settlement. */
 export const SETTLEMENT = [
@@ -80,6 +83,13 @@ export const MINIMUM_RULE =
   'At least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data. If not met at close, the market is cancelled and everyone is refunded, with nothing revealed.';
 export const NEAR_MINIMUM =
   'Small markets are the weak spot: someone holding every other stake could work out yours from their own payouts. Large markets are the real protection.';
+/**
+ * CONFIDENTIALITY §4, very few bettors and puppet accounts (CHALLENGE M-01). Shown in the ticket while fewer than
+ * FEW_BETTORS distinct wallets have bet (participation is public), or as the general note when the app can't count.
+ */
+export const FEW_BETTORS = 10;
+export const FEW_BETTORS_NOTE = 'Few wallets have bet here so far. With so few bettors, your side or stake may be worked out from payouts.';
+export const SMALL_MARKET_NOTE = 'In a market with few bettors, your side or stake may be worked out from payouts.';
 
 /** CONFIDENTIALITY §4, trust assumption. */
 export const ORACLE_TRUST =
@@ -88,7 +98,16 @@ export const ORACLE_TRUST =
 /** CONFIDENTIALITY §1, user decryption. */
 export const USER_DECRYPTION =
   'You sign a short-lived permit in the app. Zama’s key service re-encrypts the value to a key only this browser holds. Nobody else sees the clear value.';
-export const PERMIT_SCOPE = 'Permits are scoped to Cubra contracts and short-lived. They reset when you switch account or network.';
+/**
+ * CHALLENGE M-05: the permit names the Cubra contracts and Zama's cUSDC token (chain/actions.ts), and the SDK's
+ * decryption key in this browser is capped at the same lifetime (`transportKeyPairTTL`, chain/zama.ts).
+ */
+export const permitLife = (days: number) => (days === 1 ? '1 day' : `${days} days`);
+export const PERMIT_SCOPE_FOR = (days: number) =>
+  `Permits cover the Cubra contracts and your cUSDC, nothing else. The permit and the decryption key it uses in this browser last ${permitLife(days)}. They reset when you switch account or network.`;
+/** The one-line permit note shown while the wallet asks for the signature. */
+export const PERMIT_NOTE_FOR = (days: number) =>
+  `The permit lets this browser read your own Cubra and cUSDC values. It covers nothing else and expires in ${permitLife(days)}. It can’t move funds.`;
 
 /** CONFIDENTIALITY §3 and §4: what the public sees for each money action. */
 export const MONEY_PUBLIC = {
@@ -100,6 +119,9 @@ export const MONEY_PUBLIC = {
 } as const;
 export const TIMING_TIP =
   'Timing between shield, deposit and bet can link amounts. Shield ahead of time, and don’t bet the exact amount you just shielded.';
+/** CONFIDENTIALITY §4 timing row, for Cash out (CHALLENGE L-03): the unshield amount is public. */
+export const CASH_OUT_TIP =
+  'The unshield amount is public. Don’t unshield the exact amount you just withdrew, and wait a while between the two, or the withdrawal amount can be linked.';
 
 /** CONFIDENTIALITY §3, balances. */
 export const BALANCE_NEVER_PUBLIC = 'Your cUSDC and Cubra balances are encrypted. Only you can decrypt them, and they are never made public.';
@@ -110,6 +132,15 @@ export const BONDS_PUBLIC = 'Creator and challenger bonds are plain USDC, fixed 
 /** CONFIDENTIALITY §1, the KMS. */
 export const KMS_THRESHOLD =
   'Zama’s key service is a threshold network: by Zama’s design, no single operator, and not the Cubra team, holds the decryption key.';
+
+/**
+ * Challenger C-01, fixed (docs/interfaces/CHANGES.md, 2026-12-22; wording from the coordinator): the vault is
+ * bound once to CubraMarkets and has no owner. Shown only next to the live checks on the Verify page that back it.
+ */
+export const VAULT_BINDING_INTRO =
+  'Your Cubra balance lives in CubraVault. These checks read both contracts now: the vault should be bound to this CubraMarkets, and have no owner.';
+export const VAULT_BINDING_WHY =
+  'Why it matters: binding works once, and it gave up the vault’s ownership in the same transaction. So no one, the Cubra team included, can add another contract with access to balances. Besides your own deposits and withdrawals, only CubraMarkets can debit or credit a Cubra balance, for bets, payouts and refunds.';
 
 /** CONFIDENTIALITY §7 rule 4. */
 export const ONLY_PUBLIC_VALUE = 'The only value ever made public is each market’s “minimum met” bit, at close.';

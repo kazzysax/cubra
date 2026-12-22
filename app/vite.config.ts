@@ -7,10 +7,14 @@ import { defineConfig, type Plugin } from 'vite';
 const require = createRequire(import.meta.url);
 
 /**
- * Zama's browser encryption runs in a Web Worker (`encrypt.worker.js`, self-contained, WASM inlined).
- * In a build, Vite bundles it from the SDK's own `new Worker(new URL('./encrypt.worker.js', import.meta.url))`.
- * In dev, dependency pre-bundling breaks that relative URL, so we serve the worker from a fixed path and the
- * app passes it to `web({ offloadWorker })` in dev only (src/chain/zama.ts).
+ * Zama's browser encryption runs in a Web Worker (`encrypt.worker.js`, self-contained, WASM inlined as base64).
+ * The app owns the worker's URL and passes it to `web({ offloadWorker })` (src/chain/zama.ts), so it can prefetch
+ * it on intent (QUALITY_BAR 11, CRITIQUE-01 M5). The URL comes from `virtual:cubra-zama-worker`:
+ * - dev: the SDK file is served as-is from a fixed path (dependency pre-bundling breaks the SDK's relative URL);
+ * - testnet build: the SDK file is emitted unchanged as a hashed asset (`assets/encrypt.worker-[hash].js`), so
+ *   anyone can check it byte for byte against the published `@zama-fhe/sdk` (sha256 in STATUS.md).
+ * Other builds (demo, local node) never encrypt with FHE in the browser and export an empty URL.
+ * The SDK file itself is never modified.
  */
 function zamaWorker(): Plugin {
   const sdkDir = dirname(require.resolve('@zama-fhe/sdk'));
@@ -18,8 +22,24 @@ function zamaWorker(): Plugin {
   const workerPath = candidates.find((p) => existsSync(p));
   if (!workerPath) throw new Error(`Zama encrypt.worker.js not found near ${sdkDir}`);
   const route = '/zama/encrypt.worker.js';
+  const id = 'virtual:cubra-zama-worker';
+  let serve = false;
+  let testnet = false;
   return {
     name: 'cubra-zama-worker',
+    configResolved(config) {
+      serve = config.command === 'serve';
+      testnet = config.env.VITE_CUBRA_MODE === 'testnet';
+    },
+    resolveId(source) {
+      return source === id ? `\0${id}` : undefined;
+    },
+    load(resolved) {
+      if (resolved !== `\0${id}`) return undefined;
+      if (serve) return `export default ${JSON.stringify(route)};`;
+      if (!testnet) return `export default '';`;
+      return `import url from ${JSON.stringify(`${workerPath}?url`)};\nexport default url;`;
+    },
     configureServer(server) {
       server.middlewares.use(route, (_req, res) => {
         res.setHeader('Content-Type', 'text/javascript');

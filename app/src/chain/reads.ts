@@ -1,11 +1,13 @@
 /**
- * Reads from contract views only. The public BNB testnet RPC refuses eth_getLogs, so nothing here uses logs.
+ * Reads from contract views. The one exception is `voidReason`, which reads public events (MinimumCheckFinalized,
+ * Resolved) where the RPC serves logs (local node, or a configured start block on testnet: the public BNB testnet
+ * RPC refuses eth_getLogs) and otherwise falls back to what the views can tell.
  */
 import { zeroAddress, zeroHash, type Address, type Hex } from 'viem';
 import { getBlock, readContract } from 'wagmi/actions';
-import { ADDRESSES } from '../config/mode';
+import { ADDRESSES, LOGS_FROM_BLOCK } from '../config/mode';
 import { aclAbi, runtimeAbi } from '../lib/abi';
-import type { CubraReads, Deadlines, Market, MarketKind, MarketState, Params, Position, SealedHandles } from '../data/types';
+import { MarketKind as Kind, type CubraReads, type Deadlines, type Market, type MarketKind, type MarketState, type Params, type Position, type SealedHandles } from '../data/types';
 import { wagmiConfig } from './wagmi';
 
 const PAGE = 50n;
@@ -109,9 +111,9 @@ export const chainReads: CubraReads = {
   async params(): Promise<Params> {
     const r = <F extends 'oracle' | 'bondToken' | 'creatorBond' | 'challengeBond' | 'challengeWindow' | 'creatorDeadline' | 'feeBps'>(functionName: F) =>
       readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName });
-    const o = <F extends 'minBettors' | 'minStake' | 'settleStepsPerTx' | 'resolutionTimeout'>(functionName: F, fallback: bigint) =>
+    const o = <F extends 'minBettors' | 'minStake' | 'settleStepsPerTx' | 'resolutionTimeout' | 'settlementTimeout'>(functionName: F, fallback: bigint) =>
       opt(readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName }) as Promise<number | bigint>, fallback as number | bigint);
-    const [oracle, bondToken, creatorBond, challengeBond, challengeWindow, creatorDeadline, feeBps, minBettors, minStake, steps, timeout] =
+    const [oracle, bondToken, creatorBond, challengeBond, challengeWindow, creatorDeadline, feeBps, minBettors, minStake, steps, timeout, settleTimeout] =
       await Promise.all([
         r('oracle'),
         r('bondToken'),
@@ -124,6 +126,7 @@ export const chainReads: CubraReads = {
         o('minStake', 1_000_000n),
         o('settleStepsPerTx', 0n),
         o('resolutionTimeout', 30n * 86400n),
+        o('settlementTimeout', 30n * 86400n),
       ]);
     const admin = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'owner' }).catch(() => zeroAddress);
     return {
@@ -139,6 +142,7 @@ export const chainReads: CubraReads = {
       minStake: BigInt(minStake),
       settleStepsPerTx: Number(steps),
       resolutionTimeout: Number(timeout),
+      settlementTimeout: Number(settleTimeout),
     };
   },
   async minimumCheck(id) {
@@ -166,6 +170,37 @@ export const chainReads: CubraReads = {
   async isPublic(handle) {
     if (handle === zeroHash) return false;
     return readContract(wagmiConfig, { address: ADDRESSES.acl, abi: aclAbi, functionName: 'isAllowedForDecryption', args: [handle] });
+  },
+  async bettorCount(id) {
+    // The contract's own count of distinct addresses that bet (the same public fact as the Bet events), so the
+    // few-bettors note needs no logs and works on the public testnet RPC. null if the read fails.
+    const n = await opt(readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'bettorCount', args: [id] }), undefined);
+    return n === undefined ? null : Number(n);
+  },
+  async voidReason(m) {
+    // Settlement steps ran, so the outcome was set: the settlement timeout cancelled it.
+    if (m.settleDone > 0) return 'settlement';
+    if (LOGS_FROM_BLOCK !== undefined) {
+      const { voidFacts } = await import('./logs');
+      const f = await voidFacts(markets(), m.id, LOGS_FROM_BLOCK);
+      if (f) return !f.met ? 'minimum' : f.resolved ? 'settlement' : 'resolution';
+    }
+    // Views only: a community market's creator deadline exists only once the minimum was met.
+    if (m.kind === Kind.Community) {
+      const d = await this.deadlines(m.id);
+      return d.proposeBy > 0 ? 'timeout' : 'minimum';
+    }
+    return null;
+  },
+  async vaultBinding() {
+    const v = vault();
+    const [bound, owner, pendingOwner, marketsVault] = await Promise.all([
+      readContract(wagmiConfig, { address: v, abi: runtimeAbi.vault, functionName: 'markets' }),
+      readContract(wagmiConfig, { address: v, abi: runtimeAbi.vault, functionName: 'owner' }),
+      opt(readContract(wagmiConfig, { address: v, abi: runtimeAbi.vault, functionName: 'pendingOwner' }), undefined),
+      readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'vault' }),
+    ]);
+    return { markets: bound, owner, pendingOwner, marketsVault };
   },
 };
 

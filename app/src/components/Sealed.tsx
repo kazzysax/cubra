@@ -153,28 +153,34 @@ export function PublicSees({ rows, note }: { rows: { k: string; v: ReactNode }[]
  * The seal: the moment encryption starts, the typed amount turns into ice dots, right to left, in 600 ms.
  * It shows the encryption happening where it happens: in this browser.
  */
-export function SealingText({ text, size = 'mid' }: { text: string; size?: 'big' | 'mid' }) {
-  const [frame, setFrame] = useState<string | null>(() => (reducedMotion() ? null : text));
+/** The seal animation's length (QUALITY_BAR 8.4) plus a frame: the sealing view stays up at least this long. */
+export const SEAL_HOLD_MS = 650;
+
+export function SealingText({ text, size = 'mid' }: { text: string; size?: 'big' | 'mid' | 'sm' }) {
+  // QUALITY_BAR 8.4 (v1.1): the typed characters stay as typed on the left; from the right end each one becomes
+  // one ice dot in its place, so the width never changes and no digit appears that the user didn't type.
+  const [n, setN] = useState<number | null>(() => (reducedMotion() ? null : text.length));
   useEffect(() => {
     if (reducedMotion()) return;
     let raf = 0;
     const t0 = performance.now();
     const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / 600);
-      const n = Math.ceil((1 - k) * text.length);
+      // The first frame's timestamp can be a little earlier than t0: clamp, or the count would exceed the text.
+      const k = Math.min(1, Math.max(0, (t - t0) / 600));
       if (k < 1) {
-        setFrame(text.slice(0, n) + scrambled(text.slice(n, Math.min(text.length, n + 3))));
+        setN(Math.ceil((1 - k) * text.length));
         raf = requestAnimationFrame(step);
-      } else setFrame(null);
+      } else setN(null);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [text]);
-  if (frame !== null)
+  if (n !== null)
     return (
-      <span className="sealing num" aria-hidden="true">
-        {frame}
+      <span className={size === 'sm' ? 'sealing sm num' : 'sealing num'} aria-hidden="true">
+        <span className="kept">{text.slice(0, n)}</span>
+        <span className="scr">{'\u2022'.repeat(Math.max(0, text.length - n))}</span>
       </span>
     );
-  return <Dots size={size} label="Sealed in this browser" />;
+  return <Dots size={size === 'sm' ? undefined : size} label="Sealed in this browser" />;
 }

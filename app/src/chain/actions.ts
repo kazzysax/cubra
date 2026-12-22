@@ -18,10 +18,11 @@ import type { ZamaSDKEvent } from '@zama-fhe/sdk';
 import { useMemo } from 'react';
 import type { Abi, Address, Hex } from 'viem';
 import { useConnection } from 'wagmi';
-import { waitForTransactionReceipt, writeContract } from 'wagmi/actions';
+import { getBlockNumber, simulateContract, waitForTransactionReceipt, writeContract } from 'wagmi/actions';
 import { ADDRESSES } from '../config/mode';
 import { runtimeAbi } from '../lib/abi';
-import type { Clear, CubraActions, OnStage } from '../data/types';
+import { contractErrorName } from '../lib/errors';
+import { ALREADY_PAID, MARKET_OPENING, type Clear, type CubraActions, type OnStage } from '../data/types';
 import { zamaEvents } from './events';
 import { chainReads } from './reads';
 import { wagmiConfig } from './wagmi';
@@ -78,6 +79,36 @@ async function send(
   const receipt = await waitForTransactionReceipt(wagmiConfig, { hash });
   if (receipt.status !== 'success') throw new Error('The transaction reverted.');
   return hash;
+}
+
+/** Resolve true once the chain has a block after `after`, false after `ms`. */
+async function nextBlock(after: bigint, ms: number): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 700));
+    if ((await getBlockNumber(wagmiConfig).catch(() => after)) > after) return true;
+  }
+  return false;
+}
+
+/**
+ * Challenger L-02: a bet in the market's creation block reverts CubraTooEarly, and a wallet estimates on `latest`,
+ * so a creator betting right after creating would see a failure. Simulate first; if it's that, wait for the next
+ * block (up to a few seconds) and go on. Still too early: a calm error, nothing sent.
+ */
+async function whenOpen(on: OnStage, req: { address: Address; abi: Abi; functionName: string; args: readonly unknown[]; account: Address }) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      await simulateContract(wagmiConfig, req as never);
+      return;
+    } catch (e) {
+      if (contractErrorName(e) !== 'CubraTooEarly') return; // anything else: let the wallet report it as usual
+      on('wallet', { note: MARKET_OPENING });
+      const at = await getBlockNumber(wagmiConfig);
+      if (i === 1 || !(await nextBlock(at, 8_000))) break;
+    }
+  }
+  throw new Error('Market opens in a moment. Betting starts one block after a market is created; try again in a few seconds. Nothing was sent.');
 }
 
 export function useChainActions(): CubraActions {
@@ -144,14 +175,30 @@ export function useChainActions(): CubraActions {
             contractAddress: markets(),
             userAddress: me(),
           });
-          await send(on, { address: markets(), abi: M, functionName: 'betHidden', args: [id, enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof], account: me() });
+          const req = { address: markets(), abi: M, functionName: 'betHidden', args: [id, enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof], account: me() };
+          await whenOpen(on, req);
+          await send(on, req);
         } else {
           const enc = await encryptAsync({ values: [{ type: 'euint64', value: amount }], contractAddress: markets(), userAddress: me() });
-          await send(on, { address: markets(), abi: M, functionName: 'betPublic', args: [id, isYes, enc.encryptedValues[0], enc.inputProof], account: me() });
+          const req = { address: markets(), abi: M, functionName: 'betPublic', args: [id, isYes, enc.encryptedValues[0], enc.inputProof], account: me() };
+          await whenOpen(on, req);
+          await send(on, req);
         }
         on('done');
       },
-      claim: (id, on) => call(on, 'claim', [id]),
+      async claim(id, on) {
+        // The keeper claims for every position after settlement (claimFor), and claim() reverts on a claimed
+        // position: read first, and send nothing if it's already paid in.
+        const paid = async () => (await chainReads.position(id, me())).claimed;
+        if (await paid()) return on('done', { note: ALREADY_PAID });
+        try {
+          await call(on, 'claim', [id]);
+        } catch (e) {
+          // The keeper's claimFor can land between the read and this claim. If so, it's paid in all the same.
+          if (await paid().catch(() => false)) return on('done', { note: ALREADY_PAID });
+          throw e;
+        }
+      },
       async createCommunity(q, category, closeTime, criteria, on) {
         const bondToken = need(ADDRESSES.usdc, 'USDC');
         const bond = (await chainReads.params()).creatorBond;
@@ -181,7 +228,8 @@ export function useChainActions(): CubraActions {
       settleStep: (id, maxSteps, on) => call(on, 'settleStep', [id, maxSteps]),
       async resetPrivate() {
         me();
-        await sdk.permits.revokePermits();
+        // Wipes this signer's permits and the transport key pair they use (revokePermits would keep the key pair).
+        await sdk.permits.clear();
       },
       async decrypt(items, on) {
         me();

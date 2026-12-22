@@ -1,0 +1,9 @@
+# Cache headers for static hosts that read a _headers file (Cloudflare Pages, Netlify).
+# Every file under /assets/ has a content hash in its name, so it can be cached for good (CRITIQUE-01 M5).
+# The biggest is Zama's encryption worker (assets/encrypt.worker-*.js, about 2.9 MB gzip): with this, a browser
+# downloads it once, not on every visit. index.html is not cached, so a new deploy is picked up at once.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/index.html
+  Cache-Control: no-cache

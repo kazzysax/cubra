@@ -50,8 +50,15 @@ const markets = await deploy('CubraMarkets.sol/CubraMarkets.json', [
     feeBps: 0,
   },
 ]);
+// The vault learns its markets contract once: `bindMarkets(markets)` in the current contracts, `setMarket(markets, true)`
+// in the earlier ones. Use whichever this build of the contracts has.
+const binds = vault.abi.some((x) => x.type === 'function' && x.name === 'bindMarkets');
 await pub.waitForTransactionReceipt({
-  hash: await wallet.writeContract({ address: vault.address, abi: vault.abi, functionName: 'setMarket', args: [markets.address, true] }),
+  hash: await wallet.writeContract(
+    binds
+      ? { address: vault.address, abi: vault.abi, functionName: 'bindMarkets', args: [markets.address] }
+      : { address: vault.address, abi: vault.abi, functionName: 'setMarket', args: [markets.address, true] },
+  ),
 });
 
 for (const c of [usdc, cusdc, vault, markets]) {
@@ -83,6 +90,8 @@ if (seed) {
     ['Will the Fed cut rates at its next meeting?', 'Economy', 'The FOMC statement published after the meeting', now + 30 * D],
     ['Will BTC trade above $120,000 this quarter?', 'Crypto', 'Spot price on a major exchange, any time before close (UTC)', now + 40 * D],
     ['Will it rain in London tomorrow?', 'Weather', 'Met Office daily summary', now + 2 * H],
+    // The e2e resolves this one and never settles it, then lets the settlement timeout cancel it (H-01).
+    ['Will the city marathon record fall this weekend?', 'Sports', 'Official race results', now + 2 * H],
   ];
   for (const [q, cat, src, close] of rows) {
     const hash = await wallet.writeContract({ address: markets.address, abi: markets.abi, functionName: 'createImported', args: [q, cat, BigInt(close), src] });

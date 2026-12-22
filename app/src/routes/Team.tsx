@@ -168,7 +168,7 @@ function Row({ m, sub, children }: { m: Market; sub: ReactNode; children: (go: G
           <span className="steel">{busyLabel(run.stage)}</span>
         ) : (
           <fieldset disabled={!ready} className="tr-btns">
-            {children((f) => void run.run(f), actions)}
+            {children((f) => void run.run(f, { title: 'Team action', success: 'Team action recorded', to: '/team', toLabel: 'Open Team tools' }), actions)}
           </fieldset>
         )}
       </div>
@@ -198,14 +198,29 @@ function OverdueRow({ m, now }: { m: Market; now: number }) {
 
 function KeeperRow({ m, now, steps }: { m: Market; now: number; steps: number }) {
   const phase = phaseOf(m, now);
+  const settling = phase === 'resolved' || phase === 'settling';
+  const dl = useDeadlines(m.id, settling);
+  // H-01: past the settlement timeout, finalize cancels the market with exact refunds (the keeper service does this too).
+  const timedOut = settling && Boolean(dl.data && dl.data.voidableAfter > 0 && now > dl.data.voidableAfter);
   const label =
     phase === 'closed'
       ? 'Start the minimum check'
       : phase === 'checking'
         ? 'Finish the minimum check'
-        : `Run settlement steps (${m.settleDone} of ${m.settleTotal})`;
+        : timedOut
+          ? 'Cancel with refunds'
+          : `Run settlement steps (${m.settleDone} of ${m.settleTotal})`;
   return (
-    <Row m={m} sub={phase === 'closed' || phase === 'checking' ? 'Closed. Minimum check.' : `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement.`}>
+    <Row
+      m={m}
+      sub={
+        phase === 'closed' || phase === 'checking'
+          ? 'Closed. Minimum check.'
+          : timedOut
+            ? `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement didn’t finish in time.`
+            : `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement.`
+      }
+    >
       {(go, a) => (
         <button
           type="button"
@@ -216,7 +231,9 @@ function KeeperRow({ m, now, steps }: { m: Market; now: number; steps: number })
                 ? a.requestMinimumCheck(m.id, on)
                 : phase === 'checking'
                   ? a.finalizeMinimumCheck(m.id, on)
-                  : a.settleStep(m.id, steps, on),
+                  : timedOut
+                    ? a.finalize(m.id, on)
+                    : a.settleStep(m.id, steps, on),
             )
           }
         >
@@ -247,7 +264,13 @@ function CreateImported() {
         className="tp-b tform"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) void run.run((on) => actions.createImported(q.trim(), cat, closeTime, src.trim(), on));
+          if (valid)
+            void run.run((on) => actions.createImported(q.trim(), cat, closeTime, src.trim(), on), {
+              title: 'Importing a market',
+              success: 'Market imported',
+              to: '/',
+              toLabel: 'Browse markets',
+            });
         }}
       >
         <label>

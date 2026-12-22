@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { phaseOf, useDeadlines, useParams } from '../data/hooks';
+import { phaseOf, useParams, useVoidReason } from '../data/hooks';
 import { stateLine } from '../lib/marketState';
 import type { Market } from '../data/types';
 import { timeLeft } from '../lib/time';
@@ -11,12 +11,10 @@ export function MarketCard({ m, now, mine }: { m: Market; now: number; mine: boo
   const phase = phaseOf(m, now);
   const open = phase === 'open' || phase === 'closing';
   const params = useParams();
-  const voided = phase === 'voided';
-  const dl = useDeadlines(m.id, voided);
+  const why = useVoidReason(m).data;
   const challengeUntil = m.proposedAt && params.data ? m.proposedAt + params.data.challengeWindow : undefined;
-  const minimumMet = voided ? (dl.data ? dl.data.voidableAfter > 0 : undefined) : undefined;
-  const line = open ? null : stateLine(m, phase, { challengeUntil, minimumMet });
-  const metPublic = ['awaiting', 'proposed', 'challenged', 'resolved', 'settling', 'settled'].includes(phase);
+  const line = open ? null : stateLine(m, phase, { challengeUntil, voidReason: why });
+  const metPublic = ['awaiting', 'proposed', 'challenged', 'resolved', 'settling', 'settled'].includes(phase) || (phase === 'voided' && Boolean(why) && why !== 'minimum');
   const final = phase === 'settled' || phase === 'voided';
   return (
     <article className="mcard">

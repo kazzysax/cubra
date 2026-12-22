@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Phase } from '../data/hooks';
-import { MarketKind, type Market } from '../data/types';
+import { MarketKind, type Market, type VoidReason } from '../data/types';
 import { formatDateTime } from './format';
 
 const outcome = (yes: boolean) => <span className={yes ? 'y' : 'n'}>{yes ? 'Yes' : 'No'}</span>;
@@ -9,7 +9,7 @@ const outcome = (yes: boolean) => <span className={yes ? 'y' : 'n'}>{yes ? 'Yes'
 export function stateLine(
   m: Market,
   phase: Phase,
-  opts: { challengeUntil?: number; minimumMet?: boolean } = {},
+  opts: { challengeUntil?: number; voidReason?: VoidReason | null } = {},
 ): { left: ReactNode; right?: ReactNode; icon?: 'clock' | 'scale' | 'check'; fog?: boolean } {
   const community = m.kind === MarketKind.Community;
   switch (phase) {
@@ -36,9 +36,9 @@ export function stateLine(
     case 'voided':
       return {
         left:
-          opts.minimumMet === false
+          opts.voidReason === 'minimum'
             ? 'Cancelled. Minimum not met, refunds open.'
-            : opts.minimumMet
+            : opts.voidReason
               ? 'Cancelled. No outcome in time, refunds open.'
               : 'Cancelled. Refunds open.',
         fog: true,
@@ -49,7 +49,7 @@ export function stateLine(
 }
 
 /** Plain-text status for tables. */
-export function stateText(m: Market, phase: Phase): string {
+export function stateText(m: Market, phase: Phase, voidReason?: VoidReason | null): string {
   const o = m.outcome ? 'Yes' : 'No';
   switch (phase) {
     case 'open':
@@ -71,6 +71,6 @@ export function stateText(m: Market, phase: Phase): string {
     case 'settled':
       return `Resolved ${o}, payouts open`;
     case 'voided':
-      return 'Cancelled, refunds open';
+      return voidReason === 'minimum' ? 'Minimum not met, refunds' : voidReason ? 'No outcome in time, refunds' : 'Cancelled, refunds open';
   }
 }

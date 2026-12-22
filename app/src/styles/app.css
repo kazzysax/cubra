@@ -68,21 +68,23 @@ button.opt:hover,a.opt:hover{border-color:var(--line-3);background:#0E1428}
 .select select option{background:var(--s2);color:var(--frost)}
 .select:focus-within{border-color:var(--line-3)}
 select.select{appearance:none;-webkit-appearance:none;color:var(--frost);font:inherit;font-size:13px;padding:0 12px;height:36px;cursor:pointer;background:var(--s1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238792AE' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;padding-right:32px}
+select.select.inp{height:44px;font-size:15px;background-color:var(--night);border:1px solid var(--line-2);border-radius:var(--r-md);padding-left:12px} /* CRITIQUE-01 M3 */
+select.select.inp:focus{border-color:var(--frost)}
 .acct{display:flex;align-items:center;gap:12px;padding:4px 0 6px}
 .acct .idn{width:40px;height:40px;border-radius:11px;padding:4px;gap:2px}
 .acct .addr{font-size:15px}
 .acct-links{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .acct-links a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:var(--r-md);background:var(--s1);border:1px solid var(--line);font-size:13px;color:var(--fog);transition:border-color var(--d2) var(--ease),color var(--d2) var(--ease)}
 .acct-links a:hover{border-color:var(--line-3);color:var(--frost)}
-.step-err{font-size:13px;line-height:18px;color:var(--no);padding:8px 12px;border-radius:var(--r-sm);background:var(--no-tint)}
+.step-err{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:18px;color:var(--frost);padding:10px 12px;border-radius:var(--r-sm);background:var(--s3)} /* CRITIQUE-01 B2: never red */
+.step-err .bang{flex:none;width:16px;height:16px;margin-top:1px;border-radius:50%;border:1.5px solid var(--frost);display:grid;place-items:center;font-size:10px;font-weight:600;line-height:1}
 .err-banner{margin:12px 0}
 
 /* ---------- market cards ---------- */
 .mc-foot-r{display:inline-flex;align-items:center;gap:12px}
 .mc-state .ic{color:var(--steel);width:15px;height:15px}
 .mc-state .steel{font-size:13px}
-.hero .ecl{animation:corona 6s var(--ease-io) infinite}
-@keyframes corona{0%,100%{filter:drop-shadow(0 0 40px rgba(142,170,220,.12))}50%{filter:drop-shadow(0 0 56px rgba(142,170,220,.2))}}
+.hero .ecl{filter:drop-shadow(0 0 44px rgba(142,170,220,.14))} /* CRITIQUE-01 m13: the mark never pulses */
 .tag.line{transition:box-shadow var(--d2) var(--ease),color var(--d2) var(--ease)}
 .tag.line:hover{box-shadow:inset 0 0 0 1px var(--steel);color:var(--frost)}
 .tag.line .ic{width:13px;height:13px}
@@ -119,13 +121,17 @@ select.select{appearance:none;-webkit-appearance:none;color:var(--frost);font:in
 .tk-done{display:flex;flex-direction:column;gap:14px}
 .ticket.in-sheet{position:static;background:transparent;border:0;box-shadow:none;padding:0}
 .ticket.status{gap:14px}
-.ticket.status .idn{width:24px;height:24px}
+.st-line .who-in{display:inline-flex;align-items:center;gap:6px;height:21px;vertical-align:top;white-space:nowrap}
+.st-line .who-in .idn{border-radius:5px;padding:2px;gap:1px}
+.st-line .who-in .mono{font-size:13px}
 .st-line{font-size:14px;line-height:21px;color:var(--fog)}
 .amt .txtbtn{font-size:12px;padding:0}
 .amt.sealing-on{border-color:var(--ice-edge)}
 .seal-in{display:flex;align-items:baseline;gap:8px;margin-top:6px;min-height:35px}
 .seal-in .u{font-size:14px;color:var(--steel);margin-left:auto}
 .sealing{font-weight:300;font-size:30px;line-height:1.15;letter-spacing:-.015em;color:var(--ice)}
+.sealing .kept{color:var(--frost)} /* CRITIQUE-01 M1: typed characters stay as typed */
+.sealing.sm{font-weight:400;font-size:16px;line-height:1;letter-spacing:0}
 .okline{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--fog)}
 .okline b{display:block;font-size:14px;font-weight:500;color:var(--frost)}
 .okline small{display:block;font-size:12px;color:var(--steel);margin-top:2px;line-height:17px}
@@ -137,6 +143,8 @@ select.select{appearance:none;-webkit-appearance:none;color:var(--frost);font:in
 .pos .u-s{font-size:12px;color:var(--steel)}
 .pos .revealed{font-weight:300;font-size:16px;font-variant-numeric:tabular-nums}
 .pos-claim{display:flex;flex-direction:column;gap:10px;padding-top:12px;margin-top:4px;border-top:1px solid var(--line)}
+.cellsv .rdy{font-size:12px}
+.pos-note{padding-top:10px;margin-top:2px;border-top:1px solid var(--line);color:var(--steel)}
 .scr{font-variant-numeric:tabular-nums}
 @media(max-width:899px){.ticket.status{order:3;position:static}}
 
@@ -145,6 +153,9 @@ select.select{appearance:none;-webkit-appearance:none;color:var(--frost);font:in
 /* ---------- portfolio ---------- */
 .ph-sub{margin-top:8px;font-size:14px;color:var(--steel)}
 .bal-card .amt-xl{display:block}
+.bal-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.bal-row .txtbtn{flex:none;font-size:13px;color:var(--steel)}
+.bal-row .txtbtn:hover{color:var(--frost)}
 .amt-xl.fog{color:var(--fog)}
 .bal-card .quiet-end{margin-left:auto;border-color:transparent;color:var(--steel)}
 .bal-card .quiet-end:hover{color:var(--frost)}
@@ -179,7 +190,7 @@ select.select{appearance:none;-webkit-appearance:none;color:var(--frost);font:in
 .min{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border-radius:var(--r-md);background:var(--night);border:1px solid var(--line-2);padding:0 6px 0 12px;height:44px;transition:border-color var(--d2) var(--ease)}
 .min:focus-within{border-color:var(--frost)}
 .min input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:16px;font-variant-numeric:tabular-nums;color:var(--frost);padding:0}
-.min input::placeholder{color:#3A4766}
+.min input::placeholder{color:var(--steel)} /* CRITIQUE-01 B1 */
 .min .u{font-size:12px;color:var(--steel)}
 .min .mx{height:30px;padding:0 10px;border-radius:var(--r-sm);font-size:12px;color:var(--fog);background:var(--s2);border:1px solid var(--line)}
 .min .mx[aria-disabled=true]{color:#56627F;cursor:not-allowed}
@@ -187,7 +198,7 @@ select.select{appearance:none;-webkit-appearance:none;color:var(--frost);font:in
 .who-line{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:12px;line-height:17px;color:var(--steel)}
 .who-line .who{flex:none}
 .mcard2 .tip{margin-top:8px}
-@media(max-width:639px){.mstep-b{padding-left:0}.mrow{flex-direction:column}.mrow .btn{width:100%}}
+@media(max-width:639px){.mstep-b{padding-left:0}.mrow{flex-direction:column}.mrow .btn{width:100%}.mrow .min{flex:none}}
 
 /* ---------- forms (create, team) ---------- */
 .inp{font:inherit;width:100%;height:44px;border-radius:var(--r-md);background:var(--night);border:1px solid var(--line-2);padding:0 12px;font-size:15px;color:var(--frost);transition:border-color var(--d2) var(--ease)}
@@ -274,6 +285,9 @@ input.inp[type=datetime-local]{color-scheme:dark}
 .vtable .cp .ic{width:14px;height:14px}
 .vtable .links{white-space:nowrap}
 .vtable .links .link+.link{margin-left:12px}
+.vbind .call{display:block;font-size:12px;color:var(--steel);margin-bottom:4px}
+.vbind .res{white-space:nowrap}
+.vres{display:inline-flex;align-items:center;gap:8px;color:var(--frost)}
 .vtable .note{color:var(--steel)}
 .wcs-t td:nth-child(2){white-space:nowrap}
 .vlist{margin:12px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:20px;color:var(--fog);max-width:860px}
@@ -310,3 +324,38 @@ button.balchip{cursor:pointer}
 .search:focus-within{outline:2px solid var(--frost);outline-offset:2px}
 .search input:focus,.search input:focus-visible{outline:none}
 select:focus-visible{outline:2px solid var(--frost);outline-offset:2px}
+
+/* ---------- CRITIQUE-01 fixes ---------- */
+/* skip-link targets are not controls: no ring on them */
+main[tabindex='-1']:focus,#side:focus{outline:none}
+/* m3: the switch caption reserves two lines, so "Hide my side" off never moves the ticket */
+.sw-row small{min-height:34px}
+/* m10: no dangling separators on mobile */
+@media(max-width:639px){.rs-meta .sep{display:none}.rs-meta{column-gap:12px;row-gap:2px}}
+/* m11: search clear, outline x */
+.search .clr{position:absolute;right:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--steel);transition:color var(--d2) var(--ease)}
+.search .clr:hover{color:var(--frost)}
+.search .clr .ic{position:static;width:14px;height:14px;color:inherit}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.search:has(.clr){padding-right:36px}
+/* m12: on narrow screens the network shows as a short word, never a dot alone (QUALITY_BAR 7) */
+.net .tm{display:none}
+@media(max-width:899px){.net{width:auto;padding:0 2px;gap:6px;font-size:12px}.net .tm{display:inline}}
+/* m4: the Money field seals like the ticket */
+.min.sealing-on{border-color:var(--ice-edge)}
+.min .seal-v{flex:1;min-width:0;display:flex;align-items:center;height:100%}
+
+/* M4: the one toast region (QUALITY_BAR 5.10) */
+.toasts{position:fixed;right:24px;bottom:24px;z-index:45;display:flex;flex-direction:column;gap:10px;width:360px;max-width:calc(100vw - 2 * var(--pad));pointer-events:none}
+.toast{pointer-events:auto;animation:toast-in var(--d3) var(--ease) both} /* layout: system.css .toast (reference) */
+.toast.out{animation:toast-out 180ms var(--ease-in) both}
+.toast .x .ic{width:14px;height:14px}
+.toast .acts{display:flex;gap:16px;align-items:center;padding-left:32px}
+.toast .acts .txl{font-size:12px}
+@keyframes toast-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes toast-out{to{opacity:0}}
+@media(max-width:899px){.toasts{right:var(--pad);left:var(--pad);width:auto;max-width:none;bottom:calc(132px + env(safe-area-inset-bottom))}body.has-tabbar .toasts{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.toast,.toast.out{animation:none}}
+/* CHALLENGE M-01: the few-bettors note, calm Frost with an info icon, never red */
+.hint.few{color:var(--frost)}
+.hint.few .ic{color:var(--steel)}

@@ -6,7 +6,8 @@ import { categoryIcon } from '../components/icons';
 import { Dots, RevealText, SealedAmount, SealedTag, WhoTag } from '../components/Sealed';
 import { Empty, ErrorState, NotDeployed } from '../components/States';
 import { Steps } from '../components/Steps';
-import { CONTRACTS_READY, IS_DEMO } from '../config/mode';
+import { CONTRACTS_READY, IS_DEMO, PERMIT_TTL_DAYS } from '../config/mode';
+import { PERMIT_NOTE_FOR } from '../lib/privacy';
 import { useActions } from '../data/actionsContext';
 import {
   MARKETS_ADDRESS,
@@ -20,11 +21,12 @@ import {
   usePositions,
   useReveal,
   useRun,
+  useVoidReason,
   valueOf,
 } from '../data/hooks';
 import { forget, revealed as revealedStore } from '../data/session';
 import { openConnect } from '../data/ui';
-import { MarketState, type Market, type Sealed } from '../data/types';
+import { ALREADY_PAID, MarketState, type Market, type Sealed } from '../data/types';
 import { formatAmount } from '../lib/format';
 import { stateText } from '../lib/marketState';
 import { busyLabel, TX_STEPS } from '../lib/stages';
@@ -150,7 +152,14 @@ function Balances() {
             <span id="b1">Cubra balance, ready to bet</span>
             <SealedTag>{vaultOpen ? 'Only you' : 'Sealed'}</SealedTag>
           </div>
-          <SealedAmount handle={b?.vault.handle} size="big" unit="cUSDC" className="amt-xl" />
+          <div className="bal-row">
+            <SealedAmount handle={b?.vault.handle} size="big" unit="cUSDC" className="amt-xl" />
+            {b && (
+              <button type="button" className="txtbtn" disabled={rev.busy || !ready} onClick={() => (vaultOpen ? hide(b.vault.handle) : reveal([b.vault]))}>
+                {rev.busy ? 'Opening…' : vaultOpen ? 'Hide' : 'Reveal'}
+              </button>
+            )}
+          </div>
           <div className="sub">
             The public sees <Dots label="Sealed" />
           </div>
@@ -161,16 +170,6 @@ function Balances() {
             <Link className="btn btn-ghost sm" to="/money#out">
               Cash out
             </Link>
-            {b && (
-              <button
-                type="button"
-                className="btn btn-ghost sm quiet-end"
-                disabled={rev.busy || !ready}
-                onClick={() => (vaultOpen ? hide(b.vault.handle) : reveal([b.vault]))}
-              >
-                {rev.busy ? busyLabel(rev.stage) : vaultOpen ? 'Hide' : 'Reveal'}
-              </button>
-            )}
           </div>
         </section>
         <section className="bal-card" aria-labelledby="b2">
@@ -178,14 +177,19 @@ function Balances() {
             <span id="b2">Wallet, confidential</span>
             <SealedTag>{cusdcOpen ? 'Only you' : 'Sealed'}</SealedTag>
           </div>
-          <SealedAmount handle={b?.cusdc.handle} size="big" unit="cUSDC" className="amt-xl" />
-          <div className="sub">cUSDC in your wallet, not yet in Cubra</div>
-          <div className="acts">
+          <div className="bal-row">
+            <SealedAmount handle={b?.cusdc.handle} size="big" unit="cUSDC" className="amt-xl" />
             {b && (
-              <button type="button" className="btn btn-ghost sm" disabled={rev.busy || !ready} onClick={() => (cusdcOpen ? hide(b.cusdc.handle) : reveal([b.cusdc]))}>
-                {cusdcOpen ? 'Hide' : 'Reveal'}
+              <button type="button" className="txtbtn" disabled={rev.busy || !ready} onClick={() => (cusdcOpen ? hide(b.cusdc.handle) : reveal([b.cusdc]))}>
+                {rev.busy ? 'Opening…' : cusdcOpen ? 'Hide' : 'Reveal'}
               </button>
             )}
+          </div>
+          <div className="sub">cUSDC in your wallet, not yet in Cubra</div>
+          <div className="acts">
+            <Link className="btn btn-ghost sm" to="/money#add">
+              Move into Cubra
+            </Link>
           </div>
         </section>
         <section className="bal-card" aria-labelledby="b3">
@@ -207,7 +211,7 @@ function Balances() {
       </div>
       {rev.busy && rev.stage === 'permit' && (
         <p className="hint" style={{ marginTop: 12 }}>
-          The permit lets this browser read your own Cubra values. It covers Cubra only and is short-lived. It can’t move funds.
+          {PERMIT_NOTE_FOR(PERMIT_TTL_DAYS)}
         </p>
       )}
       {rev.error && (
@@ -228,6 +232,8 @@ function ClaimBarInner({ markets }: { markets: Market[] }) {
   const { actions, ready } = useActions();
   const run = useRun();
   const [todo, setTodo] = useState<Market[] | null>(null);
+  // How many of the claims found the position already paid (the keeper claims for every position).
+  const [paidFirst, setPaidFirst] = useState(0);
   const claimable = useClaimable(markets);
   const list = todo ?? claimable;
   if (list.length === 0 && run.stage !== 'done') return null;
@@ -247,12 +253,13 @@ function ClaimBarInner({ markets }: { markets: Market[] }) {
       <div className="t">
         {run.stage === 'done' && !run.error ? (
           <>
-            <b>Claimed.</b> Added to your Cubra balance, sealed. Only you can open it.
+            <b>Paid to your Cubra balance.</b>{' '}
+            {paidFirst === list.length ? 'It was claimed for you first, so nothing was sent.' : 'Sealed. Only you can open it.'}
           </>
         ) : (
           <>
-            <b>{what}</b> Claim to add {settled && voided ? 'your payouts and refunds' : settled ? 'your payout' : 'your refund'} to your balance. Only you will see the
-            amount.
+            <b>{what}</b> Not paid yet: claim to add {settled && voided ? 'your payouts and refunds' : settled ? 'your payout' : 'your refund'} to your balance. Only you
+            will see the amount.
           </>
         )}
         {(run.busy || run.error) && (
@@ -270,9 +277,20 @@ function ClaimBarInner({ markets }: { markets: Market[] }) {
           aria-busy={run.busy || undefined}
           onClick={() => {
             setTodo(list);
-            void run.run(async (on) => {
-              for (const m of list) await actions.claim(m.id, on);
-            });
+            setPaidFirst(0);
+            void run.run(
+              async (on) => {
+                // actions.claim reads `claimed` first and sends nothing for a position the keeper already paid.
+                let first = 0;
+                for (const m of list)
+                  await actions.claim(m.id, (stage, info) => {
+                    if (info?.note === ALREADY_PAID) first++;
+                    on(stage, info);
+                  });
+                setPaidFirst(first);
+              },
+              { title: 'Your claims', success: 'Paid to your Cubra balance', failure: 'A claim didn’t go through', to: '/portfolio', toLabel: 'View portfolio' },
+            );
           }}
         >
           {run.busy ? busyLabel(run.stage) : list.length > 1 ? 'Claim all' : settled ? 'Claim payout' : 'Claim refund'}
@@ -297,6 +315,7 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
   const payout = usePayout(m.id, Boolean(p?.claimed));
   const rev = useReveal();
   const { ready } = useActions();
+  const why = useVoidReason(m).data;
   const phase = phaseOf(m, now);
   const final = m.state === MarketState.Settled || m.state === MarketState.Voided;
 
@@ -314,7 +333,8 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
     const w = yes > 0n && no > 0n ? 'Both' : yes > 0n ? 'Yes' : 'No';
     side = (
       <>
-        <span className={`tag ${w === 'Yes' ? 'yes' : w === 'No' ? 'no' : ''}`}>{w}</span> <span className="t-cap">{publicSide ? 'public' : 'only you'}</span>
+        <span className={`tag ${w === 'Yes' ? 'yes' : w === 'No' ? 'no' : ''}`}>{w}</span>{' '}
+        {publicSide ? <span className="t-cap">public</span> : <SealedTag>Only you</SealedTag>}
       </>
     );
   } else if (publicSide && p) {
@@ -332,7 +352,8 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
         <span className="fog">Open</span> <span className="steel">· {timeLeft(m.closeTime, now)}</span>
       </>
     ) : (
-      <span className="fog">{stateText(m, phase)}</span>
+      // CRITIQUE-01 m14: once claimed (by you, or by the keeper's claimFor), the row says so instead of "payouts open".
+      <span className="fog">{p?.claimed && final ? (m.state === MarketState.Voided ? 'Refunded to your balance' : 'Paid to your balance') : stateText(m, phase, why)}</span>
     );
 
   return (
@@ -372,10 +393,13 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
               <SealedTag>Only you</SealedTag>
             </span>
           ) : (
-            <Dots label="Sealed. Only you can reveal it." />
+            <span className="cellsv">
+              <Dots label="Paid and sealed. Ready to reveal, only you can." />
+              <span className="steel rdy">Ready to reveal</span>
+            </span>
           )
         ) : final ? (
-          <span className="fog">{m.state === MarketState.Voided ? 'Refund to claim' : 'Ready to claim'}</span>
+          <span className="fog">{m.state === MarketState.Voided ? 'Refund not paid yet' : 'Not paid yet'}</span>
         ) : (
           <span className="steel">After settlement</span>
         )}

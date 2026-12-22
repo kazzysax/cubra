@@ -2,11 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { IS_DEMO, MODE_LABEL, MODE } from '../config/mode';
 import { resetDemo } from '../demo/store';
-import { useIsTeam } from '../data/hooks';
+import { isBettable, useIsTeam, useMarket } from '../data/hooks';
+import { MOBILE, useMedia } from '../lib/media';
 import { useQueryClient } from '@tanstack/react-query';
 import { Brand } from './Brand';
 import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
+import { RunToasts } from './RunToasts';
 import { BalanceChip, ConnectDialog, NetworkBadge, WalletButton } from './Wallet';
 
 const NAV: { to: string; label: string }[] = [
@@ -118,6 +120,33 @@ function Footer() {
   );
 }
 
+/**
+ * A second skip link on market pages (CRITIQUE-01 m5): straight to the ticket, or to the status card once betting
+ * is over. Desktop only; on mobile the ticket is a sheet opened from the action bar. DOM order stays as is.
+ */
+function MarketSkip() {
+  const { pathname } = useLocation();
+  const raw = pathname.split('/')[2];
+  const q = useMarket(raw !== undefined && /^\d+$/.test(raw) ? BigInt(raw) : undefined);
+  const mobile = useMedia(MOBILE);
+  if (mobile || !q.data) return null;
+  return (
+    <a
+      className="skip"
+      href="#side"
+      onClick={(e) => {
+        const el = document.getElementById('side');
+        if (!el) return;
+        e.preventDefault();
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: 'nearest' });
+      }}
+    >
+      {isBettable(q.data) ? 'Skip to Take a position' : 'Skip to the market status'}
+    </a>
+  );
+}
+
 /** Scroll to the top on page change, or to the #hash target when there is one. */
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -146,6 +175,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <a className="skip" href="#main">
         Skip to content
       </a>
+      {onMarket && <MarketSkip />}
       <ScrollManager />
       <header className="top">
         <div className="wrap top-in">
@@ -181,6 +211,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
       <Footer />
       {!onMarket && <TabBar />}
+      <RunToasts />
       <ConnectDialog />
     </>
   );

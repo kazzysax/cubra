@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "preview": "vite preview --port 5174 --strictPort",
     "check": "npm run typecheck && npm run lint && npm run build",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "gen:abi": "node scripts/gen-abi.mjs"
   },
   "dependencies": {
     "@fontsource/figtree": "5.3.1",

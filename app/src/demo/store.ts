@@ -3,7 +3,7 @@
  * It keeps the same rules as the real thing (sealed handles, decrypt only your own values, failed bets become 0)
  * so every screen can be designed and reviewed before contracts/exports exists. Nothing here touches a chain.
  */
-import { getAddress, keccak256, toHex, zeroHash, type Address, type Hex } from 'viem';
+import { getAddress, keccak256, toHex, zeroAddress, zeroHash, type Address, type Hex } from 'viem';
 import type {
   Clear,
   CubraActions,
@@ -14,8 +14,9 @@ import type {
   Params,
   Position,
   SealedHandles,
+  VoidReason,
 } from '../data/types';
-import { MarketKind, MarketState } from '../data/types';
+import { ALREADY_PAID, MarketKind, MarketState } from '../data/types';
 
 export const DEMO_ACCOUNT: Address = getAddress('0x5ea1ed0000000000000000000000000000c0b4a7');
 export const DEMO_ORACLE: Address = getAddress('0x0ac1e00000000000000000000000000000000097');
@@ -50,9 +51,13 @@ interface State {
   mine: string[];
   permit: boolean;
   minCheck: Record<string, Hex>;
+  /** Why a cancelled market was cancelled (the chain tells this from public events and views). */
+  voids: Record<string, VoidReason>;
+  /** When the outcome became final, for the settlement timeout (the contract keeps resolvedAt). */
+  resolvedAt: Record<string, number>;
 }
 
-const KEY = 'cubra.demo.v4';
+const KEY = 'cubra.demo.v5';
 
 function newHandle(s: State, value: Clear): Hex {
   s.seq += 1;
@@ -72,7 +77,7 @@ function clearOf(s: State, h: Hex): Clear {
 function seed(): State {
   const now = Math.floor(Date.now() / 1000);
   const s: State = {
-    version: 4,
+    version: 5,
     seq: 0,
     markets: [],
     kms: {},
@@ -83,6 +88,8 @@ function seed(): State {
     mine: [],
     permit: false,
     minCheck: {},
+    voids: {},
+    resolvedAt: {},
   };
   s.cusdc = newHandle(s, 640n * U);
   s.vault = newHandle(s, 1_250n * U);
@@ -123,6 +130,8 @@ function seed(): State {
     [MarketKind.Community, MarketState.Open, 'Will a Zama-powered app pass 10,000 users by March?', 'Tech', 'Public user count from the app’s own dashboard, 1 Mar', now + 70 * DAY, { creator: creatorA }],
     [MarketKind.Community, MarketState.Proposed, 'Will the Cubra demo video be under 3 minutes?', 'Tech', 'Length of the video in the final submission', now - 2 * DAY, { creator: DEMO_ACCOUNT, outcome: true, proposedAt: now - 5 * H }],
     [MarketKind.Community, MarketState.Challenged, 'Will the city marathon record fall this year?', 'Sports', 'Official race results', now - 5 * DAY, { creator: creatorB, outcome: false, proposedAt: now - 2 * DAY }],
+    // Settlement stalled after the outcome and the settlement timeout passed: cancelled, exact refunds.
+    [MarketKind.Imported, MarketState.Voided, 'Will the comet be visible to the naked eye this month?', 'Science', 'Observatory bulletin at month end', now - 45 * DAY, { createdAt: now - 60 * DAY, outcome: true, settleDone: 27, settleTotal: 64 }],
   ];
   seeds.forEach(([kind, state, question, category, resolution, closeTime, extra], i) => {
     s.markets.push({
@@ -133,7 +142,7 @@ function seed(): State {
       category,
       resolution,
       creator: kind === MarketKind.Imported ? DEMO_ORACLE : creatorA,
-      createdAt: now - 9 * DAY,
+      createdAt: Math.min(now - 9 * DAY, closeTime - DAY),
       closeTime,
       proposedAt: 0,
       outcome: false,
@@ -160,6 +169,13 @@ function seed(): State {
   pos(9, 120n * U, 0n);
   pos(10, 300n * U, 0n);
   pos(11, 0n, 45n * U);
+  // The keeper already claimed this refund for the demo wallet (claimFor): ready to reveal, nothing to do.
+  pos(17, 60n * U, 0n, { claimed: true, payout: newHandle(s, 60n * U) });
+  s.voids['11'] = 'minimum';
+  s.voids['17'] = 'settlement';
+  s.resolvedAt['9'] = t.jobs + 2 * H;
+  s.resolvedAt['10'] = t.game + 2 * H;
+  s.resolvedAt['17'] = now - 44 * DAY + 2 * H;
   return s;
 }
 
@@ -171,7 +187,7 @@ function load(): State {
     const raw = sessionStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw, (_k, v) => (typeof v === 'string' && /^__big:/.test(v) ? BigInt(v.slice(6)) : v)) as State;
-      if (parsed.version === 4) return parsed;
+      if (parsed.version === 5) return parsed;
     }
   } catch {
     /* fresh seed */
@@ -230,8 +246,9 @@ export const demoParams: Params = {
   feeBps: 0,
   minBettors: 3,
   minStake: U,
-  settleStepsPerTx: 15,
+  settleStepsPerTx: 13,
   resolutionTimeout: 30 * DAY,
+  settlementTimeout: 30 * DAY,
 };
 
 export const demoReads: CubraReads = {
@@ -270,14 +287,21 @@ export const demoReads: CubraReads = {
   },
   async deadlines(id): Promise<Deadlines> {
     // Like the contract: the clocks start when the minimum is met ("awaitingSince"); a market cancelled at the
-    // minimum check never had them.
+    // minimum check never had them. voidableAfter follows the state, and is 0 outside the four states that can time out.
     const m = market(id);
-    const met = m.state >= MarketState.AwaitingOutcome;
+    const met = m.state >= MarketState.AwaitingOutcome || (m.state === MarketState.Voided && state.voids[`${id}`] !== 'minimum');
     const awaitingSince = met ? m.closeTime + 600 : 0;
+    const resolvedAt = state.resolvedAt[`${id}`] ?? awaitingSince + DAY;
+    const s = m.state;
     return {
       proposeBy: met && m.kind === MarketKind.Community ? awaitingSince + demoParams.creatorDeadline : 0,
       challengeUntil: m.proposedAt ? m.proposedAt + demoParams.challengeWindow : 0,
-      voidableAfter: met ? awaitingSince + 30 * DAY : 0,
+      voidableAfter:
+        s === MarketState.AwaitingOutcome || s === MarketState.Challenged
+          ? awaitingSince + demoParams.resolutionTimeout
+          : s === MarketState.Resolved || s === MarketState.Settling
+            ? resolvedAt + demoParams.settlementTimeout
+            : 0,
     };
   },
   async sealedHandles(id): Promise<SealedHandles> {
@@ -293,6 +317,17 @@ export const demoReads: CubraReads = {
   async isPublic(handle) {
     // Only the minimum-check bit is made publicly decryptable, at close.
     return Object.values(state.minCheck).includes(handle);
+  },
+  async bettorCount() {
+    // Demo markets have no real bettors to count, and the app never invents counts.
+    return null;
+  },
+  async voidReason(m) {
+    return state.voids[`${m.id}`] ?? null;
+  },
+  async vaultBinding() {
+    // Simulated, shaped like the bound contracts: one markets contract, no owner.
+    return { markets: DEMO_MARKETS, owner: zeroAddress, pendingOwner: zeroAddress, marketsVault: DEMO_VAULT };
   },
 };
 
@@ -387,7 +422,12 @@ export const demoActions: CubraActions = {
   async claim(id, on) {
     const m = market(id);
     const p = state.positions[`${id}`];
-    if (!p || p.claimed) throw new Error('Nothing to claim.');
+    if (!p) throw new Error('Nothing to claim.');
+    if (p.claimed) {
+      // Like the chain: the keeper may have claimed it already; read first, send nothing.
+      on('done', { note: ALREADY_PAID });
+      return;
+    }
     await tx(on, 1200);
     let payout: bigint;
     if (m.state === MarketState.Voided) payout = (clearOf(state, p.stakeYes) as bigint) + (clearOf(state, p.stakeNo) as bigint);
@@ -461,26 +501,41 @@ export const demoActions: CubraActions = {
     on('done');
   },
   async finalize(id, on) {
+    const m = market(id);
+    const d = await demoReads.deadlines(id);
+    const now = Math.floor(Date.now() / 1000);
+    if (m.state === MarketState.Proposed) {
+      if (now < d.challengeUntil) throw new Error('The contract refused it: the challenge window is still open. Nothing was taken.');
+    } else if (!d.voidableAfter || now < d.voidableAfter) throw new Error('The contract refused it: too early. Nothing was taken.');
     await tx(on);
-    market(id).state = MarketState.Resolved;
+    if (m.state === MarketState.Proposed) {
+      m.state = MarketState.Resolved;
+      state.resolvedAt[`${id}`] = now;
+    } else {
+      state.voids[`${id}`] = m.state === MarketState.Resolved || m.state === MarketState.Settling ? 'settlement' : 'resolution';
+      m.state = MarketState.Voided;
+    }
     save();
     on('done');
   },
   async decideChallenge(id, outcome, on) {
     await tx(on);
     Object.assign(market(id), { state: MarketState.Resolved, outcome });
+    state.resolvedAt[`${id}`] = Math.floor(Date.now() / 1000);
     save();
     on('done');
   },
   async resolve(id, outcome, on) {
     await tx(on);
     Object.assign(market(id), { state: MarketState.Resolved, outcome });
+    state.resolvedAt[`${id}`] = Math.floor(Date.now() / 1000);
     save();
     on('done');
   },
   async resolveOverdue(id, outcome, on) {
     await tx(on);
     Object.assign(market(id), { state: MarketState.Resolved, outcome });
+    state.resolvedAt[`${id}`] = Math.floor(Date.now() / 1000);
     save();
     on('done');
   },
@@ -498,6 +553,7 @@ export const demoActions: CubraActions = {
     await tx(on);
     const m = market(id);
     m.state = (clearOf(state, state.minCheck[`${id}`] ?? zeroHash) as boolean) ? MarketState.AwaitingOutcome : MarketState.Voided;
+    if (m.state === MarketState.Voided) state.voids[`${id}`] = 'minimum';
     save();
     on('done');
   },

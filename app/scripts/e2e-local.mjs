@@ -1,9 +1,15 @@
 /* global document */
 /**
  * Phase 1 end to end on a local Hardhat node, through the real app (Zama SDK, cleartext transport) in Chromium.
- * Six Hardhat test accounts each get test USDC, shield, deposit and bet (hidden and public) on one market; time is
+ * Six Hardhat test accounts each get test USDC, shield, deposit and bet (hidden and public) on two markets; time is
  * moved past close; the minimum check, settlement and claim run from the app's own buttons. The oracle's `resolve`
- * is a plain public call, sent here from the node's unlocked account #1.
+ * is a plain public call, sent here from the node's unlocked account #1. Also covered:
+ * - the keeper's claimFor (sent here from account #8, as the keeper service would): "Paid to your Cubra balance",
+ *   no Claim button; and a claimFor that lands while the Claim button is on screen (no transaction sent);
+ * - the second market is resolved and never settled; 31 days later "Cancel with refunds" voids it (settlement
+ *   timeout) and a bettor takes the exact refund;
+ * - the Verify page's live vault binding checks (C-01);
+ * - a bet right after a market is created (L-02: betting opens one block later).
  *
  *   node scripts/local-deploy.mjs http://127.0.0.1:8546 --seed      # fresh contracts + .env.local-node.local
  *   npx vite --port 5174 --strictPort --mode local-node              # the app on the local node
@@ -17,6 +23,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH ?? '/opt/node22/lib/nod
 const app = process.argv[2] ?? 'http://localhost:5174';
 const rpcUrl = process.argv[3] ?? 'http://127.0.0.1:8546';
 const MARKET = process.argv[4] ?? '3';
+const MARKET_B = String(Number(MARKET) + 1); // the seeded market that times out in settlement
 const FROM = process.argv[5] ?? 'start'; // start | resolve
 const out = new URL('../screenshots/e2e/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
@@ -82,6 +89,29 @@ async function moneyStep(n, amount, label, done) {
   await okline(step, done);
 }
 
+async function bet(market, side, hidden, amount) {
+  await page.goto(`${app}/market/${market}`);
+  const t = page.locator('.ticket.desk');
+  await t.getByRole('radio', { name: side }).click();
+  const sw = t.getByRole('switch');
+  if ((await sw.getAttribute('aria-checked')) === 'true' && !hidden) await sw.click();
+  await t.locator('input').fill(amount);
+  await t.getByRole('button', { name: 'Place sealed position' }).click();
+  await okline(t, /Position sealed/);
+}
+
+const KEEPER = '0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f'; // Hardhat account #8, unlocked on the node
+const claimForData = async (id, account) => {
+  const { encodeFunctionData, parseAbi } = await import('viem');
+  return encodeFunctionData({ abi: parseAbi(['function claimFor(uint256 id, address account)']), functionName: 'claimFor', args: [BigInt(id), account] });
+};
+const ACCOUNTS = await rpc('eth_accounts');
+async function keeperClaimFor(id, i) {
+  const tx = await rpc('eth_sendTransaction', [{ from: KEEPER, to: env.VITE_ADDR_MARKETS, data: await claimForData(id, ACCOUNTS[i]) }]);
+  const rec = await rpc('eth_getTransactionReceipt', [tx]);
+  log(`keeper (#8) claimFor(market ${id}, account #${i}): status ${rec?.status}`);
+}
+
 // 1. Fund and bet from six accounts.
 for (const [i, side, hidden, amount] of FROM === 'start' ? BETS : []) {
   await as(i, '/money');
@@ -97,14 +127,38 @@ for (const [i, side, hidden, amount] of FROM === 'start' ? BETS : []) {
   const sw = t.getByRole('switch');
   if ((await sw.getAttribute('aria-checked')) === 'true' && !hidden) await sw.click();
   await t.locator('input').fill(amount);
-  await t.getByRole('button', { name: 'Place sealed position' }).click();
-  await okline(t, /Position sealed/);
-  log(`account #${i}: bet ${amount} on ${side}, side ${hidden ? 'hidden' : 'public'}`);
-  if (i === 2) await page.screenshot({ path: `${out}01-bet-placed.png`, fullPage: true });
+  if (i === 2) {
+    // CHALLENGE M-01: a market with few wallets says so in the ticket.
+    await t.locator('.hint.few', { hasText: /Few wallets have bet here so far/ }).waitFor({ timeout: 20_000 });
+    log('few-bettors note shown in the ticket');
+  }
+  if (i === 7) {
+    // CRITIQUE-01 M4: leave the page right after placing; the toast region must carry the result.
+    await page.waitForFunction(() => {
+      const b = document.querySelector('.ticket.desk .btn-gold');
+      return b && !b.disabled && b.textContent.includes('Place sealed position');
+    });
+    await page.evaluate(() => {
+      document.querySelector('.ticket.desk .btn-gold')?.click();
+      document.querySelector('.nav a[href="/"]')?.click();
+    });
+    const toast = page.locator('.toasts .toast', { hasText: /Position sealed/ });
+    await toast.waitFor({ timeout: 60_000 });
+    await page.screenshot({ path: `${out}01b-toast-after-leaving.png` });
+    await toast.waitFor({ state: 'detached', timeout: 15_000 });
+    log(`account #${i}: bet ${amount} on ${side} placed after leaving the page; toast shown, then dismissed itself`);
+  } else {
+    await t.getByRole('button', { name: 'Place sealed position' }).click();
+    await okline(t, /Position sealed/);
+    log(`account #${i}: bet ${amount} on ${side}, side ${hidden ? 'hidden' : 'public'}`);
+    if (i === 2) await page.screenshot({ path: `${out}01-bet-placed.png`, fullPage: true });
+  }
+  await bet(MARKET_B, side, true, '1');
+  log(`account #${i}: bet 1 on ${side} in market ${MARKET_B}, side hidden`);
 }
 
-async function keeper(label, done) {
-  await page.goto(`${app}/market/${MARKET}`);
+async function keeper(label, done, market = MARKET) {
+  await page.goto(`${app}/market/${market}`);
   const card = page.locator('.ticket.status');
   const before = await card.locator('h2').innerText();
   await card.getByRole('button', { name: label }).click();
@@ -142,20 +196,24 @@ await rpc('evm_mine');
 log('node time moved 3 h past now (market closed)');
 
 // 4. Keeper steps from the app (anyone can run them).
-await keeper('Start the minimum check');
-await keeper('Finish the minimum check', 'public decryption with proof of the one public bit');
+for (const mk of [MARKET, MARKET_B]) {
+  await keeper('Start the minimum check', `market ${mk}`, mk);
+  await keeper('Finish the minimum check', `market ${mk}: public decryption with proof of the one public bit`, mk);
+}
 }
 await as(2, `/market/${MARKET}`);
 log(`status: ${(await page.locator('.ticket.status').innerText()).replace(/\s+/g, ' ').slice(0, 160)}`);
 
 // 5. Oracle (account #1) reports Yes: a public call, no encrypted input.
 const { encodeFunctionData, parseAbi } = await import('viem');
-const data = encodeFunctionData({ abi: parseAbi(['function resolve(uint256 id, bool outcome)']), functionName: 'resolve', args: [BigInt(MARKET), true] });
-const status = await page.locator('.ticket.status h2').innerText();
-if (/Waiting for the outcome/.test(status)) {
-const tx = await rpc('eth_sendTransaction', [{ from: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', to: env.VITE_ADDR_MARKETS, data }]);
-const rec = await rpc('eth_getTransactionReceipt', [tx]);
-log(`oracle resolved Yes (status ${rec?.status})`);
+for (const mk of [MARKET, MARKET_B]) {
+  await page.goto(`${app}/market/${mk}`);
+  const status = await page.locator('.ticket.status h2').innerText();
+  if (!/Waiting for the outcome/.test(status)) continue;
+  const data = encodeFunctionData({ abi: parseAbi(['function resolve(uint256 id, bool outcome)']), functionName: 'resolve', args: [BigInt(mk), true] });
+  const tx = await rpc('eth_sendTransaction', [{ from: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', to: env.VITE_ADDR_MARKETS, data }]);
+  const rec = await rpc('eth_getTransactionReceipt', [tx]);
+  log(`oracle resolved market ${mk} Yes (status ${rec?.status})`);
 }
 
 // 6. Settlement steps from the app until "Payouts open".
@@ -167,13 +225,38 @@ for (let k = 0; k < 10; k++) {
 }
 await page.screenshot({ path: `${out}03-settled.png`, fullPage: true });
 
+// 6b. The keeper pays a winner (#4) with claimFor: the position says so, with no Claim button, and reveals.
+await keeperClaimFor(MARKET, 4);
+await as(4, `/market/${MARKET}`);
+await page.locator('.pos .pos-note', { hasText: /Paid to your Cubra balance/ }).waitFor({ timeout: 20_000 });
+if (await page.locator('.pos').getByRole('button', { name: /Claim/ }).count()) throw new Error('claimed by the keeper, but a Claim button is shown');
+await page.screenshot({ path: `${out}03b-paid-by-keeper.png`, fullPage: true });
+await page.locator('.pos').getByRole('button', { name: 'Reveal' }).click();
+await page.locator('.pos .revealed').last().waitFor({ timeout: 60_000 });
+await page.waitForTimeout(900);
+log(`account #4 (paid by the keeper): ${(await page.locator('.pos').innerText()).replace(/\s+/g, ' ')}`);
+
+// 6c. The keeper's claimFor lands while #3's Claim button is on screen: the click sends nothing and says so.
+await as(3, `/market/${MARKET}`);
+const btn3 = page.locator('.pos').getByRole('button', { name: 'Claim payout' });
+await btn3.waitFor({ timeout: 20_000 });
+await keeperClaimFor(MARKET, 3);
+const nonce3 = await rpc('eth_getTransactionCount', [ACCOUNTS[3], 'latest']);
+await btn3.click();
+await okline(page.locator('.pos'), /Paid to your Cubra balance/);
+const said = await page.locator('.pos .okline').innerText();
+if (!/claimed for you first/.test(said)) throw new Error(`expected the already-paid note, got: ${said}`);
+if ((await rpc('eth_getTransactionCount', [ACCOUNTS[3], 'latest'])) !== nonce3) throw new Error('a transaction was sent for an already-claimed position');
+log(`account #3: Claim clicked after the keeper paid it: "${said.replace(/\s+/g, ' ')}", no transaction sent`);
+await page.screenshot({ path: `${out}03c-claim-after-keeper.png`, fullPage: true });
+
 // 7. Claim and reveal the payout (account #2, a winner); then a loser (#5) claims an encrypted 0.
 for (const i of [2, 5]) {
   await as(i, `/market/${MARKET}`);
   const claimBtn = page.locator('.pos').getByRole('button', { name: 'Claim payout' });
   if (await claimBtn.count()) {
     await claimBtn.click();
-    await okline(page.locator('.pos'), /Payout claimed/);
+    await okline(page.locator('.pos'), /Paid to your Cubra balance/);
     log(`account #${i}: claimed`);
     await page.reload();
   } else log(`account #${i}: already claimed`);
@@ -191,6 +274,72 @@ await page.locator('.bal-card.main .revealed').first().waitFor({ timeout: 60_000
 await page.waitForTimeout(900);
 log(`account #2 Cubra balance: ${(await page.locator('.bal-card.main .amt-xl').innerText()).replace(/\s+/g, ' ')}`);
 await page.screenshot({ path: `${out}05-portfolio.png`, fullPage: true });
+
+// 9. Settlement timeout (H-01): market B was resolved and never settled. 31 days later anyone can cancel it.
+await rpc('evm_increaseTime', [31 * 86400]);
+await rpc('evm_mine');
+log('node time moved 31 days ahead (past the settlement timeout of market B)');
+// A decryption permit's lifetime is checked against block time, and the SDK dates new permits by the browser's
+// clock. After jumping the node a month ahead, move the browser's clock to the chain's (real chains need nothing).
+const chainTs = Number((await rpc('eth_getBlockByNumber', ['latest', false])).timestamp);
+await page.clock.install({ time: new Date((chainTs - 60) * 1000) });
+log('browser clock set to the chain time, so new permits are dated like the chain');
+await as(2, `/market/${MARKET_B}`);
+await keeper('Cancel with refunds', 'finalize voids a market whose settlement never finished', MARKET_B);
+await page.goto(`${app}/market/${MARKET_B}`);
+await page.locator('.ticket.status h2', { hasText: 'No outcome in time, refunds' }).waitFor({ timeout: 20_000 });
+await page.locator('.tl', { hasText: 'Settlement didn’t finish' }).waitFor({ timeout: 20_000 });
+log(`market ${MARKET_B}: ${(await page.locator('.ticket.status').innerText()).replace(/\s+/g, ' ')}`);
+await page.locator('.pos').getByRole('button', { name: 'Claim refund' }).click();
+await okline(page.locator('.pos'), /Paid to your Cubra balance/);
+await page.reload();
+await page.locator('.pos').getByRole('button', { name: 'Reveal' }).click();
+await page.locator('.pos .revealed').last().waitFor({ timeout: 60_000 });
+await page.waitForTimeout(900);
+log(`account #2 refund in market ${MARKET_B}: ${(await page.locator('.pos').innerText()).replace(/\s+/g, ' ')}`);
+await page.screenshot({ path: `${out}06-timeout-refund.png`, fullPage: true });
+
+// 10. Verify: the vault is bound to this CubraMarkets and has no owner (C-01), read live.
+await page.goto(`${app}/verify#binding`);
+await page.locator('.vbind .vres').first().waitFor({ timeout: 20_000 });
+const results = await page.locator('.vbind tbody tr').allInnerTexts();
+log(`vault binding:\n  ${results.map((r) => r.replace(/\s+/g, ' ')).join('\n  ')}`);
+if (!results.length || !results.every((r) => /Pass/.test(r))) throw new Error('a vault binding check did not pass');
+await page.locator('#binding').screenshot({ path: `${out}07-vault-binding.png` });
+
+// 11. L-02: a market created a moment ago takes bets from the next block.
+const now = Number((await rpc('eth_getBlockByNumber', ['latest', false])).timestamp);
+const create = encodeFunctionData({
+  abi: parseAbi(['function createImported(string question, string category, uint64 closeTime, string sourceRef) returns (uint256)']),
+  functionName: 'createImported',
+  args: ['Will the e2e market open one block later?', 'Tech', BigInt(now + 86400), 'This test'],
+});
+const ctx0 = await rpc('eth_sendTransaction', [{ from: ACCOUNTS[0], to: env.VITE_ADDR_MARKETS, data: create }]);
+await rpc('eth_getTransactionReceipt', [ctx0]);
+const created = String(Number(MARKET_B) + 1);
+await page.goto(`${app}/market/${created}`);
+const t5 = page.locator('.ticket.desk');
+await t5.getByRole('radio', { name: 'Yes' }).click();
+await t5.locator('input').fill('1');
+const blockBefore = await rpc('eth_blockNumber');
+await t5.getByRole('button', { name: 'Place sealed position' }).click();
+const opening = await t5
+  .getByRole('button', { name: 'Market opens in a moment' })
+  .waitFor({ timeout: 20_000 })
+  .then(() => true)
+  .catch(() => false);
+log(`market ${created}: right after creating, the ticket ${opening ? 'said "Market opens in a moment"' : 'did not wait (the bet simulated fine)'}`);
+if (opening) {
+  // A quiet local node mines no block on its own: the app waits a few seconds, then asks to try again.
+  await t5.locator('.okline b', { hasText: /Market opens in a moment/ }).waitFor({ timeout: 30_000 });
+  log(`calm note: ${(await t5.locator('.okline').innerText()).replace(/\s+/g, ' ')}`);
+  await page.screenshot({ path: `${out}08-market-opening.png`, fullPage: true });
+  if ((await rpc('eth_blockNumber')) !== blockBefore) throw new Error('a block was mined while waiting: nothing should have been sent');
+  await rpc('evm_mine');
+  await t5.getByRole('button', { name: 'Try again' }).click();
+}
+await okline(t5, /Position sealed/);
+log(`market ${created}: bet placed one block after creation`);
 
 log(errors.length ? `console errors:\n  ${errors.join('\n  ')}` : 'no console errors');
 await browser.close();

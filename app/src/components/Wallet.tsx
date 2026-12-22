@@ -19,6 +19,9 @@ import { SealedAmount } from './Sealed';
 
 type LocalConnector = { selectAccount?: (i: number) => void };
 
+/** The network as one short word on narrow screens (CRITIQUE-01 m12). */
+const SHORT_LABEL = { demo: 'Demo', local: 'Local', testnet: 'Testnet' } as const;
+
 export function NetworkBadge() {
   const conn = useConnection();
   const wrong = !IS_DEMO && conn.isConnected && conn.chainId !== CHAIN_ID;
@@ -26,6 +29,9 @@ export function NetworkBadge() {
     <span className={wrong ? 'net bad' : 'net'} title={wrong ? 'Your wallet is on another network' : `Network: ${MODE_LABEL[MODE]}`}>
       <i aria-hidden="true" />
       <span className="t">{wrong ? 'Wrong network' : MODE_LABEL[MODE]}</span>
+      <span className="tm" aria-hidden="true">
+        {wrong ? 'Wrong network' : SHORT_LABEL[MODE]}
+      </span>
       <span className="sr">{wrong ? 'Wrong network' : MODE_LABEL[MODE]}</span>
     </span>
   );
@@ -38,10 +44,20 @@ export function BalanceChip() {
   const { ready } = useActions();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const chip = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const down = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    // CRITIQUE-01 m6: closing by Esc, or by a click on nothing focusable, hands focus back to the chip.
+    const down = (e: PointerEvent) => {
+      if (box.current?.contains(e.target as Node)) return;
+      setOpen(false);
+      if (!(e.target as Element).closest?.('a,button,input,select,textarea,[tabindex]')) requestAnimationFrame(() => chip.current?.focus());
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      chip.current?.focus();
+    };
     document.addEventListener('pointerdown', down);
     document.addEventListener('keydown', key);
     return () => {
@@ -56,6 +72,7 @@ export function BalanceChip() {
     <div className="balwrap" ref={box}>
       <button
         type="button"
+        ref={chip}
         className="balchip"
         aria-expanded={open}
         aria-controls="balpop"
@@ -212,7 +229,10 @@ export function ConnectDialog() {
         )}
         {err && (
           <p className="step-err" role="alert">
-            {err}
+            <span className="bang" aria-hidden="true">
+              !
+            </span>
+            <span>{err}</span>
           </p>
         )}
         <p className="fine">Connecting shares your public address with this page. Your balances stay sealed until you choose to reveal them.</p>
@@ -315,7 +335,7 @@ function AccountDialog({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
-/** "Reset private state": forget every revealed value and drop this browser's decryption permits. */
+/** "Reset private state": forget every revealed value and drop this browser's decryption permits and key pair. */
 function ResetPrivate() {
   const { actions, ready } = useActions();
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'err'>('idle');
@@ -337,10 +357,10 @@ function ResetPrivate() {
       </button>
       <small className="steel" role="status">
         {state === 'done'
-          ? 'Done. Revealed values are hidden and this browser’s permits are gone.'
+          ? 'Done. Revealed values are hidden, and this browser’s permits and decryption key are gone.'
           : state === 'err'
             ? 'Revealed values are hidden, but the permits couldn’t be cleared. Try again.'
-            : 'Hides every revealed value and removes this browser’s permits.'}
+            : 'Hides every revealed value and removes this browser’s permits and decryption key.'}
       </small>
     </div>
   );

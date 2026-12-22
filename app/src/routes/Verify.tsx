@@ -4,11 +4,13 @@
  */
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { zeroHash, type Address, type Hex } from 'viem';
+import { isAddressEqual, zeroAddress, zeroHash, type Address, type Hex } from 'viem';
 import { Icon } from '../components/Icon';
 import { SealedTag, WhoTag } from '../components/Sealed';
-import { ADDRESSES, ADDRESS_SOURCE, CHAIN_ID, deployment, explorerAddress, IS_DEMO, MODE, MODE_LABEL, ZAMA_CONTRACTS } from '../config/mode';
-import { MARKETS_ADDRESS, reads, useMarkets, useMe, useParams } from '../data/hooks';
+import { StepIcon } from '../components/Steps';
+import { DEMO_VAULT } from '../demo/store';
+import { ADDRESSES, ADDRESS_SOURCE, CHAIN_ID, deployment, explorerAddress, IS_DEMO, MODE, MODE_LABEL, ZAMA_CONTRACTS, PERMIT_TTL_DAYS } from '../config/mode';
+import { MARKETS_ADDRESS, reads, useMarkets, useMe, useParams, useVaultBinding } from '../data/hooks';
 import { abiSource } from '../lib/abi';
 import { shortHandle } from '../lib/format';
 import {
@@ -20,10 +22,12 @@ import {
   NEAR_MINIMUM,
   ONLY_PUBLIC_VALUE,
   ORACLE_TRUST,
-  PERMIT_SCOPE,
+  PERMIT_SCOPE_FOR,
   SETTLEMENT,
   SIDE_HIDDEN,
   USER_DECRYPTION,
+  VAULT_BINDING_INTRO,
+  VAULT_BINDING_WHY,
   WINNER_MATH,
   type Who,
 } from '../lib/privacy';
@@ -154,6 +158,8 @@ export default function VerifyPage() {
         </div>
       </section>
 
+      <VaultBindingCheck />
+
       <section className="vsec" id="who" aria-labelledby="v-who">
         <h2 className="t-title" id="v-who">
           Who can see what, Phase 1
@@ -206,7 +212,7 @@ export default function VerifyPage() {
           <li>{NEAR_MINIMUM}</li>
           <li>{ORACLE_TRUST}</li>
           <li>{KMS_THRESHOLD}</li>
-          <li>{PERMIT_SCOPE}</li>
+          <li>{PERMIT_SCOPE_FOR(PERMIT_TTL_DAYS)}</li>
         </ul>
       </section>
 
@@ -223,7 +229,10 @@ export default function VerifyPage() {
           </li>
           <li>
             <span className="mono">app/scripts/e2e-local.mjs</span>{' '}
-            <span className="steel">the whole Phase 1 flow through this app on a local node: deposit, hidden and public bets, reveal, minimum check, settlement, claim</span>
+            <span className="steel">
+              the whole Phase 1 flow through this app on a local node: deposit, hidden and public bets, reveal, minimum check, settlement, claims by you and by
+              the keeper, a settlement-timeout refund, and the vault binding checks above
+            </span>
           </li>
           <li>
             <span className="mono">docs/CONFIDENTIALITY.md</span> <span className="steel">the source of every privacy sentence in this app</span>
@@ -231,6 +240,85 @@ export default function VerifyPage() {
         </ul>
       </section>
     </div>
+  );
+}
+
+const same = (a: Address | undefined, b: Address | undefined) => Boolean(a && b && isAddressEqual(a, b));
+
+/** Challenger C-01: the vault is bound once to CubraMarkets and has no owner. Read live, every 30 s. */
+function VaultBindingCheck() {
+  const q = useVaultBinding();
+  const b = q.data;
+  const vault = IS_DEMO ? DEMO_VAULT : ADDRESSES.vault;
+  const rows: { k: string; call: string; value?: Address; ok?: boolean; want: string }[] = [
+    { k: 'Bound to CubraMarkets', call: 'vault.markets()', value: b?.markets, ok: b && same(b.markets, MARKETS_ADDRESS), want: 'the CubraMarkets address above' },
+    { k: 'No owner', call: 'vault.owner()', value: b?.owner, ok: b && b.owner === zeroAddress, want: '0x0' },
+    ...(b?.pendingOwner !== undefined
+      ? [{ k: 'No pending owner', call: 'vault.pendingOwner()', value: b.pendingOwner, ok: b.pendingOwner === zeroAddress, want: '0x0' }]
+      : []),
+    { k: 'CubraMarkets uses this vault', call: 'markets.vault()', value: b?.marketsVault, ok: b && same(b.marketsVault, vault), want: 'the CubraVault address above' },
+  ];
+  const pass = b ? rows.every((r) => r.ok) : undefined;
+  return (
+    <section className="vsec" id="binding" aria-labelledby="v-bind">
+      <h2 className="t-title" id="v-bind">
+        Vault binding
+      </h2>
+      <p className="vline">
+        {VAULT_BINDING_INTRO}
+        {IS_DEMO && ' Simulated in demo mode.'}
+      </p>
+      {q.isError ? (
+        <p className="hint">Couldn’t read the vault: {q.error instanceof Error ? q.error.message.split('\n')[0] : String(q.error)}</p>
+      ) : (
+        <div className="vtable-wrap">
+          <table className="vtable vbind">
+            <thead>
+              <tr>
+                <th scope="col">Check</th>
+                <th scope="col">Reads</th>
+                <th scope="col">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.call}>
+                  <th scope="row">
+                    {r.k}
+                    <small>
+                      Expect <span className="mono">{r.want}</span>
+                    </small>
+                  </th>
+                  <td>
+                    <span className="mono call">{r.call}</span>
+                    {r.value ? (
+                      <span className="addr">
+                        <span className="mono">{r.value}</span>
+                        <Copy text={r.value} />
+                      </span>
+                    ) : (
+                      <span className="steel">{q.isLoading ? 'Reading…' : 'Not read'}</span>
+                    )}
+                  </td>
+                  <td className="res">
+                    {r.ok === undefined ? (
+                      <span className="steel">…</span>
+                    ) : (
+                      <span className="vres">
+                        <StepIcon state={r.ok ? 'done' : 'err'} />
+                        {r.ok ? 'Pass' : 'Doesn’t match'}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {pass === false && <p className="hint">One check doesn’t match. Don’t deposit until it does, and tell the team.</p>}
+      <p className="vline">{VAULT_BINDING_WHY}</p>
+    </section>
   );
 }
 

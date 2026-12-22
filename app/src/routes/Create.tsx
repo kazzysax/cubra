@@ -76,7 +76,13 @@ export default function CreatePage() {
   const submit = () => {
     setTouched(true);
     if (!valid || shortBond) return;
-    void run.run((on) => actions.createCommunity(q.trim(), cat, closeTime, criteria.trim(), on));
+    void run.run((on) => actions.createCommunity(q.trim(), cat, closeTime, criteria.trim(), on), {
+      title: 'Your new market',
+      success: 'Market created',
+      failure: 'The market wasn’t created',
+      to: '/?tab=community',
+      toLabel: 'View community markets',
+    });
   };
   const err = (k: keyof typeof errors) =>
     touched && errors[k] ? (
@@ -190,14 +196,16 @@ export default function CreatePage() {
             <div className="bond">
               <div className="r">
                 <span>
-                  Bond: <b className="num">{formatAmount(bond)} USDC</b>, public. Returned if your outcome stands.
+                  Bond: <b className="num">{formatAmount(bond)} USDC</b>, public. Returned if your outcome stands or the market is cancelled.
                 </span>
                 <WhoTag all>Everyone</WhoTag>
               </div>
               <p>
                 You propose the outcome{p ? ` within ${duration(p.creatorDeadline)} of the minimum check` : ''}. Anyone can challenge it
                 {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the team multisig decides
-                challenges. {BONDS_PUBLIC}
+                challenges, and the side it agrees with gets both bonds. If a challenge is still undecided {p ? duration(p.resolutionTimeout) : '30 days'} after the
+                minimum check, the market can be cancelled with refunds and you get both bonds. Miss your deadline, and the team multisig can post the outcome and
+                keep your bond. {BONDS_PUBLIC}
               </p>
             </div>
 
