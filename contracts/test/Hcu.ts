@@ -47,7 +47,10 @@ void describe('HCU limits (15% margin)', async function () {
     await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
     const calls = await c.settle(id, 1000);
     for (const [i, r] of calls.entries()) await measure(`settleStep call ${String(i + 1)}`, r);
-    for (const w of [a, b, d, e, f, g]) await measure('claim', c.claim(w, id));
+    for (const [i, w] of [a, b, d, e, f, g].entries()) {
+      if (i % 2 === 0) await measure('claim', c.claim(w, id));
+      else await measure('claimFor (keeper)', c.claimFor(c.keeper, id, w));
+    }
     return calls.length;
   }
 
@@ -59,6 +62,21 @@ void describe('HCU limits (15% margin)', async function () {
   void it('with a fee: same, settlement takes 6 calls (the fee setup runs alone)', async function () {
     const c = await deployCubra(connection, { feeBps: 1000 });
     assert.equal(await run(c), 6);
+  });
+
+  void it('timeout void from Settling (fee reversal) and the refunds after it are within the margin', async function () {
+    const c = await deployCubra(connection, { feeBps: 1000 });
+    const players = c.bettors.slice(0, 6);
+    for (const w of players) await c.fund(w, 10n * ONE);
+    const { id } = await c.createImported(DAY);
+    for (const [i, w] of players.entries()) await c.betHidden(w, id, i < 3, ONE + BigInt(i));
+    assert.equal(await c.closeAndCheck(id), true);
+    await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+    await c.wait(c.markets.write.settleStep([id, 13])); // fee setup
+    await c.wait(c.markets.write.settleStep([id, 13]));
+    await c.networkHelpers.time.increase(Number(30n * DAY));
+    await measure('finalize (void from Settling, fee reversed)', c.wait(c.markets.write.finalize([id])));
+    for (const w of players) await measure('claimFor (refund)', c.claimFor(c.keeper, id, w));
   });
 
   void it('voided refund claim is within the margin', async function () {

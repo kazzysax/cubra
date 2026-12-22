@@ -76,8 +76,11 @@ void describe('Privacy', async function () {
     await c.wait(c.markets.write.resolve([settledId, true], { account: c.oracle.account }));
     await c.settle(settledId, 13);
     await recordSealed(settledId);
-    for (const w of players) {
-      await c.claim(w, settledId);
+    // Half the positions claim themselves, the keeper claims the other half (claimFor): either way the payout is
+    // granted to the position's owner only.
+    for (const [i, w] of players.entries()) {
+      if (i % 2 === 0) await c.claim(w, settledId);
+      else await c.claimFor(c.keeper, settledId, w);
       await record(w, [settledId]);
     }
     // Voided market: too few bettors, refunds.
@@ -252,6 +255,8 @@ void describe('Privacy', async function () {
       'oracle',
       'previousOwner',
       'newOwner',
+      'markets',
+      'steps',
       // FHE.checkSignatures' event: carries only the minimum-check bit (already public).
       'handlesList',
       'abiEncodedCleartexts',
@@ -286,7 +291,8 @@ void describe('Privacy', async function () {
           'MarketVoided',
           'Deposited',
           'Withdrew',
-          'MarketAuthorized',
+          'MarketsBound',
+          'OwnershipTransferred',
         ].includes(n),
         `unexpected event ${n}`,
       );

@@ -4,6 +4,7 @@ pragma solidity ^0.8.27;
 import {FHE, ebool, euint32, euint64, euint128, externalEbool, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -23,12 +24,17 @@ import {ICubraVault} from "./interfaces/ICubraVault.sol";
 /// 5. that bit is accepted once, through FHE.checkSignatures, for the stored handle only;
 /// 6. the admin (owner), oracle and keeper hold no ACL right on any handle.
 ///
+/// Liveness: every state but CheckRequested has a public way forward or out. AwaitingOutcome and Challenged void
+/// after RESOLUTION_TIMEOUT, Resolved and Settling void after SETTLEMENT_TIMEOUT (finalize, anyone), and every
+/// bettor then gets an exact refund. Anyone may claim for anyone (claimFor): payouts always go to the position's
+/// own vault balance.
+///
 /// Settlement: q = floor((poolYes + poolNo) * 2^20 / poolWinning) by restoring long division on euint128,
 /// one quotient bit per step, resumable across settleStep calls. When the minimum rule holds the winning pool is
 /// at least 3 * MIN_STAKE >= 2^21 and the total pool is below 2^64 (it is cUSDC), so q < 2^63: 63 bits are always
 /// enough, and poolWinning is never 0 when settlement runs. Each winner gets floor(stake * q / 2^20) <= their
 /// share, so payouts never exceed the pool; dust stays in the vault.
-contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard {
+contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     // ---------------------------------------------------------------- constants
@@ -39,6 +45,10 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
     uint32 public constant QUOTIENT_BITS = 63;
     uint32 public constant SETTLE_TOTAL = QUOTIENT_BITS + 1; // 1 setup step + 63 division steps
     uint64 public constant RESOLUTION_TIMEOUT = 30 days;
+    /// A resolved market not Settled this long after its outcome can be voided by anyone (refunds).
+    uint64 public constant SETTLEMENT_TIMEOUT = 30 days;
+    /// Initial settleStep size (HCU_REPORT.md). The admin may only lower it, never below 1.
+    uint32 public constant DEFAULT_SETTLE_STEPS_PER_TX = 13;
     uint16 public constant MAX_FEE_BPS = 1_000; // 10% of winnings, never of stakes
     uint256 private constant MAX_QUESTION_BYTES = 512;
     uint256 private constant MAX_CATEGORY_BYTES = 64;
@@ -73,6 +83,8 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
         uint64 closeTime;
         uint64 awaitingSince; // when the minimum check was finalized as met
         uint64 proposedAt;
+        uint64 resolvedAt; // when the outcome became final (Resolved)
+        uint64 createdBlock; // no bets in the creation block (deterministic same-block handles, L-02)
         uint32 settleDone;
         string question;
         string category;
@@ -89,6 +101,7 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
         euint128 divisor; // poolWinning
         euint128 remainder;
         euint128 quotient; // the multiplier q
+        euint64 fee; // fee taken at settlement setup (only when feeBps > 0)
     }
 
     struct Position {
@@ -112,13 +125,14 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
     uint16 private immutable _feeBps;
 
     address private _oracle;
+    uint32 internal _stepsPerTx = DEFAULT_SETTLE_STEPS_PER_TX;
     Market[] private _markets;
     mapping(uint256 id => Sealed) private _sealed;
     mapping(uint256 id => mapping(address account => Position)) private _positions;
     mapping(address account => uint256[]) private _marketsOf;
     /// Fees taken from winnings (only when feeBps > 0), summed per market at settlement. Readable by nobody; Phase 1
     /// has no sweep on purpose (see HCU_REPORT.md, Notes).
-    euint64 private _feesAccrued;
+    euint64 internal _feesAccrued;
 
     struct Params {
         ICubraVault vault;
@@ -201,6 +215,7 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
         m.state = MarketState.Open;
         m.creator = msg.sender;
         m.createdAt = uint64(block.timestamp);
+        m.createdBlock = uint64(block.number);
         m.closeTime = closeTime;
         m.question = question;
         m.category = category;
@@ -267,6 +282,10 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
     function _requireBettingOpen(uint256 id) private view {
         Market storage m = _market(id);
         if (m.state != MarketState.Open || block.timestamp >= m.closeTime) revert CubraBettingClosed(id);
+        // FHE handles are derived per block: in the creation block the pools' initial encrypted 0 and a first
+        // bettor's fresh stake 0 are the same handle, so the pool would equal (and be ACL-allowed like) that
+        // bettor's stake. Betting starts the block after creation.
+        if (block.number <= m.createdBlock) revert CubraTooEarly(id);
     }
 
     /// @dev Moves select(balance >= requested, requested, 0) out of the caller's vault balance.
@@ -338,6 +357,7 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
             m.awaitingSince = uint64(block.timestamp);
         } else {
             _void(id, m);
+            if (m.kind == MarketKind.Community) _pay(m.creator, _creatorBond);
         }
     }
 
@@ -385,13 +405,26 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
     /// @inheritdoc ICubraMarkets
     function finalize(uint256 id) external nonReentrant {
         Market storage m = _market(id);
-        if (m.state == MarketState.Proposed) {
+        MarketState state = m.state;
+        if (state == MarketState.Proposed) {
             if (block.timestamp < m.proposedAt + _challengeWindow) revert CubraTooEarly(id);
             _resolve(id, m, m.outcome);
             _pay(m.creator, _creatorBond);
-        } else if (m.state == MarketState.AwaitingOutcome || m.state == MarketState.Challenged) {
+        } else if (state == MarketState.AwaitingOutcome || state == MarketState.Challenged) {
             if (block.timestamp < m.awaitingSince + RESOLUTION_TIMEOUT) revert CubraTooEarly(id);
-            _void(id, m); // returns every bond
+            _void(id, m);
+            if (m.kind == MarketKind.Community) {
+                // Challenged and never decided: the creator's proposal stood unrefuted, so the creator gets both
+                // bonds (a challenge is never free). AwaitingOutcome: the creator's bond goes back.
+                _pay(m.creator, state == MarketState.Challenged ? _creatorBond + _challengeBond : _creatorBond);
+            }
+        } else if (state == MarketState.Resolved || state == MarketState.Settling) {
+            // Settlement never finished (an HCU or KMS change, nobody running the steps): refunds for everyone.
+            // Bonds were already paid out at resolution.
+            if (block.timestamp < m.resolvedAt + SETTLEMENT_TIMEOUT) revert CubraTooEarly(id);
+            Sealed storage s = _sealed[id];
+            if (FHE.isInitialized(s.fee)) _feesAccrued = _keep(FHE.sub(_feesAccrued, s.fee));
+            _void(id, m);
         } else {
             revert CubraWrongState(id, m.state);
         }
@@ -415,17 +448,14 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
     function _resolve(uint256 id, Market storage m, bool outcome) private {
         m.state = MarketState.Resolved;
         m.outcome = outcome;
+        m.resolvedAt = uint64(block.timestamp);
         emit Resolved(id, outcome);
     }
 
-    /// @dev Voided: everyone may claim a refund; community bonds go back to whoever posted them.
+    /// @dev Voided: everyone may claim a refund. Bonds are settled by the caller (they depend on the path).
     function _void(uint256 id, Market storage m) private {
         m.state = MarketState.Voided;
         emit MarketVoided(id);
-        if (m.kind == MarketKind.Community) {
-            _pay(m.creator, _creatorBond);
-            if (m.challenger != address(0)) _pay(m.challenger, _challengeBond);
-        }
     }
 
     function _pay(address to, uint256 amount) private {
@@ -461,7 +491,9 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
                 // than their stake back).
                 euint128 fee = FHE.div(FHE.mul(FHE.sub(total, divisor), uint128(_feeBps)), 10_000);
                 total = FHE.sub(total, fee);
-                _feesAccrued = _keep(FHE.add(_feesAccrued, FHE.asEuint64(fee)));
+                euint64 fee64 = _keep(FHE.asEuint64(fee));
+                s.fee = fee64; // reversed if the market is voided before it settles
+                _feesAccrued = _keep(FHE.add(_feesAccrued, fee64));
                 budget = 1;
             }
             rem = FHE.shl(total, FRACTION_BITS);
@@ -495,21 +527,35 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
     }
 
     /// @dev Steps per settleStep call. Measured in HCU_REPORT.md: each division step adds ~317k HCU of depth, so
-    /// 13 steps stay >= 15% under the 5,000,000 depth limit (and far under 20,000,000 per tx). Virtual only so a
-    /// test harness can probe the limits.
-    function _settleStepsPerTx() internal view virtual returns (uint32) {
-        return 13;
+    /// 13 steps stay >= 15% under the 5,000,000 depth limit (and far under 20,000,000 per tx). The admin may lower
+    /// it (setSettleStepsPerTx) if Zama's limits or prices change.
+    function _settleStepsPerTx() private view returns (uint32) {
+        return _stepsPerTx;
     }
 
     // ================================================================ claims
 
     /// @inheritdoc ICubraMarkets
     function claim(uint256 id) external nonReentrant {
-        Market storage m = _market(id);
         Position storage p = _positions[id][msg.sender];
         if (!p.entered) revert CubraNoPosition(id, msg.sender);
         if (p.claimed) revert CubraAlreadyClaimed(id, msg.sender);
+        _claim(id, msg.sender, p);
+    }
 
+    /// @inheritdoc ICubraMarkets
+    /// @dev Already claimed: does nothing (no revert), so the keeper can claim for every position without racing
+    /// the bettors' own claims.
+    function claimFor(uint256 id, address account) external nonReentrant {
+        Position storage p = _positions[id][account];
+        if (!p.entered) revert CubraNoPosition(id, account);
+        if (p.claimed) return;
+        _claim(id, account, p);
+    }
+
+    /// @dev Credits `account`'s own vault balance, whoever calls. Same operations for winners and losers.
+    function _claim(uint256 id, address account, Position storage p) private {
+        Market storage m = _market(id);
         euint64 payout;
         if (m.state == MarketState.Settled) {
             payout = _winnings(_sealed[id].quotient, m.outcome ? p.stakeYes : p.stakeNo);
@@ -520,11 +566,11 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
         }
 
         p.claimed = true;
-        p.payout = _keepFor(payout, msg.sender);
+        p.payout = _keepFor(payout, account);
         FHE.allowTransient(payout, address(_vault));
-        _vault.credit(msg.sender, payout);
+        _vault.credit(account, payout);
 
-        emit Claimed(id, msg.sender);
+        emit Claimed(id, account);
     }
 
     /// @dev floor(stake * q / 2^20). A loser's winning-side stake is an encrypted 0, so they run the same operations
@@ -541,6 +587,14 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
         if (newOracle == address(0)) revert CubraInvalidParameter();
         _oracle = newOracle;
         emit OracleChanged(newOracle);
+    }
+
+    /// @inheritdoc ICubraMarkets
+    /// @dev Only ever lower (a smaller step only slows settlement: anyone can still finish it), never below 1.
+    function setSettleStepsPerTx(uint32 steps) external onlyOwner {
+        if (steps == 0 || steps > _stepsPerTx) revert CubraInvalidParameter();
+        _stepsPerTx = steps;
+        emit SettleStepsPerTxChanged(steps);
     }
 
     // ================================================================ views
@@ -600,11 +654,14 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
         uint256 id
     ) external view returns (uint64 proposeBy, uint64 challengeUntil, uint64 voidableAfter) {
         Market storage m = _market(id);
-        if (m.awaitingSince != 0) {
-            if (m.kind == MarketKind.Community) proposeBy = m.awaitingSince + _creatorDeadline;
-            voidableAfter = m.awaitingSince + RESOLUTION_TIMEOUT;
-        }
+        if (m.awaitingSince != 0 && m.kind == MarketKind.Community) proposeBy = m.awaitingSince + _creatorDeadline;
         if (m.proposedAt != 0) challengeUntil = m.proposedAt + _challengeWindow;
+        MarketState state = m.state;
+        if (state == MarketState.AwaitingOutcome || state == MarketState.Challenged) {
+            voidableAfter = m.awaitingSince + RESOLUTION_TIMEOUT;
+        } else if (state == MarketState.Resolved || state == MarketState.Settling) {
+            voidableAfter = m.resolvedAt + SETTLEMENT_TIMEOUT;
+        }
     }
 
     /// @inheritdoc ICubraMarkets
@@ -669,6 +726,11 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable, ReentrancyGuard 
     /// @inheritdoc ICubraMarkets
     function resolutionTimeout() external pure returns (uint64) {
         return RESOLUTION_TIMEOUT;
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function settlementTimeout() external pure returns (uint64) {
+        return SETTLEMENT_TIMEOUT;
     }
 
     // ================================================================ internal helpers

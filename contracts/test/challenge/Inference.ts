@@ -1,11 +1,14 @@
 // Challenger proofs of concept: what an observer or another bettor can work out WITHOUT decrypting anything they
-// aren't allowed to, and integrity problems with time. Each test PASSES when the problem is shown.
-// Findings H-03, H-04, M-01 and L-05 in review/challenge/FINDINGS.md.
+// aren't allowed to, and integrity problems with time (review/challenge/FINDINGS.md).
+// Still OPEN, kept as the challenger wrote them ("challenge: …", PASS while the problem exists): H-02 (the public
+// minimum bit plus shown sides) and H-03 (no early close), both on hold for the founder's decision; M-01 (puppet
+// wallets). Fixed and turned into a regression test (PASSES when the fix holds): L-02 (no bet in the creation
+// block).
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { type Hex, getAddress } from 'viem';
+import { type Hex, getAddress, zeroHash } from 'viem';
 
 import { DAY, HOUR, ONE, State, createConnection, deployCubra, type Wallet } from '../helpers/cubra.js';
 
@@ -135,7 +138,7 @@ void describe('challenge: inference and market integrity', async function () {
     assert.ok(honestPayout < 6n * ONE, `honest Yes bettor: 5 -> ${String(honestPayout)} instead of 10`);
   });
 
-  void it('challenge: when a market is created and first bet in the same block, the first bettor is ACL-allowed on both pool handles (deterministic handles), so the public ACL check reports a pool as decryptable', async function () {
+  void it('regression L-02: a bet in the market’s creation block is refused, so a pool handle is never a bettor’s stake handle', async function () {
     const c = await deployCubra(connection);
     const [b1, b2] = c.bettors;
     await c.fund(b1, 10n * ONE);
@@ -164,24 +167,25 @@ void describe('challenge: inference and market integrity', async function () {
     } finally {
       await connection.provider.request({ method: 'evm_setAutomine', params: [true] });
     }
-    const [r1, r2] = [await c.wait(h1), await c.wait(h2)];
+    const r1 = await c.publicClient.getTransactionReceipt({ hash: h1 });
+    const r2 = await c.publicClient.getTransactionReceipt({ hash: h2 });
     assert.equal(r1.blockNumber, r2.blockNumber, 'one block');
+    assert.equal(r1.status, 'success');
+    assert.equal(r2.status, 'reverted', 'the same-block bet is refused (CubraTooEarly)');
+    const [stakeYes] = await c.markets.read.positionOf([id, c.addr(b1)]);
+    assert.equal(stakeYes, zeroHash, 'no position was opened');
 
+    // From the next block on, the first bettor's stake and the pool are different handles, and the pool is
+    // allowed to nobody but the markets contract.
+    await c.betHidden(b1, id, true, 4n * ONE);
     const [poolYes, poolNo] = await c.markets.read.sealedHandles([id]);
-    const [stakeYes, stakeNo] = await c.markets.read.positionOf([id, c.addr(b1)]);
-    assert.equal(poolYes, stakeYes, 'the pool handle IS the bettor’s stake handle');
-    assert.equal(poolNo, stakeNo);
-    assert.equal(
-      await c.isAllowed(poolYes, c.addr(b1)),
-      true,
-      'verify:acl would print "Yes pool decryptable by bettor"',
-    );
-    assert.equal(await c.isAllowed(poolNo, c.addr(b1)), true);
-    // It only ever shows the bettor their own stake: the next bet moves the pools to fresh handles.
-    assert.equal(await c.decrypt64(poolYes, c.markets.address, b1), 4n * ONE);
+    const [yes, no] = await c.markets.read.positionOf([id, c.addr(b1)]);
+    assert.notEqual(poolYes, yes);
+    assert.notEqual(poolNo, no);
+    assert.equal(await c.isAllowed(poolYes, c.addr(b1)), false);
+    assert.equal(await c.isAllowed(poolNo, c.addr(b1)), false);
+    assert.equal(await c.decrypt64(yes, c.markets.address, b1), 4n * ONE);
     await c.betHidden(b2, id, false, ONE);
-    const [poolYes2] = await c.markets.read.sealedHandles([id]);
-    assert.equal(await c.isAllowed(poolYes2, c.addr(b1)), false);
     assert.equal((await c.markets.read.getMarket([id])).state, State.Open);
   });
 });

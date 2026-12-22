@@ -51,7 +51,7 @@
 
 **A hidden side** is an encrypted yes/no. The bet adds your encrypted amount to one pool and an encrypted 0 to the other, so both pool handles change and nobody can tell which side you took. **A shown side** appears in the bet's event and adds only to that side's pool.
 
-**A failed bet** (not enough balance) becomes an encrypted 0. It looks exactly like a real bet and costs the same gas, so it reveals nothing about your balance.
+**A failed bet** (not enough balance) becomes an encrypted 0. It goes through the same steps and emits the same events as a real bet, and never reverts, so it reveals nothing about your balance. Equal gas on the real network is still to be measured on testnet; the local mock costs less for a zero.
 
 ### How settlement works without revealing the pools
 
@@ -68,10 +68,10 @@
 | Your wallet's participation is visible | Anyone can see that your wallet bet in a market (not your side unless you show it, never your size) | Phase 2: bets come from a profile that can't be linked to your wallet |
 | Showing your side | Everyone sees it | Your choice on each bet. Hidden is the default |
 | Very few bettors | A winner can learn more from their own payout. For example, a sole winner learns the whole pool, and if there is only one bettor on the losing side, that bettor's stake | **Minimum rule:** at least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data (each bettor once). If not met at close, the market is cancelled and everyone is refunded their encrypted stake. Only "met / not met" is made public |
-| Puppet accounts | Accounts are free, so one person can run many. Someone holding every other stake in a market could work out yours from their own payouts | The 1 cUSDC minimum makes this cost money. It can't rule it out: large markets are the real protection, and the app warns on markets close to the minimum |
+| Puppet accounts | Accounts are free, so one person can run many. Someone holding every other stake in a market could work out yours from their own payouts | The 1 cUSDC minimum makes this cost money. It can't rule it out: large markets are the real protection, and the ticket shows a note while a market has fewer than 10 bettors |
 | Timing between shield, deposit and bet | Can link amounts | Shield ahead of time (the app suggests it). Phase 2 adds deposit rounds |
-| Failed bets or deposits could reveal "not enough balance" | Would leak balance info | Contracts **never revert on encrypted conditions**: a failed amount becomes 0, with the same gas path and the same events |
-| Over-broad decryption permits in the browser | A stolen permit and key could decrypt more | Permits are **scoped to Cubra contracts** and short-lived; private state resets on account or chain switch |
+| Failed bets or deposits could reveal "not enough balance" | Would leak balance info | Contracts **never revert on encrypted conditions**: a failed amount becomes 0, with the same operations and the same events (equal gas still to be measured on testnet) |
+| Over-broad decryption permits in the browser | A stolen permit and key could decrypt more | Permits cover **only the Cubra contracts and your cUSDC**, and the permit and its key last 1 day; private state resets on account or chain switch, or with "Reset private state" |
 
 **Trust assumptions (not leaks, but we name them):** the Cubra team multisig posts imported outcomes and decides challenged community outcomes. It can't see any stake, but users trust it to report outcomes honestly. We say this openly and plan a decentralized oracle before mainnet. The Zama KMS is a threshold network.
 

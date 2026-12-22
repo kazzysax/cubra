@@ -56,9 +56,11 @@ interface ICubraMarkets {
     event Resolved(uint256 indexed id, bool outcome);
     event SettleProgress(uint256 indexed id, uint32 done, uint32 total);
     event Claimed(uint256 indexed id, address indexed account);
-    /// Every move to Voided: minimum not met, or nobody resolved within resolutionTimeout().
+    /// Every move to Voided: minimum not met, nobody resolved within resolutionTimeout(), or settlement not
+    /// finished within settlementTimeout().
     event MarketVoided(uint256 indexed id);
     event OracleChanged(address indexed oracle);
+    event SettleStepsPerTxChanged(uint32 steps);
 
     // ---------- creating markets ----------
     /// Admin only.
@@ -71,7 +73,7 @@ interface ICubraMarkets {
         external
         returns (uint256 id);
 
-    // ---------- betting (before closeTime) ----------
+    // ---------- betting (from the block after creation until closeTime; earlier reverts CubraTooEarly) ----------
     /// Default in the app ("Hide my side" on). Inputs encrypted for (contract = markets, user = caller):
     /// isYes and amount in ONE encrypt call so they share `inputProof`.
     /// Debits the vault with select(); not enough balance bets 0, same events, same code path.
@@ -95,7 +97,9 @@ interface ICubraMarkets {
     function decideChallenge(uint256 id, bool outcome) external; // oracle only; loser of the dispute loses its bond
     /// Anyone. Proposed + window over: resolves with the proposed outcome and returns the creator's bond.
     /// AwaitingOutcome or Challenged for resolutionTimeout() after the minimum check: voids the market
-    /// (refunds) and returns every bond, so funds are never stuck.
+    /// (refunds); the creator gets their bond back, and from Challenged the challenger's bond too (the proposal
+    /// stood unrefuted). Resolved or Settling for settlementTimeout() after the outcome: voids the market
+    /// (refunds; bonds were settled at resolution). `deadlines(id).voidableAfter` says when.
     function finalize(uint256 id) external;
     /// Oracle, if the creator missed the proposal deadline. The creator's bond goes to the admin (owner()).
     function resolveOverdue(uint256 id, bool outcome) external;
@@ -103,13 +107,20 @@ interface ICubraMarkets {
     // ---------- settlement and claims ----------
     /// Anyone (the keeper). Runs up to `maxSteps` steps of the encrypted long division for
     /// q = floor((poolYes + poolNo) * 2^F / poolWinning), F = 20, staying under the per-tx HCU limits.
-    /// Never more than settleStepsPerTx() per call, whatever maxSteps says; maxSteps = 0 reverts.
+    /// Never more than settleStepsPerTx() per call, whatever maxSteps says (keepers may pass less);
+    /// maxSteps = 0 reverts.
     /// With feeBps() > 0 the fee is taken from winnings inside q, and the setup step runs alone in its call.
     function settleStep(uint256 id, uint32 maxSteps) external;
 
     /// Settled: credits floor(stakeWinning * q / 2^F) to the caller's vault balance. A loser is credited an
-    /// encrypted 0, so a claim does not reveal who won. Voided: refunds stakeYes + stakeNo. Once per position.
+    /// encrypted 0, so a claim does not reveal who won. Voided: refunds stakeYes + stakeNo. Once per position:
+    /// a second claim reverts CubraAlreadyClaimed.
     function claim(uint256 id) external;
+
+    /// Anyone (the keeper claims for every position after settlement, so who claims says nothing about sides).
+    /// Exactly what `claim` does for `account`: credits `account`'s own vault balance, never the caller's, and
+    /// emits Claimed(id, account). Already claimed (by either function): does nothing. No position: reverts.
+    function claimFor(uint256 id, address account) external;
 
     // ---------- views (the app and keeper read these; no logs needed) ----------
     function vault() external view returns (address);
@@ -127,7 +138,8 @@ interface ICubraMarkets {
     function payoutOf(uint256 id, address account) external view returns (euint64);
     function minimumCheckHandle(uint256 id) external view returns (ebool);
     /// Community: proposeBy = last moment the creator may propose; challengeUntil = end of the challenge
-    /// window; voidableAfter = when finalize() may void an unresolved market. 0 when not applicable yet.
+    /// window. voidableAfter = when finalize() may void the market in its current state (AwaitingOutcome,
+    /// Challenged, Resolved, Settling); 0 in every other state.
     function deadlines(uint256 id) external view returns (uint64 proposeBy, uint64 challengeUntil, uint64 voidableAfter);
     /// The sealed handles of a market, for public ACL checks: nobody (no bettor, creator, oracle, keeper or
     /// admin) is allowed to decrypt any of them. `multiplier` is 0 until settlement has started.
@@ -146,9 +158,13 @@ interface ICubraMarkets {
     function feeBps() external view returns (uint16); // 0 on testnet
     function minBettors() external view returns (uint32); // 3 per side
     function minStake() external view returns (uint64); // 1 cUSDC = 1_000_000
-    function settleStepsPerTx() external view returns (uint32); // safe settleStep size (HCU_REPORT.md)
+    function settleStepsPerTx() external view returns (uint32); // safe settleStep size (HCU_REPORT.md), 13 at start
     function resolutionTimeout() external view returns (uint64); // 30 days
+    function settlementTimeout() external view returns (uint64); // 30 days
 
-    // ---------- admin ----------
+    // ---------- admin (two-step ownership: transferOwnership, then acceptOwnership by the new owner) ----------
     function setOracle(address newOracle) external; // admin only
+    /// Admin only. Lowers settleStepsPerTx() (if Zama's HCU limits or prices change); never raises it, never
+    /// below 1. Lowering only slows settlement.
+    function setSettleStepsPerTx(uint32 steps) external;
 }

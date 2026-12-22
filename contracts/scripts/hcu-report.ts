@@ -90,7 +90,7 @@ for (const b of [b2, b3, b4, b5, b6, b7]) await c.deposit(b, 60n * ONE);
   await measure(
     'withdraw',
     c.vault.write.withdraw([enc.externalEuint64, enc.inputProof], { account: b7.account }),
-    'debit + cUSDC transfer back',
+    'cUSDC transfer back, debits what the token actually sent',
   );
 }
 
@@ -189,6 +189,16 @@ await measure(
   c.markets.write.claim([id], { account: b5.account }),
   'side already public',
 );
+await measure(
+  'claimFor by the keeper, winner (hidden side)',
+  c.markets.write.claimFor([id, c.addr(b3)], { account: c.keeper.account }),
+  'same as claim; credits the bettor, not the keeper',
+);
+await measure(
+  'claimFor by the keeper, loser (hidden side)',
+  c.markets.write.claimFor([id, c.addr(b6)], { account: c.keeper.account }),
+  'same operations, pays an encrypted 0',
+);
 
 // Voided market refund.
 const voided = await c.createImported(DAY, 'A market nobody fills');
@@ -223,6 +233,34 @@ await measure(
     ...m,
     note: 'fee already inside q: same cost as without',
   });
+
+  // H-01: settlement stuck after the fee setup; anyone voids after settlementTimeout(), the fee is taken back out.
+  const stuck = await cf.createImported();
+  for (const [i, w] of players.entries()) await cf.betHidden(w, stuck.id, i < 3, ONE);
+  await cf.closeAndCheck(stuck.id);
+  await cf.wait(cf.markets.write.resolve([stuck.id, true], { account: cf.oracle.account }));
+  await cf.wait(cf.markets.write.settleStep([stuck.id, 13]));
+  await cf.networkHelpers.time.increase(Number(await cf.markets.read.settlementTimeout()));
+  const v = await cf.wait(cf.markets.write.finalize([stuck.id]));
+  rows.push({
+    op: 'finalize: void from Settling after settlementTimeout, feeBps = 100',
+    ...(await hcu(v.transactionHash)),
+    note: 'one sub: the fee taken back out of the encrypted total',
+  });
+}
+
+// H-01 without a fee: a void from Resolved runs no FHE operation.
+{
+  const sm = await c.createImported();
+  for (const [i, w] of [b1, b2, b3, b4, b5, b6].entries()) await c.betHidden(w, sm.id, i < 3, ONE);
+  await c.closeAndCheck(sm.id);
+  await c.wait(c.markets.write.resolve([sm.id, true], { account: c.oracle.account }));
+  await c.networkHelpers.time.increase(Number(await c.markets.read.settlementTimeout()));
+  await measure(
+    'finalize: void from Resolved after settlementTimeout',
+    c.markets.write.finalize([sm.id]),
+    'no FHE; refunds then cost a voided-market claim',
+  );
 }
 
 // ---------------------------------------------------------------- probe: settleStep size vs the depth limit
@@ -256,7 +294,7 @@ for (const n of [13, 14, 15, 16, 17]) {
     }
   }
 }
-await c.wait(harness.write.setStepsPerTx([0]));
+await c.wait(harness.write.setStepsPerTx([13]));
 
 // ---------------------------------------------------------------- Phase 2: per-entry cost of a round claim
 const probe = await viem.deployContract('RoundClaimProbe');
@@ -357,7 +395,7 @@ lines.push('');
 lines.push('## Settlement step size');
 lines.push('');
 lines.push(
-  `Chosen: **${String(steps)} steps per \`settleStep\` call** (\`settleStepsPerTx()\`). Settlement is 64 steps (1 setup + 63 quotient bits), so a market settles in **${String(settleRows.length)} calls**.`,
+  `Chosen: **${String(steps)} steps per \`settleStep\` call** (\`settleStepsPerTx()\`). Settlement is 64 steps (1 setup + 63 quotient bits), so a market settles in **${String(settleRows.length)} calls**. The admin can only lower this size (\`setSettleStepsPerTx\`, minimum 1) if Zama's limits or prices change, and anyone can void a market that is not settled within \`settlementTimeout()\` (30 days), so stakes never stay locked in settlement.`,
 );
 lines.push('');
 lines.push(

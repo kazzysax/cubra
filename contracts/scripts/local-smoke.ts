@@ -3,7 +3,8 @@
 //   npm run deploy:local && npm run export
 //   npx hardhat run --network localhost scripts/local-smoke.ts
 // Funds 6 local accounts, runs one imported market to the end (hidden and public bets, minimum check with a
-// KMS proof, resolution, settlement, claims) and prints each bettor's own decrypted payout.
+// KMS proof, resolution, settlement, the keeper claiming for every bettor) and prints each bettor's own decrypted
+// payout. First checks the vault is bound to the exported CubraMarkets and has no owner.
 // Uses Hardhat's well-known local accounts only.
 
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { network } from 'hardhat';
-import { type Address, type Hex } from 'viem';
+import { type Address, type Hex, getAddress, zeroAddress } from 'viem';
 
 const ONE = 1_000_000n;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -27,6 +28,13 @@ const usdc = await viem.getContractAt('USDCMock', at('USDCMock'));
 const cusdc = await viem.getContractAt('CUSDCMock', at('CUSDCMock'));
 const vault = await viem.getContractAt('CubraVault', at('CubraVault'));
 const markets = await viem.getContractAt('CubraMarkets', at('CubraMarkets'));
+
+const boundTo = await vault.read.markets();
+const vaultOwner = await vault.read.owner();
+if (getAddress(boundTo) !== getAddress(markets.address) || vaultOwner !== zeroAddress) {
+  throw new Error(`vault not bound as expected: markets() = ${boundTo}, owner() = ${vaultOwner}`);
+}
+console.log(`vault bound to CubraMarkets ${boundTo}, owner() = ${vaultOwner}`);
 
 async function wait(hash: Promise<Hex>) {
   const r = await publicClient.waitForTransactionReceipt({ hash: await hash });
@@ -107,7 +115,8 @@ while ((await markets.read.getMarket([id])).state !== 8) {
 }
 console.log(`settled in ${String(calls)} settleStep calls`);
 for (const [i, w] of players.entries()) {
-  await wait(markets.write.claim([id], { account: w.account }));
+  // The keeper claims for everyone (claimFor): who claims says nothing about who won.
+  await wait(markets.write.claimFor([id, w.account.address], { account: keeper.account }));
   const payout = await fhevm.helpers.decryptUint64({
     euint64: await markets.read.payoutOf([id, w.account.address]),
     contractAddress: markets.address,

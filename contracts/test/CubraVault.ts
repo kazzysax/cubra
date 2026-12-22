@@ -1,5 +1,6 @@
-// CubraVault unit tests: deposit hook (one transaction), withdraw, market-only debit/credit, admin, and no
-// reverts on encrypted conditions.
+// CubraVault unit tests: deposit hook (one transaction), withdraw (debits what the token really sent), the
+// one-time binding to the markets contract (after which nobody controls the vault), markets-only debit/credit,
+// and no reverts on encrypted conditions.
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -14,12 +15,15 @@ void describe('CubraVault', async function () {
   const fixture = () => deployCubra(connection);
 
   void describe('deployment', function () {
-    void it('stores the token and the admin, authorizes the markets contract', async function () {
+    void it('stores the token, is bound to the markets contract, and has no owner left', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       assert.equal(getAddress(await c.vault.read.token()), getAddress(c.cusdc.address));
-      assert.equal(getAddress(await c.vault.read.owner()), getAddress(c.addr(c.admin)));
+      assert.equal(getAddress(await c.vault.read.markets()), getAddress(c.markets.address));
       assert.equal(await c.vault.read.isMarket([c.markets.address]), true);
       assert.equal(await c.vault.read.isMarket([c.addr(c.keeper)]), false);
+      assert.equal(await c.vault.read.isMarket([zeroAddress]), false);
+      assert.equal(await c.vault.read.owner(), zeroAddress);
+      assert.equal(await c.vault.read.pendingOwner(), zeroAddress);
     });
 
     void it('rejects a zero token', async function () {
@@ -193,8 +197,31 @@ void describe('CubraVault', async function () {
     });
   });
 
-  void describe('market-only debit and credit', function () {
-    void it('debit and credit revert for anyone but an authorized market', async function () {
+  void describe('withdraw from an under-funded vault (M-03)', function () {
+    void it('debits only what the token actually sent: a short transfer leaves the balance as it was', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const [alice, bob, mallory] = c.bettors;
+      // A throwaway vault bound to a test probe that can credit from nothing: a stand-in for "the vault holds less
+      // cUSDC than its balances" (any future bug). The real vault is bound to CubraMarkets, which can't.
+      const vault2 = await c.deployVault();
+      const probe = await c.viem.deployContract('VaultProbe', [vault2.address]);
+      await c.wait(vault2.write.bindMarkets([probe.address]));
+      await c.depositTo(vault2, alice, 50n * ONE);
+      await c.depositTo(vault2, bob, 50n * ONE);
+      await c.wait(probe.write.mint([c.addr(mallory), 60n * ONE]));
+      await c.withdrawFrom(vault2, mallory, 60n * ONE);
+      await c.withdrawFrom(vault2, alice, 40n * ONE); // the vault now holds 0 cUSDC
+      const wallet = await c.cusdcBalance(bob);
+      const receipt = await c.withdrawFrom(vault2, bob, 50n * ONE);
+      assert.equal(receipt.status, 'success');
+      assert.equal(await c.cusdcBalance(bob), wallet, 'the token sent nothing');
+      assert.equal(await c.balanceIn(vault2, bob), 50n * ONE, 'so nothing was debited');
+      assert.equal(await c.balanceIn(vault2, alice), 10n * ONE);
+    });
+  });
+
+  void describe('markets-only debit and credit', function () {
+    void it('debit and credit revert for anyone but the bound markets contract (admin included)', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const [alice] = c.bettors;
       const h = `0x${'22'.repeat(32)}` as const;
@@ -212,53 +239,133 @@ void describe('CubraVault', async function () {
       }
     });
 
-    void it('an authorized market must hold ACL access to the handle it passes', async function () {
+    void it('before the binding nobody can debit or credit', async function () {
       const c = await networkHelpers.loadFixture(fixture);
-      const [alice, mallory] = c.bettors;
-      await c.fund(alice, 10n * ONE);
-      // The admin authorizes a rogue address; it still can't move Alice's balance with her handle.
-      await c.wait(c.vault.write.setMarket([c.addr(mallory), true]));
-      const aliceBalance = await c.vault.read.balanceOf([c.addr(alice)]);
+      const vault2 = await c.deployVault();
+      const probe = await c.viem.deployContract('VaultProbe', [vault2.address]);
       await c.viem.assertions.revertWithCustomError(
-        c.vault.write.debit([c.addr(alice), aliceBalance], { account: mallory.account }),
-        c.vault,
+        probe.write.mint([c.addr(c.bettors[0]), ONE]),
+        vault2,
+        'CubraVaultOnlyMarket',
+      );
+      for (const w of [c.admin, c.bettors[0]]) {
+        await c.viem.assertions.revertWithCustomError(
+          vault2.write.credit([c.addr(w), `0x${'33'.repeat(32)}`], { account: w.account }),
+          vault2,
+          'CubraVaultOnlyMarket',
+        );
+      }
+    });
+
+    void it('the bound markets contract must hold ACL access to the handle it passes', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const [alice] = c.bettors;
+      const vault2 = await c.deployVault();
+      const probe = await c.viem.deployContract('VaultProbe', [vault2.address]);
+      await c.wait(vault2.write.bindMarkets([probe.address]));
+      await c.depositTo(vault2, alice, 10n * ONE);
+      const aliceBalance = await vault2.read.balanceOf([c.addr(alice)]);
+      await c.viem.assertions.revertWithCustomError(
+        probe.write.debitHandle([c.addr(alice), aliceBalance]),
+        vault2,
         'CubraVaultHandleNotAllowed',
       );
       await c.viem.assertions.revertWithCustomError(
-        c.vault.write.credit([c.addr(mallory), aliceBalance], { account: mallory.account }),
-        c.vault,
+        probe.write.creditHandle([c.addr(alice), aliceBalance]),
+        vault2,
         'CubraVaultHandleNotAllowed',
       );
     });
   });
 
-  void describe('admin', function () {
-    void it('setMarket: owner only, emits MarketAuthorized, rejects zero, can revoke', async function () {
+  void describe('binding (C-01: one markets contract, set once, then nobody controls the vault)', function () {
+    async function unbound() {
       const c = await networkHelpers.loadFixture(fixture);
+      const vault2 = await c.deployVault();
+      const markets2 = await c.viem.deployContract('CubraMarkets', [c.marketsParams(vault2.address)]);
+      return { c, vault2, markets2 };
+    }
+
+    void it('owner only; rejects zero, a non-contract, and a markets contract made for another vault', async function () {
+      const { c, vault2, markets2 } = await unbound();
       const [alice] = c.bettors;
+      assert.equal(await vault2.read.markets(), zeroAddress);
+      assert.equal(getAddress(await vault2.read.owner()), getAddress(c.addr(c.admin)));
       await c.viem.assertions.revertWithCustomError(
-        c.vault.write.setMarket([c.addr(alice), true], { account: alice.account }),
-        c.vault,
+        vault2.write.bindMarkets([markets2.address], { account: alice.account }),
+        vault2,
         'OwnableUnauthorizedAccount',
       );
       await c.viem.assertions.revertWithCustomError(
-        c.vault.write.setMarket([zeroAddress, true]),
-        c.vault,
+        vault2.write.bindMarkets([zeroAddress]),
+        vault2,
         'CubraVaultZeroAddress',
       );
-      const receipt = await c.wait(c.vault.write.setMarket([c.markets.address, false]));
-      const ev = parseEventLogs({ abi: c.vault.abi, logs: receipt.logs, eventName: 'MarketAuthorized' });
-      assert.deepEqual(ev[0].args, { market: getAddress(c.markets.address), allowed: false });
-      assert.equal(await c.vault.read.isMarket([c.markets.address]), false);
+      await assert.rejects(vault2.write.bindMarkets([c.addr(alice)]));
+      await c.viem.assertions.revertWithCustomErrorWithArgs(
+        vault2.write.bindMarkets([c.markets.address]), // CubraMarkets of the fixture's vault, not this one
+        vault2,
+        'CubraVaultWrongMarkets',
+        [getAddress(c.markets.address)],
+      );
     });
 
-    void it('a revoked market can no longer take bets', async function () {
-      const c = await networkHelpers.loadFixture(fixture);
+    void it('binds once, emits MarketsBound, renounces ownership in the same call; nothing can change it afterwards', async function () {
+      const { c, vault2, markets2 } = await unbound();
+      const receipt = await c.wait(vault2.write.bindMarkets([markets2.address]));
+      const ev = parseEventLogs({ abi: vault2.abi, logs: receipt.logs });
+      assert.deepEqual(
+        ev.map((e) => e.eventName),
+        ['MarketsBound', 'OwnershipTransferred'],
+      );
+      assert.deepEqual(ev[0].args, { markets: getAddress(markets2.address) });
+      assert.deepEqual(ev[1].args, { previousOwner: getAddress(c.addr(c.admin)), newOwner: zeroAddress });
+      assert.equal(getAddress(await vault2.read.markets()), getAddress(markets2.address));
+      assert.equal(await vault2.read.owner(), zeroAddress);
+      // The former admin can't bind again, transfer or renounce: it has no power left.
+      const other = await c.viem.deployContract('CubraMarkets', [c.marketsParams(vault2.address)]);
+      await c.viem.assertions.revertWithCustomError(
+        vault2.write.bindMarkets([other.address]),
+        vault2,
+        'OwnableUnauthorizedAccount',
+      );
+      await c.viem.assertions.revertWithCustomError(
+        vault2.write.transferOwnership([c.addr(c.admin)]),
+        vault2,
+        'OwnableUnauthorizedAccount',
+      );
+      // And the ABI has no other way to add, swap or remove a market.
+      const fns = vault2.abi.filter((x) => x.type === 'function').map((x) => x.name);
+      assert.deepEqual(
+        fns.filter((n) => /market/i.test(n)),
+        ['bindMarkets', 'isMarket', 'markets'],
+      );
+    });
+
+    void it('before the binding, ownership moves only in two steps, and renouncing is refused', async function () {
+      const { c, vault2, markets2 } = await unbound();
+      const [next] = c.bettors;
+      await c.wait(vault2.write.transferOwnership([c.addr(next)]));
+      assert.equal(getAddress(await vault2.read.owner()), getAddress(c.addr(c.admin)), 'still the admin');
+      assert.equal(getAddress(await vault2.read.pendingOwner()), getAddress(c.addr(next)));
+      await c.wait(vault2.write.acceptOwnership({ account: next.account }));
+      assert.equal(getAddress(await vault2.read.owner()), getAddress(c.addr(next)));
+      await c.viem.assertions.revertWithCustomError(
+        // pure in the ABI (it always reverts): read-type in viem, refused for anyone.
+        vault2.read.renounceOwnership({ account: next.account }),
+        vault2,
+        'CubraVaultRenounceByBinding',
+      );
+      await c.wait(vault2.write.bindMarkets([markets2.address], { account: next.account }));
+      assert.equal(await vault2.read.owner(), zeroAddress);
+    });
+
+    void it('deposits and withdrawals work before the binding (no market can touch them)', async function () {
+      const { c, vault2 } = await unbound();
       const [alice] = c.bettors;
-      await c.fund(alice, 10n * ONE);
-      const { id } = await c.createImported();
-      await c.wait(c.vault.write.setMarket([c.markets.address, false]));
-      await assert.rejects(c.betHidden(alice, id, true, ONE));
+      await c.depositTo(vault2, alice, 5n * ONE);
+      await c.withdrawFrom(vault2, alice, 2n * ONE);
+      assert.equal(await c.balanceIn(vault2, alice), 3n * ONE);
     });
   });
 });

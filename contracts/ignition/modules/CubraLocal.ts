@@ -1,7 +1,8 @@
 import { buildModule } from '@nomicfoundation/hardhat-ignition/modules';
 
 // Local stack for chain 31337 (in-process network or `hardhat node`): USDCMock -> CUSDCMock (OpenZeppelin
-// ERC-7984 wrapper, like the testnet cUSDCMock) -> CubraVault -> CubraMarkets, and the vault authorizes the markets.
+// ERC-7984 wrapper, like the testnet cUSDCMock) -> CubraVault -> CubraMarkets, then the vault is bound to the markets
+// for good (bindMarkets also renounces the vault's ownership: afterwards nobody controls the vault).
 // Defaults mirror the testnet parameters (SPEC §2.2); override them with --parameters for a faster demo, e.g.
 //   { "CubraLocal": { "challengeWindow": 600, "creatorDeadline": 1200 } }
 // Account 0 is the admin; account 1 is the oracle unless `oracle` is given.
@@ -31,7 +32,7 @@ export default buildModule('CubraLocal', (m) => {
       feeBps,
     },
   ]);
-  m.call(vault, 'setMarket', [markets, true]);
+  m.call(vault, 'bindMarkets', [markets]);
 
   return { usdc, cusdc, vault, markets };
 });

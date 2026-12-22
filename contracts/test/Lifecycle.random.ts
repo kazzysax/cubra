@@ -21,7 +21,7 @@ void describe('Randomized lifecycles vs the reference model', async function () 
   const plain: World = { c: await deployCubra(connection), vault: new VaultModel(), feeBps: 0n };
   const withFee: World = { c: await deployCubra(connection, { feeBps: 250 }), vault: new VaultModel(), feeBps: 250n };
 
-  const totals = { met: 0, voided: 0, community: 0, fee: 0, insufficient: 0, bets: 0 };
+  const totals = { met: 0, voided: 0, timeoutVoid: 0, community: 0, fee: 0, insufficient: 0, bets: 0, claimFor: 0 };
 
   for (let seed = 1; seed <= SCENARIOS; seed++) {
     void it(`scenario ${String(seed)}`, async function () {
@@ -38,6 +38,8 @@ void describe('Randomized lifecycles vs the reference model', async function () 
     assert.ok(totals.community >= 5, 'enough community markets');
     assert.ok(totals.fee >= 5, 'enough fee markets');
     assert.ok(totals.insufficient >= 10, 'enough bets the vault could not cover');
+    assert.ok(totals.timeoutVoid >= 3, 'enough markets voided by the settlement timeout');
+    assert.ok(totals.claimFor >= 100, 'enough claims made for someone else');
   });
 });
 
@@ -130,6 +132,10 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
   const met = await c.closeAndCheck(id);
   assert.equal(met, m.minimumMet(), `seed ${String(seed)}: minimum`);
   const outcome = r.bool();
+  // Decisions added with the H-01/M-02 fixes draw from their own stream, so the scenarios above stay as they were.
+  const r2 = rng(seed * 104_729);
+  const stuck = met && r2.bool(0.12); // settlement never finishes: voided after settlementTimeout()
+  let settled = false;
   if (met) {
     totals.met++;
     if (community) {
@@ -139,12 +145,21 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
     } else {
       await c.wait(c.markets.write.resolve([id, outcome], { account: c.oracle.account }));
     }
-    await c.settle(id, 13);
-    assert.equal((await c.markets.read.getMarket([id])).state, State.Settled);
-    const q = (await c.sealedClear(id)).multiplier;
-    assert.equal(q, m.multiplier(outcome), `seed ${String(seed)}: multiplier`);
-    assert.ok(q >= 1n << F, 'q >= 2^20');
-    assert.ok(q < 1n << 63n, 'q < 2^63');
+    if (stuck) {
+      totals.timeoutVoid++;
+      if (r2.bool()) await c.wait(c.markets.write.settleStep([id, 13])); // stuck mid-way, or before the first step
+      await c.networkHelpers.time.increase(Number(await c.markets.read.settlementTimeout()));
+      await c.wait(c.markets.write.finalize([id]));
+      assert.equal((await c.markets.read.getMarket([id])).state, State.Voided);
+    } else {
+      await c.settle(id, 13);
+      assert.equal((await c.markets.read.getMarket([id])).state, State.Settled);
+      const q = (await c.sealedClear(id)).multiplier;
+      assert.equal(q, m.multiplier(outcome), `seed ${String(seed)}: multiplier`);
+      assert.ok(q >= 1n << F, 'q >= 2^20');
+      assert.ok(q < 1n << 63n, 'q < 2^63');
+      settled = true;
+    }
   } else {
     totals.voided++;
     assert.equal((await c.markets.read.getMarket([id])).state, State.Voided);
@@ -154,9 +169,13 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
   let paid = 0n;
   for (const w of bettors) {
     const a = c.addr(w);
-    await c.claim(w, id);
+    // The bettor claims, or the keeper (or anyone) claims for them: the payout goes to the bettor either way.
+    const who = r2.int(0, 2);
+    if (who === 0) await c.claim(w, id);
+    else await c.claimFor(who === 1 ? c.keeper : r2.pick(bettors), id, w);
+    if (who !== 0) totals.claimFor++;
     const got = await c.payout(w, id);
-    if (met) {
+    if (settled) {
       const expected = m.payout(a, outcome);
       assert.equal(got, expected, `seed ${String(seed)}: payout`);
       const p = m.position(a);
@@ -174,13 +193,16 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
     paid += got;
     assert.equal(await c.vaultBalance(w), vault.balance(a), `seed ${String(seed)}: vault balance`);
   }
-  if (met) {
+  if (settled) {
     assert.ok(paid + m.fee(outcome) <= m.total, `seed ${String(seed)}: payouts + fee <= pool`);
   } else {
     assert.equal(paid, m.total, `seed ${String(seed)}: refunds are exact`);
   }
 
-  // ---- double claim is blocked
+  // ---- double claim is blocked: claimFor is a no-op, claim reverts, balances unchanged
+  const noop = await c.claimFor(c.keeper, id, bettors[0]);
+  assert.equal(noop.logs.length, 0, `seed ${String(seed)}: a second claimFor does nothing`);
+  assert.equal(await c.vaultBalance(bettors[0]), vault.balance(c.addr(bettors[0])));
   await c.viem.assertions.revertWithCustomError(
     c.markets.write.claim([id], { account: bettors[0].account }),
     c.markets,

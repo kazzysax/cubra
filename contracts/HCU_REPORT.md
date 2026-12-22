@@ -13,32 +13,36 @@
 
 ## Every transaction
 
-| Operation                                                               |       HCU | % of 20M |     Depth | % of 5M | Within 15% margin | Note                                                   |
-| ----------------------------------------------------------------------- | --------: | -------: | --------: | ------: | ----------------- | ------------------------------------------------------ |
-| deposit: cUSDC.confidentialTransferAndCall → vault hook (first deposit) | 1,551,192 |     7.8% |   738,000 |   14.8% | yes               | whole tx: token transfer + hook + refund check         |
-| deposit (later deposit, same account)                                   | 1,551,128 |     7.8% |   738,000 |   14.8% | yes               |                                                        |
-| withdraw                                                                |   952,064 |     4.8% |   573,000 |   11.5% | yes               | debit + cUSDC transfer back                            |
-| betHidden (first bet in the market)                                     | 1,704,324 |     8.5% |   687,032 |   13.7% | yes               | vault debit + both pools + both stakes + both counters |
-| betHidden (second bet, same position)                                   | 1,704,132 |     8.5% |   687,032 |   13.7% | yes               |                                                        |
-| betPublic (first bet)                                                   |   980,162 |     4.9% |   632,032 |   12.6% | yes               | vault debit + one pool + one stake + one counter       |
-| betPublic (second bet, same position)                                   |   980,066 |     4.9% |   632,032 |   12.6% | yes               |                                                        |
-| requestMinimumCheck                                                     |   193,000 |     1.0% |   109,000 |    2.2% | yes               | two scalar compares + and, made public                 |
-| finalizeMinimumCheck                                                    |         0 |     0.0% |         0 |    0.0% | yes               | KMS signature check only, no FHE                       |
-| settleStep call 1 (maxSteps = 13)                                       | 7,952,480 |    39.8% | 4,100,032 |   82.0% | yes               | setup + 12 division steps                              |
-| settleStep call 2 (maxSteps = 13)                                       | 8,294,416 |    41.5% | 4,158,000 |   83.2% | yes               | 13 division steps                                      |
-| settleStep call 3 (maxSteps = 13)                                       | 8,294,416 |    41.5% | 4,158,000 |   83.2% | yes               | 13 division steps                                      |
-| settleStep call 4 (maxSteps = 13)                                       | 8,294,416 |    41.5% | 4,158,000 |   83.2% | yes               | 13 division steps                                      |
-| settleStep call 5 (maxSteps = 13)                                       | 7,656,384 |    38.3% | 3,841,000 |   76.8% | yes               | 12 division steps                                      |
-| claim, winner (hidden side)                                             | 1,885,064 |     9.4% | 1,885,064 |   37.7% | yes               | stake × q >> 20 on euint128, vault credit              |
-| claim, loser (hidden side)                                              | 1,885,064 |     9.4% | 1,885,064 |   37.7% | yes               | same operations, pays an encrypted 0                   |
-| claim, loser (public side)                                              | 1,885,096 |     9.4% | 1,885,096 |   37.7% | yes               | side already public                                    |
-| claim, refund (voided market)                                           |   324,000 |     1.6% |   324,000 |    6.5% | yes               | stakeYes + stakeNo, vault credit                       |
-| settleStep setup call, feeBps = 100 (reference only)                    | 2,899,160 |    14.5% | 2,737,032 |   54.7% | yes               | setup alone; 6 calls in all                            |
-| claim, winner, feeBps = 100 (reference only)                            | 1,885,064 |     9.4% | 1,885,064 |   37.7% | yes               | fee already inside q: same cost as without             |
+| Operation                                                               |       HCU | % of 20M |     Depth | % of 5M | Within 15% margin | Note                                                     |
+| ----------------------------------------------------------------------- | --------: | -------: | --------: | ------: | ----------------- | -------------------------------------------------------- |
+| deposit: cUSDC.confidentialTransferAndCall → vault hook (first deposit) | 1,551,192 |     7.8% |   738,000 |   14.8% | yes               | whole tx: token transfer + hook + refund check           |
+| deposit (later deposit, same account)                                   | 1,551,128 |     7.8% |   738,000 |   14.8% | yes               |                                                          |
+| withdraw                                                                |   952,064 |     4.8% |   573,000 |   11.5% | yes               | cUSDC transfer back, debits what the token actually sent |
+| betHidden (first bet in the market)                                     | 1,704,324 |     8.5% |   687,032 |   13.7% | yes               | vault debit + both pools + both stakes + both counters   |
+| betHidden (second bet, same position)                                   | 1,704,132 |     8.5% |   687,032 |   13.7% | yes               |                                                          |
+| betPublic (first bet)                                                   |   980,162 |     4.9% |   632,032 |   12.6% | yes               | vault debit + one pool + one stake + one counter         |
+| betPublic (second bet, same position)                                   |   980,066 |     4.9% |   632,032 |   12.6% | yes               |                                                          |
+| requestMinimumCheck                                                     |   193,000 |     1.0% |   109,000 |    2.2% | yes               | two scalar compares + and, made public                   |
+| finalizeMinimumCheck                                                    |         0 |     0.0% |         0 |    0.0% | yes               | KMS signature check only, no FHE                         |
+| settleStep call 1 (maxSteps = 13)                                       | 7,952,480 |    39.8% | 4,100,032 |   82.0% | yes               | setup + 12 division steps                                |
+| settleStep call 2 (maxSteps = 13)                                       | 8,294,416 |    41.5% | 4,158,000 |   83.2% | yes               | 13 division steps                                        |
+| settleStep call 3 (maxSteps = 13)                                       | 8,294,416 |    41.5% | 4,158,000 |   83.2% | yes               | 13 division steps                                        |
+| settleStep call 4 (maxSteps = 13)                                       | 8,294,416 |    41.5% | 4,158,000 |   83.2% | yes               | 13 division steps                                        |
+| settleStep call 5 (maxSteps = 13)                                       | 7,656,384 |    38.3% | 3,841,000 |   76.8% | yes               | 12 division steps                                        |
+| claim, winner (hidden side)                                             | 1,885,064 |     9.4% | 1,885,064 |   37.7% | yes               | stake × q >> 20 on euint128, vault credit                |
+| claim, loser (hidden side)                                              | 1,885,064 |     9.4% | 1,885,064 |   37.7% | yes               | same operations, pays an encrypted 0                     |
+| claim, loser (public side)                                              | 1,885,096 |     9.4% | 1,885,096 |   37.7% | yes               | side already public                                      |
+| claimFor by the keeper, winner (hidden side)                            | 1,885,064 |     9.4% | 1,885,064 |   37.7% | yes               | same as claim; credits the bettor, not the keeper        |
+| claimFor by the keeper, loser (hidden side)                             | 1,885,064 |     9.4% | 1,885,064 |   37.7% | yes               | same operations, pays an encrypted 0                     |
+| claim, refund (voided market)                                           |   324,000 |     1.6% |   324,000 |    6.5% | yes               | stakeYes + stakeNo, vault credit                         |
+| settleStep setup call, feeBps = 100 (reference only)                    | 2,899,160 |    14.5% | 2,737,032 |   54.7% | yes               | setup alone; 6 calls in all                              |
+| claim, winner, feeBps = 100 (reference only)                            | 1,885,064 |     9.4% | 1,885,064 |   37.7% | yes               | fee already inside q: same cost as without               |
+| finalize: void from Settling after settlementTimeout, feeBps = 100      |   162,000 |     0.8% |   162,000 |    3.2% | yes               | one sub: the fee taken back out of the encrypted total   |
+| finalize: void from Resolved after settlementTimeout                    |         0 |     0.0% |         0 |    0.0% | yes               | no FHE; refunds then cost a voided-market claim          |
 
 ## Settlement step size
 
-Chosen: **13 steps per `settleStep` call** (`settleStepsPerTx()`). Settlement is 64 steps (1 setup + 63 quotient bits), so a market settles in **5 calls**.
+Chosen: **13 steps per `settleStep` call** (`settleStepsPerTx()`). Settlement is 64 steps (1 setup + 63 quotient bits), so a market settles in **5 calls**. The admin can only lower this size (`setSettleStepsPerTx`, minimum 1) if Zama's limits or prices change, and anyone can void a market that is not settled within `settlementTimeout()` (30 days), so stakes never stay locked in settlement.
 
 Each division step (shift, compare, subtract, select, quotient bit) costs about **638,032 HCU** and adds about **317,000 HCU of depth** (the remainder chain: subtract, then select). Depth is the binding limit: 13 steps stay under 4,250,000 (85% of 5M), 14 would not.
 

@@ -18,17 +18,11 @@
       {
         "indexed": true,
         "internalType": "address",
-        "name": "market",
+        "name": "markets",
         "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "allowed",
-        "type": "bool"
       }
     ],
-    "name": "MarketAuthorized",
+    "name": "MarketsBound",
     "type": "event"
   },
   {
@@ -61,6 +55,19 @@
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "markets_",
+        "type": "address"
+      }
+    ],
+    "name": "bindMarkets",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -125,6 +132,19 @@
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "markets",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -155,24 +175,6 @@
         "type": "bytes32"
       }
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "market",
-        "type": "address"
-      },
-      {
-        "internalType": "bool",
-        "name": "allowed",
-        "type": "bool"
-      }
-    ],
-    "name": "setMarket",
-    "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
   },

@@ -5,15 +5,21 @@ testnet). Hardhat 3, viem, `node:test`, Ignition and [`@fhevm/hardhat-plugin-v3`
 started from Zama's `fhevm-hardhat-template`.
 
 - `contracts/CubraVault.sol`: holds cUSDC, keeps an encrypted balance per account. Deposit is one transaction
-  (`cUSDC.confidentialTransferAndCall` into the vault's hook).
+  (`cUSDC.confidentialTransferAndCall` into the vault's hook). The deploy binds it once to the single CubraMarkets
+  (`bindMarkets`), which also renounces its ownership: afterwards `vault.markets()` is fixed and `vault.owner()` is
+  `address(0)`, so nobody can authorize another contract over balances.
 - `contracts/CubraMarkets.sol`: markets with hidden or public bets, the minimum rule (3 bettors per side with at least
   1 cUSDC each, only its yes/no bit is ever made public), imported and community resolution with USDC bonds, a
-  resumable encrypted long division for the payout multiplier, and claims (losers get an encrypted 0).
+  resumable encrypted long division for the payout multiplier, and claims (losers get an encrypted 0; anyone, such as
+  the keeper, may claim for any position with `claimFor`). A market whose settlement never finishes can be voided by
+  anyone after 30 days, with exact refunds.
 - `contracts/interfaces/`: the shared interfaces the app and services build on (changes logged in
   `../docs/interfaces/CHANGES.md`).
 - `contracts/mocks/`: local USDC and cUSDC (OpenZeppelin `ERC7984ERC20Wrapper`), like the hackathon's testnet tokens.
-- `contracts/testing/`: test-only contracts (settlement step-size harness, Phase 2 round-claim cost probe). Never
-  deployed by the Ignition modules.
+- `contracts/testing/`: test-only contracts (settlement step-size harness, a probe standing in for a markets
+  contract on throwaway vaults, Phase 2 round-claim cost probe). Never deployed by the Ignition modules.
+- `test/challenge/`: the challenger's files: regression tests for the findings fixed so far, and proofs of concept
+  for the ones still open (they pass while the problem exists).
 
 What is ready, addresses and facts for the app and keeper: [`STATUS.md`](STATUS.md). FHE cost of every call:
 [`HCU_REPORT.md`](HCU_REPORT.md).
@@ -27,7 +33,7 @@ Node.js 22.23.4 or later.
 ```bash
 npm install
 npm run compile
-npm test          # unit, randomized (64 scenarios vs a BigInt reference model), privacy/ACL, HCU limits
+npm test          # unit, randomized (64 scenarios vs a BigInt reference model), privacy/ACL, HCU limits, challenge
 npm run lint      # ESLint + Prettier
 npm run build:ts  # type-check
 ```

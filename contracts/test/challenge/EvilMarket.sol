@@ -13,6 +13,9 @@ import {ICubraVault} from "../../contracts/interfaces/ICubraVault.sol";
 ///   (which then user-decrypts it through the KMS), while leaving the balance unchanged.
 /// - `mint`: credit a balance out of nothing; `withdraw` then pays it from other users' cUSDC.
 /// - `take`: move a user's whole balance to another account.
+/// Since the C-01 fix (CubraVault.bindMarkets: one markets contract, bound once, no owner afterwards) every one of
+/// these reverts against a deployed vault; test/challenge/AdminPower.ts keeps it as the attacker in its regression
+/// tests (and binds it to a throwaway vault to simulate an under-funded vault for M-03).
 contract EvilMarket is ZamaBscConfig {
     ICubraVault public immutable vault;
     address public immutable attacker;

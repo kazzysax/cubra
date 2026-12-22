@@ -19,6 +19,17 @@
     "inputs": [
       {
         "internalType": "address",
+        "name": "markets",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultAlreadyBound",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
         "name": "caller",
         "type": "address"
       }
@@ -46,6 +57,22 @@
       }
     ],
     "name": "CubraVaultOnlyToken",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CubraVaultRenounceByBinding",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "markets",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultWrongMarkets",
     "type": "error"
   },
   {
@@ -120,17 +147,30 @@
       {
         "indexed": true,
         "internalType": "address",
-        "name": "market",
+        "name": "markets",
+        "type": "address"
+      }
+    ],
+    "name": "MarketsBound",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "previousOwner",
         "type": "address"
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "allowed",
-        "type": "bool"
+        "indexed": true,
+        "internalType": "address",
+        "name": "newOwner",
+        "type": "address"
       }
     ],
-    "name": "MarketAuthorized",
+    "name": "OwnershipTransferStarted",
     "type": "event"
   },
   {
@@ -166,6 +206,13 @@
     "type": "event"
   },
   {
+    "inputs": [],
+    "name": "acceptOwnership",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -182,6 +229,19 @@
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "markets_",
+        "type": "address"
+      }
+    ],
+    "name": "bindMarkets",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -259,6 +319,19 @@
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "markets",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -307,27 +380,22 @@
   },
   {
     "inputs": [],
-    "name": "renounceOwnership",
-    "outputs": [],
-    "stateMutability": "nonpayable",
+    "name": "pendingOwner",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "market",
-        "type": "address"
-      },
-      {
-        "internalType": "bool",
-        "name": "allowed",
-        "type": "bool"
-      }
-    ],
-    "name": "setMarket",
+    "inputs": [],
+    "name": "renounceOwnership",
     "outputs": [],
-    "stateMutability": "nonpayable",
+    "stateMutability": "pure",
     "type": "function"
   },
   {

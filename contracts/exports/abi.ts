@@ -23,6 +23,17 @@ export const CubraVaultAbi = [
     inputs: [
       {
         internalType: 'address',
+        name: 'markets',
+        type: 'address',
+      },
+    ],
+    name: 'CubraVaultAlreadyBound',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
         name: 'caller',
         type: 'address',
       },
@@ -50,6 +61,22 @@ export const CubraVaultAbi = [
       },
     ],
     name: 'CubraVaultOnlyToken',
+    type: 'error',
+  },
+  {
+    inputs: [],
+    name: 'CubraVaultRenounceByBinding',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'markets',
+        type: 'address',
+      },
+    ],
+    name: 'CubraVaultWrongMarkets',
     type: 'error',
   },
   {
@@ -124,17 +151,30 @@ export const CubraVaultAbi = [
       {
         indexed: true,
         internalType: 'address',
-        name: 'market',
+        name: 'markets',
+        type: 'address',
+      },
+    ],
+    name: 'MarketsBound',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'previousOwner',
         type: 'address',
       },
       {
-        indexed: false,
-        internalType: 'bool',
-        name: 'allowed',
-        type: 'bool',
+        indexed: true,
+        internalType: 'address',
+        name: 'newOwner',
+        type: 'address',
       },
     ],
-    name: 'MarketAuthorized',
+    name: 'OwnershipTransferStarted',
     type: 'event',
   },
   {
@@ -170,6 +210,13 @@ export const CubraVaultAbi = [
     type: 'event',
   },
   {
+    inputs: [],
+    name: 'acceptOwnership',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
     inputs: [
       {
         internalType: 'address',
@@ -186,6 +233,19 @@ export const CubraVaultAbi = [
       },
     ],
     stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'markets_',
+        type: 'address',
+      },
+    ],
+    name: 'bindMarkets',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
   {
@@ -263,6 +323,19 @@ export const CubraVaultAbi = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'markets',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       {
         internalType: 'address',
@@ -311,27 +384,22 @@ export const CubraVaultAbi = [
   },
   {
     inputs: [],
-    name: 'renounceOwnership',
-    outputs: [],
-    stateMutability: 'nonpayable',
+    name: 'pendingOwner',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
     type: 'function',
   },
   {
-    inputs: [
-      {
-        internalType: 'address',
-        name: 'market',
-        type: 'address',
-      },
-      {
-        internalType: 'bool',
-        name: 'allowed',
-        type: 'bool',
-      },
-    ],
-    name: 'setMarket',
+    inputs: [],
+    name: 'renounceOwnership',
     outputs: [],
-    stateMutability: 'nonpayable',
+    stateMutability: 'pure',
     type: 'function',
   },
   {
@@ -861,6 +929,25 @@ export const CubraMarketsAbi = [
         type: 'address',
       },
     ],
+    name: 'OwnershipTransferStarted',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'previousOwner',
+        type: 'address',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'newOwner',
+        type: 'address',
+      },
+    ],
     name: 'OwnershipTransferred',
     type: 'event',
   },
@@ -926,6 +1013,32 @@ export const CubraMarketsAbi = [
     ],
     name: 'SettleProgress',
     type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: false,
+        internalType: 'uint32',
+        name: 'steps',
+        type: 'uint32',
+      },
+    ],
+    name: 'SettleStepsPerTxChanged',
+    type: 'event',
+  },
+  {
+    inputs: [],
+    name: 'DEFAULT_SETTLE_STEPS_PER_TX',
+    outputs: [
+      {
+        internalType: 'uint32',
+        name: '',
+        type: 'uint32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
   },
   {
     inputs: [],
@@ -1007,6 +1120,19 @@ export const CubraMarketsAbi = [
   },
   {
     inputs: [],
+    name: 'SETTLEMENT_TIMEOUT',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
     name: 'SETTLE_TOTAL',
     outputs: [
       {
@@ -1016,6 +1142,13 @@ export const CubraMarketsAbi = [
       },
     ],
     stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'acceptOwnership',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
   {
@@ -1135,6 +1268,24 @@ export const CubraMarketsAbi = [
       },
     ],
     name: 'claim',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'claimFor',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -1647,6 +1798,19 @@ export const CubraMarketsAbi = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'pendingOwner',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       {
         internalType: 'uint256',
@@ -1832,6 +1996,19 @@ export const CubraMarketsAbi = [
   {
     inputs: [
       {
+        internalType: 'uint32',
+        name: 'steps',
+        type: 'uint32',
+      },
+    ],
+    name: 'setSettleStepsPerTx',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
         internalType: 'uint256',
         name: 'id',
         type: 'uint256',
@@ -1858,6 +2035,19 @@ export const CubraMarketsAbi = [
       },
     ],
     stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'settlementTimeout',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'pure',
     type: 'function',
   },
   {
@@ -1909,17 +2099,11 @@ export const ICubraVaultAbi = [
       {
         indexed: true,
         internalType: 'address',
-        name: 'market',
+        name: 'markets',
         type: 'address',
       },
-      {
-        indexed: false,
-        internalType: 'bool',
-        name: 'allowed',
-        type: 'bool',
-      },
     ],
-    name: 'MarketAuthorized',
+    name: 'MarketsBound',
     type: 'event',
   },
   {
@@ -1952,6 +2136,19 @@ export const ICubraVaultAbi = [
       },
     ],
     stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'markets_',
+        type: 'address',
+      },
+    ],
+    name: 'bindMarkets',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
   {
@@ -2016,6 +2213,19 @@ export const ICubraVaultAbi = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'markets',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       {
         internalType: 'address',
@@ -2046,24 +2256,6 @@ export const ICubraVaultAbi = [
         type: 'bytes32',
       },
     ],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'address',
-        name: 'market',
-        type: 'address',
-      },
-      {
-        internalType: 'bool',
-        name: 'allowed',
-        type: 'bool',
-      },
-    ],
-    name: 'setMarket',
-    outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
   },
@@ -2337,6 +2529,19 @@ export const ICubraMarketsAbi = [
     type: 'event',
   },
   {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: false,
+        internalType: 'uint32',
+        name: 'steps',
+        type: 'uint32',
+      },
+    ],
+    name: 'SettleStepsPerTxChanged',
+    type: 'event',
+  },
+  {
     inputs: [
       {
         internalType: 'uint256',
@@ -2453,6 +2658,24 @@ export const ICubraMarketsAbi = [
       },
     ],
     name: 'claim',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'claimFor',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -3117,6 +3340,19 @@ export const ICubraMarketsAbi = [
   {
     inputs: [
       {
+        internalType: 'uint32',
+        name: 'steps',
+        type: 'uint32',
+      },
+    ],
+    name: 'setSettleStepsPerTx',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
         internalType: 'uint256',
         name: 'id',
         type: 'uint256',
@@ -3140,6 +3376,19 @@ export const ICubraMarketsAbi = [
         internalType: 'uint32',
         name: '',
         type: 'uint32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'settlementTimeout',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
       },
     ],
     stateMutability: 'view',

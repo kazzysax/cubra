@@ -79,9 +79,8 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
         ReturnType<typeof viem.deployContract<'CubraMarkets'>>
       >)
     : await viem.deployContract('CubraMarkets', [params]);
-  await viem.assertions.emitWithArgs(vault.write.setMarket([markets.address, true]), vault, 'MarketAuthorized', [
+  await viem.assertions.emitWithArgs(vault.write.bindMarkets([markets.address]), vault, 'MarketsBound', [
     getAddress(markets.address),
-    true,
   ]);
 
   const coprocessor = await fhevm.getCoprocessorConfig(markets.address);
@@ -226,6 +225,11 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     return wait(markets.write.claim([id], { account: w.account }));
   }
 
+  /** `caller` (say, the keeper) claims for `account`; the payout goes to `account`'s vault balance. */
+  async function claimFor(caller: Wallet, id: bigint, account: Wallet) {
+    return wait(markets.write.claimFor([id, addr(account)], { account: caller.account }));
+  }
+
   // ------------------------------------------------------------------ decryption
 
   /** User decryption through the SDK permit flow: fails unless the ACL allows `w` and `contract`. */
@@ -240,6 +244,46 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
 
   async function cusdcBalance(w: Wallet) {
     return decrypt64(await cusdc.read.confidentialBalanceOf([addr(w)]), cusdc.address, w);
+  }
+
+  // ------------------------------------------------------------------ a second vault (binding tests)
+
+  /** A second CubraVault on the same cUSDC, owned by the admin and not bound to any markets contract yet. */
+  async function deployVault() {
+    return viem.deployContract('CubraVault', [cusdc.address, admin.account.address]);
+  }
+  type Vault = Awaited<ReturnType<typeof deployVault>>;
+
+  /** The markets constructor parameters of this fixture, for another vault. */
+  function marketsParams(vaultAddress: Address) {
+    return { ...params, vault: vaultAddress };
+  }
+
+  async function depositTo(target: Vault, w: Wallet, amount: bigint) {
+    await shield(w, amount);
+    const enc = await fhevm.helpers.encryptUint64({
+      value: amount,
+      contractAddress: cusdc.address,
+      userAddress: addr(w),
+    });
+    return wait(
+      cusdc.write.confidentialTransferAndCall([target.address, enc.externalEuint64, enc.inputProof, '0x'], {
+        account: w.account,
+      }),
+    );
+  }
+
+  async function withdrawFrom(target: Vault, w: Wallet, amount: bigint) {
+    const enc = await fhevm.helpers.encryptUint64({
+      value: amount,
+      contractAddress: target.address,
+      userAddress: addr(w),
+    });
+    return wait(target.write.withdraw([enc.externalEuint64, enc.inputProof], { account: w.account }));
+  }
+
+  async function balanceIn(target: Vault, w: Wallet) {
+    return decrypt64(await target.read.balanceOf([addr(w)]), target.address, w);
   }
 
   async function stakes(w: Wallet, id: bigint) {
@@ -337,9 +381,15 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     finalizeCheck,
     settle,
     claim,
+    claimFor,
     decrypt64,
     vaultBalance,
     cusdcBalance,
+    deployVault,
+    marketsParams,
+    depositTo,
+    withdrawFrom,
+    balanceIn,
     stakes,
     payout,
     sealedClear,
