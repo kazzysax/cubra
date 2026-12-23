@@ -1,5 +1,5 @@
 // Stops a local stack started by `npm run dev:stack` (pids recorded in dev/.run/<port>/stack.json): app,
-// keeper, then node. Each runs in its own process group: SIGTERM, a few seconds' grace, then SIGKILL. Then it
+// relayer, keeper, then node. Each runs in its own process group: SIGTERM, a few seconds' grace, then SIGKILL. Then it
 // checks that nothing answers on that port any more.
 //   npm run dev:stop                  # the stack on 8545
 //   npm run dev:stop -- --port 8547   # the stack on another port
@@ -16,7 +16,7 @@ async function stopOne(port: number): Promise<boolean> {
   else {
     const rec = JSON.parse(readFileSync(file, 'utf8')) as { rpcUrl?: string; pids: Record<string, number> };
     rpcUrl = rec.rpcUrl ?? rpcUrl;
-    for (const name of ['app', 'keeper', 'node'].filter((n) => n in rec.pids)) console.log(`${name} (pid ${rec.pids[name]}): ${await stopGroup(rec.pids[name])}`);
+    for (const name of ['app', 'relayer', 'keeper', 'node'].filter((n) => n in rec.pids)) console.log(`${name} (pid ${rec.pids[name]}): ${await stopGroup(rec.pids[name])}`);
     unlinkSync(file);
   }
   const still = await rpcChainId(rpcUrl);

@@ -1,7 +1,8 @@
 # Cubra services
 
-Everything off-chain except the web app: the **keeper**, the **market importer**, the **local dev stack**, the
-**end-to-end lifecycle test** and the public **ACL check**. Node 22 + TypeScript (run with `tsx`, no build step),
+Everything off-chain except the web app: the **keeper**, the **Phase 2 relayer** and **profile keys**, the
+**market importer**, the **local dev stack**, the **end-to-end tests** (Phase 1 and Phase 2) and the public **ACL
+check**. Node 22 + TypeScript (run with `tsx`, no build step),
 viem 2.58.15 and `@zama-fhe/sdk` 4.0.0-alpha.20 (the pinned stack, SPEC §0). What runs today and what doesn't:
 [`STATUS.md`](STATUS.md).
 
@@ -112,6 +113,43 @@ and at the end **no AllowedForDecryption event on the ACL since block 0** (nothi
 - `--keep`: leave the run's markets and time on the dev:stack node (default: rolled back with `evm_revert`).
 - `--reuse`: run on a node dev:stack didn't start. Refused by default, so nobody else's node is touched
   (the rollback would also undo their transactions).
+
+## Phase 2: profiles, rounds and the relayer (docs/PHASE2.md)
+
+Phase 2 hides *that* you bet: the wallet only shields and deposits into a **deposit round**, and an unlinked
+**profile** bets, claims and withdraws through **withdrawal rounds** to one-time addresses. In the app it stays off
+behind `VITE_PHASE2` until the reveal. The services pieces:
+
+- **`lib/profile.ts`** (pure viem, so the app can import it or copy it byte for byte). It holds the exact
+  `PROFILE_MESSAGE`, plus:
+  - `profileKeyFromSignature(sig)`: keccak256 of the EIP-191 signature. It rejects 0 and keys ≥ n.
+  - `profileAccount(key)`: the local viem account, also the Zama SDK signer.
+  - `openProfile(wallet)`: signs twice and reports `deterministic`.
+  - `profileName(address)`: e.g. `silentfox-3f2`, from the v1 word lists.
+  - `withdrawalKey(profileKey, i)`: keccak256(key ‖ "withdraw" ‖ uint256 i), with `withdrawalAccount`.
+
+  The message, the word lists and the encodings are protocol. They are versioned v1 and must never be edited in place.
+- **`relayer/`**: `POST /gas` (top-ups in random-order batches, per-address and daily caps), `POST /payout`
+  (`payOut`, then the public decryption and `finalizeUnwrap` for USDC rounds) and round closing. It keeps no IP or
+  request logs and sets no cookies: see [`relayer/README.md`](relayer/README.md). `npm run relayer`; dev:stack
+  starts it on 8590.
+- **`lib/rounds.ts`**: round state from views only (`currentDepositRound`, `depositRound`, `withdrawalRound`, ...),
+  and `closeClosableRounds`. The **keeper** calls it first in every pass (`--no-rounds` to turn it off). A Phase 1
+  vault is detected from its bytecode and skipped.
+- **`npm run e2e:phase2`**: the whole flow through the Zama SDK.
+  - 5 wallets shield and deposit for 6 profiles: one wallet funds two, one profile is funded by two, and one deposit
+    reuses another's data. A 7th profile matches nothing.
+  - The relayer tops the profiles up and the keeper closes the round. Each profile claims exactly its total, and
+    every first claim has the same shape.
+  - The profiles bet. The keeper settles and claims for them, and balances match a BigInt reference.
+  - Withdrawals go into a cUSDC round and a USDC round, to one-time addresses. The relayer pays them out. Over-balance,
+    wrong-destination and repeat payouts move 0.
+  - Then it scans every transaction and event of the run. No transaction and no event may name a wallet and a
+    profile it funded, or a profile and its withdrawal address. A self-test proves the scan catches a real link.
+  - Every slot handle must be the vault's only. The only public decryptions may be the USDC payout amounts.
+
+  `npm run e2e:all` runs Phase 1 and Phase 2.
+- **verify:acl** adds the rounds: each round's size, and every slot handle held by the vault only, never public.
 
 ## Public ACL check (verifiability, SPEC §6)
 
@@ -261,5 +299,6 @@ needs logs.
 | 8545 | services: the dev:stack / e2e Hardhat node (`--port <n>` to move it; contracts/ deploys there through `CUBRA_LOCAL_RPC_URL`) |
 | 5173 | services: the app dev server started by dev:stack |
 | 8547 | services: second test port (cold e2e runs, a second stack with `--no-app`) |
+| 8590, 8592 | services: the Phase 2 relayer next to the node on 8545 / 8547 (node port + 45) |
 | 8546, 5174 | frontend agent |
 | 5199 | UI critic |

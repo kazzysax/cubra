@@ -2,7 +2,7 @@
   "name": "cubra-services",
   "version": "0.1.0",
   "private": true,
-  "description": "Cubra off-chain services: keeper, market importer, local dev stack, end-to-end lifecycle test, ACL check",
+  "description": "Cubra off-chain services: keeper, Phase 2 relayer, market importer, local dev stack, end-to-end tests, ACL check",
   "type": "module",
   "engines": {
     "node": ">=22.23.4"
@@ -15,8 +15,11 @@
     "dev:warp": "tsx dev/warp.ts",
     "dev:resolve": "tsx dev/resolve.ts",
     "e2e": "tsx e2e/lifecycle.ts",
+    "e2e:phase2": "tsx e2e/phase2.ts",
+    "e2e:all": "tsx e2e/lifecycle.ts && tsx e2e/phase2.ts",
     "verify:acl": "tsx verify/acl.ts",
     "keeper": "tsx keeper/index.ts",
+    "relayer": "tsx relayer/index.ts",
     "keeper:once": "tsx keeper/index.ts --once",
     "markets:fetch": "tsx markets/fetch.ts",
     "markets:candidates": "tsx markets/candidates.ts",

@@ -1,11 +1,12 @@
 // One command for the whole local stack:
 //   Hardhat node (8545, with the fhevm cleartext stack) -> CubraLocal Ignition deploy -> test USDC minted,
 //   shielded to cUSDC and deposited for the Hardhat accounts -> curated + community markets seeded
-//   -> keeper -> app dev server (5173, if app/ has a `dev` script) -> summary.
+//   -> keeper -> Phase 2 relayer (8590) -> app dev server (5173, if app/ has a `dev` script) -> summary.
 //
 //   npm run dev:stack                     # foreground; Ctrl+C stops everything it started
 //   npm run dev:stack -- --detach         # leave it running in the background; stop with npm run dev:stop
-//   Options: --no-keeper  --no-app  --no-seed  --no-bets  --port <n> (node on another port; default 8545)
+//   Options: --no-keeper  --no-relayer  --no-app  --no-seed  --no-bets  --port <n> (node on another port; default 8545;
+//            the relayer then listens on <n> + 45)
 //            --reuse (deploy onto a node already there instead of starting one; refused by default)
 //
 // Then: npm run dev:warp -- --help (move chain time so markets close), npm run e2e.
@@ -21,6 +22,8 @@ import { deployLocal, NODE_PORT, portOf, fmtUsdc, fundAccount, localCloseTimes, 
 const argv = process.argv.slice(2);
 const flag = (f: string) => argv.includes(f);
 const APP_PORT = 5173;
+/** Phase 2 relayer: 8590 next to the node on 8545 (node port + 45 for a stack on another port). */
+const relayerPortFor = (nodePort: number) => nodePort + 45;
 const APP_DIR = join(REPO_DIR, 'app');
 
 /** Who gets what on the local chain. Bettors #2-#7 have money in the vault; #10 only cUSDC (to try deposits). */
@@ -30,6 +33,7 @@ const FUNDING = [
   ...LOCAL_ROLES.bettors.map((i) => ({ index: i, role: 'bettor', mint: usdc(10_000), shield: usdc(5_000), deposit: usdc(1_000) })),
   { index: LOCAL_ROLES.creator, role: 'community market creator', mint: usdc(10_000), shield: usdc(1_000), deposit: 0n },
   { index: LOCAL_ROLES.keeper, role: 'keeper (gas only)', mint: 0n, shield: 0n, deposit: 0n },
+  { index: LOCAL_ROLES.relayer, role: 'Phase 2 relayer (gas only: tops up profiles, pays out rounds)', mint: 0n, shield: 0n, deposit: 0n },
   { index: LOCAL_ROLES.newcomer, role: 'newcomer (cUSDC, nothing deposited yet)', mint: usdc(10_000), shield: usdc(2_000), deposit: 0n },
 ];
 
@@ -116,6 +120,19 @@ async function main() {
       children.push({ name: 'keeper', child: k });
     }
 
+    // 5b. Phase 2 relayer (gas top-ups, payouts, round closing). Its HTTP API has no logs; see relayer/README.md.
+    let relayerUrl = '';
+    if (!flag('--no-relayer')) {
+      const tsx = join(SERVICES_DIR, 'node_modules', '.bin', 'tsx');
+      const rport = relayerPortFor(portOf(url));
+      const rl = startChild(RUN_DIR, 'relayer', tsx, ['relayer/index.ts', '--network', 'local', '--listen', String(rport)], SERVICES_DIR, { CUBRA_RPC_URL: url });
+      children.push({ name: 'relayer', child: rl });
+      relayerUrl = `http://127.0.0.1:${rport}`;
+      const t = Date.now();
+      while (Date.now() - t < 20_000 && !(await fetch(`${relayerUrl}/health`).then((r) => r.ok, () => false))) await new Promise((r) => setTimeout(r, 300));
+      if (!(await fetch(`${relayerUrl}/health`).then((r) => r.ok, () => false))) log.warn(`the relayer did not answer on ${relayerUrl} within 20 s; see services/${runRel}/relayer.log`);
+    }
+
     // 6. App (the frontend agent's app/, in its local-node mode, on 5173; its own dev script uses 5174)
     let appUrl = '';
     const vite = join(APP_DIR, 'node_modules', '.bin', 'vite');
@@ -124,7 +141,12 @@ async function main() {
       else {
         const config = join(SERVICES_DIR, 'dev', 'vite.stack.config.mjs'); // app's config + its own cache dir
         const viteArgs = ['--config', config, '--configLoader', 'native', '--port', String(APP_PORT), '--strictPort', '--host', '127.0.0.1', '--mode', 'local-node'];
-        const a = startChild(RUN_DIR, 'app', vite, viteArgs, APP_DIR, { VITE_CUBRA_MODE: 'local', VITE_LOCAL_RPC: url, CUBRA_VITE_CACHE_DIR: join(RUN_DIR, 'vite-cache') });
+        const a = startChild(RUN_DIR, 'app', vite, viteArgs, APP_DIR, {
+          VITE_CUBRA_MODE: 'local',
+          VITE_LOCAL_RPC: url,
+          CUBRA_VITE_CACHE_DIR: join(RUN_DIR, 'vite-cache'),
+          ...(relayerUrl ? { VITE_RELAYER_URL: relayerUrl } : {}), // Phase 2 only; the app ignores it while VITE_PHASE2 is off
+        });
         children.push({ name: 'app', child: a });
         appUrl = `http://127.0.0.1:${APP_PORT}/`;
         const t = Date.now();
@@ -152,7 +174,8 @@ async function main() {
       `  USDC       ${addrs.USDC}  (local USDCMock, open mint)`,
       `  ACL        ${addrs.acl}`,
       `  Seeded     ${seeded.imported} imported + ${seeded.community} community markets; ${seeded.bets} demo bets on #${seeded.betIds.join(', #') || '-'}`,
-      `  Keeper     ${flag('--no-keeper') ? 'not started' : `running as #${LOCAL_ROLES.keeper} ${localAccount(LOCAL_ROLES.keeper).address}`}`,
+      `  Keeper     ${flag('--no-keeper') ? 'not started' : `running as #${LOCAL_ROLES.keeper} ${localAccount(LOCAL_ROLES.keeper).address} (also closes Phase 2 rounds)`}`,
+      `  Relayer    ${relayerUrl ? `${relayerUrl}  (Phase 2: POST /gas, POST /payout, GET /config; #${LOCAL_ROLES.relayer} ${localAccount(LOCAL_ROLES.relayer).address}; no request logs)` : 'not started (--no-relayer)'}`,
       `  App        ${appUrl ? `${appUrl}  (app/ in local-node mode; reads contracts/exports/deployments.31337.json)` : 'not started (--no-app, or app/ not installed)'}`,
       `  Records    ${relative(REPO_DIR, join(RUN_DIR, 'deployments.31337.json'))}; logs in ${relative(REPO_DIR, RUN_DIR)}/`,
       `  Accounts   (Hardhat test mnemonic; private keys are listed at the top of services/${runRel}/node.log)`,

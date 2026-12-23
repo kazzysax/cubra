@@ -45,7 +45,9 @@ export function runDirFor(net: Network): string {
 export const HARDHAT_MNEMONIC = 'test test test test test test test test test test test junk';
 
 /** Which Hardhat account plays which role on the local stack (CubraLocal: admin #0, oracle #1). */
-export const LOCAL_ROLES = { admin: 0, oracle: 1, bettors: [2, 3, 4, 5, 6, 7], creator: 8, keeper: 9, newcomer: 10, outsider: 11, e2eKeepers: [12, 13] } as const;
+/** Phase 2: the relayer's hot key (#14) and the Phase 2 e2e's wallets (#15-#19). Profiles are never Hardhat accounts:
+ * they come from wallet signatures and start with no BNB (the relayer tops them up). */
+export const LOCAL_ROLES = { admin: 0, oracle: 1, bettors: [2, 3, 4, 5, 6, 7], creator: 8, keeper: 9, newcomer: 10, outsider: 11, e2eKeepers: [12, 13], relayer: 14, p2Wallets: [15, 16, 17, 18, 19] } as const;
 
 export type NetworkName = 'local' | 'bscTestnet';
 

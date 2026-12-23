@@ -23,7 +23,12 @@
 //     contract and the accounts that have claimed, and is not public; each bettor's stakes and payout, and each participant's
 //     vault balance, are allowed to their owner and granted to nobody else. Every bettor of every market comes
 //     from the bettorCount / bettorsOf views; depositors who never bet come from Deposited events (logs).
-// Parts 1 and 3 need no logs; part 2 needs eth_getLogs (the ACL's events have no view). On an RPC without logs
+//  4. Phase 2 rounds (a vault with ICubraVaultRounds): each round's size (the anonymity set), and every slot handle
+//     (encrypted profile or destination, and amount) held by the vault only, by no depositor, profile,
+//     destination, relayer or admin, and never public. Grants the vault makes to a profile must be in a
+//     transaction whose DepositRoundClaimed or WithdrawalRequested names it; a round deposit grants the wallet
+//     nothing. USDC payout amounts, which cUSDC itself makes public when a payout unwraps, are listed as INFO.
+// Parts 1, 3 and 4 need no logs (part 4 lists round users from the vault's events when logs are there); part 2 needs eth_getLogs (the ACL's events have no view). On an RPC without logs
 // (the public BSC testnet RPC) part 2 is PARTIAL and part 3 cross-checks against the roles, every bettor and
 // --accounts, and lists them. CUBRA_LOGS_RPC_URL points log reads at an RPC that serves them; --from-block (or
 // CUBRA_FROM_BLOCK) is where to start (the deployment block).
@@ -37,6 +42,7 @@ import { decodeEventLog, getAddress, isAddress, type Address, type Hex } from 'v
 import { aclAbi, marketsAbi, MarketState, stateName, vaultAbi } from '../lib/abi.ts';
 import { bettorsOf as listBettors, logsClientFor, scanLogs } from '../lib/bets.ts';
 import { LOCAL_ROLES, getNetwork, loadAddresses, localAccount, networkFromArgs, publicClientFor } from '../lib/network.ts';
+import { allRounds, roundLabel, roundParams, vaultHasRounds } from '../lib/rounds.ts';
 import { hasFunction, reason } from '../lib/tx.ts';
 
 const argv = process.argv.slice(2);
@@ -130,11 +136,28 @@ async function main() {
   const extra = (opt('--accounts') ?? '').split(',').map((a) => a.trim()).filter((a) => isAddress(a)).map((a) => getAddress(a));
   const depositors = new Set<Address>();
   for (const l of (await tryLogs(() => scanLogs(logs, { address: vault, event: vaultAbi.find((x: any) => x.name === 'Deposited') }, fromBlock))) ?? []) depositors.add(getAddress(l.args.account));
+  // Phase 2 (vault rounds): profiles (claims, withdrawals), the wallets that deposited into rounds, and payout
+  // destinations, from the vault's own events (logs). Profiles are participants like any bettor.
+  const rounds = await vaultHasRounds(publicClient, vault);
+  const roundWallets = new Set<Address>();
+  const roundProfiles = new Set<Address>();
+  const destinations = new Set<Address>();
+  const usdcPayoutTxs = new Set<Hex>();
+  if (rounds) {
+    const ev = (n: string) => vaultAbi.find((x: any) => x.type === 'event' && x.name === n);
+    for (const l of (await tryLogs(() => scanLogs(logs, { address: vault, event: ev('DepositedToRound') }, fromBlock))) ?? []) roundWallets.add(getAddress(l.args.wallet));
+    for (const n of ['DepositRoundClaimed', 'WithdrawalRequested'])
+      for (const l of (await tryLogs(() => scanLogs(logs, { address: vault, event: ev(n) }, fromBlock))) ?? []) roundProfiles.add(getAddress(l.args.profile));
+    for (const l of (await tryLogs(() => scanLogs(logs, { address: vault, event: ev('PaidOut') }, fromBlock))) ?? []) {
+      destinations.add(getAddress(l.args.destination));
+      if (l.args.toUSDC) usdcPayoutTxs.add(l.transactionHash);
+    }
+  }
   const bettorsOf = (id: bigint) => new Set<Address>([...(marketBettors.get(id) ?? []), ...extra]);
-  const participants = new Set<Address>([...extra, ...depositors]);
+  const participants = new Set<Address>([...extra, ...depositors, ...roundProfiles]);
   for (const id of ids) for (const b of bettorsOf(id)) participants.add(b);
   const roles = [...new Set([admin, oracle, vaultOwner, ...(keeper ? [keeper] : [])])].filter((a) => a !== ZERO_ADDR);
-  const everyone = [...new Set<Address>([...roles, ...participants, vault, token])]; // for list-based fallbacks
+  const everyone = [...new Set<Address>([...roles, ...participants, ...roundWallets, ...destinations, vault, token])]; // for list-based fallbacks
 
   // ------------------------------------------------------------------ 2. every grant our contracts made
   // grantsOf: handle -> accounts our contracts granted it to (persistent). publicHandles: handles made public.
@@ -150,7 +173,11 @@ async function main() {
     // the account the call acts for, which our own events in the same transaction name: Bet / BetWithSide,
     // Claimed (also from claimFor), Deposited, Withdrew. So a grant is accepted when the tx names its account.
     // This holds for smart-contract wallets and relayers too, where the tx sender is someone else.
-    const ourEvents = [...marketsAbi, ...vaultAbi].filter((x: any) => x.type === 'event' && ['Bet', 'BetWithSide', 'Claimed', 'Deposited', 'Withdrew'].includes(x.name));
+    // Phase 2: DepositRoundClaimed and WithdrawalRequested name the profile the vault acts for, PaidOut the
+    // destination. DepositedToRound is left out on purpose: a round deposit must grant the wallet nothing.
+    const ourEvents = [...marketsAbi, ...vaultAbi].filter(
+      (x: any) => x.type === 'event' && ['Bet', 'BetWithSide', 'Claimed', 'Deposited', 'Withdrew', 'DepositRoundClaimed', 'WithdrawalRequested', 'PaidOut'].includes(x.name),
+    );
     const namedIn = new Map<Hex, Map<Address, Set<string>>>(); // tx -> account -> names of our events naming it
     const named = async (hash: Hex) => {
       if (!namedIn.has(hash)) {
@@ -160,8 +187,9 @@ async function main() {
           if (!ours.has(getAddress(l.address))) continue;
           try {
             const ev = decodeEventLog({ abi: ourEvents as any, data: l.data, topics: l.topics }) as any;
-            if (ev.args?.account) {
-              const a = getAddress(ev.args.account);
+            const who = ev.args?.account ?? ev.args?.profile ?? ev.args?.destination;
+            if (who) {
+              const a = getAddress(who);
               (map.get(a) ?? map.set(a, new Set()).get(a)!).add(ev.eventName);
             }
           } catch {}
@@ -203,12 +231,13 @@ async function main() {
       }
       bad.push(`${name(caller)} granted a handle to ${name(account)} in tx ${l.transactionHash.slice(0, 10)}… (block ${l.blockNumber}), which acts for ${[...(await named(l.transactionHash)).keys()].map(name).join(', ') || 'no account'}`);
     }
-    add('ACL grants', 'every grant by our contracts went to our contracts or the account the call acted for', bad.length ? 'FAIL' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${allowed.length} Allowed events scanned: ${toContracts} to our contracts, ${toUsers} to the account named by the same transaction's Bet, Claimed, Deposited or Withdrew event, ${metGrants} of a "minimum met" bit, each to the markets contract or the claiming account`);
+    add('ACL grants', 'every grant by our contracts went to our contracts or the account the call acted for', bad.length ? 'FAIL' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${allowed.length} Allowed events scanned: ${toContracts} to our contracts, ${toUsers} to the account named by the same transaction's Bet, Claimed, Deposited, Withdrew, DepositRoundClaimed, WithdrawalRequested or PaidOut event, ${metGrants} of a "minimum met" bit, each to the markets contract or the claiming account`);
 
     // Nothing may ever be public (H-02). Our contracts never call makePubliclyDecryptable; other contracts on the
     // same ACL may, for their own handles (cUSDC unwraps reveal the unwrapped amount by design): INFO, unless the
     // handle is one of ours.
     const ourHandles = new Set<Hex>([...metBits]);
+    if (rounds) for (const r of await allRounds(publicClient, vault)) for (let i = 0; i < r.slots; i++) for (const h of await read<readonly Hex[]>(vault, vaultAbi, r.kind === 'deposit' ? 'depositSlotHandles' : 'withdrawalSlotHandles', [r.id, BigInt(i)])) if (h !== ZERO) ourHandles.add(h);
     for (const id of [...Array(Number(count)).keys()].map(BigInt)) {
       for (const h of await read<readonly Hex[]>(markets, marketsAbi, 'sealedHandles', [id])) if (h !== ZERO) ourHandles.add(h);
       for (const b of await listBettors(publicClient, markets, id)) {
@@ -218,9 +247,15 @@ async function main() {
     }
     const leaked: string[] = [];
     let elsewhere = 0;
+    let usdcPayouts = 0;
     for (const l of pub)
       for (const h of l.args.handlesList as Hex[]) {
         const caller = getAddress(l.args.caller);
+        // Phase 2: a USDC payout unwraps; the wrapper (cUSDC) itself makes the burnt amount public, as any unshield.
+        if (caller === token && usdcPayoutTxs.has(l.transactionHash) && !ourHandles.has(h)) {
+          usdcPayouts++;
+          continue;
+        }
         if (ours.has(caller) || ourHandles.has(h) || grantsOf.has(h)) {
           publicHandles.set(h, caller);
           leaked.push(`${name(caller)} made ${h.slice(0, 10)}… public (block ${l.blockNumber})`);
@@ -228,6 +263,7 @@ async function main() {
       }
     add('ACL grants', 'nothing is ever public: no AllowedForDecryption by our contracts or on any of our handles', leaked.length ? 'FAIL' : 'OK', leaked.length ? leaked.slice(0, 5).join('; ') + (leaked.length > 5 ? `; and ${leaked.length - 5} more` : '') : `${pub.length} AllowedForDecryption event(s) on the ACL, none by our contracts or on a handle of ours`);
     if (elsewhere) add('ACL grants', 'public grants by other contracts on their own handles', 'INFO', `${elsewhere} handle(s), e.g. cUSDC unwrap amounts; none is a Cubra handle`);
+    if (usdcPayouts) add('ACL grants', 'USDC payout amounts made public by cUSDC (by design: the USDC arriving is public anyway)', 'INFO', `${usdcPayouts} amount(s), one per USDC payout; no slot handle among them`);
 
     // Grants participants made themselves (sharing what they hold): reported per handle below as INFO.
     const parts = [...participants];
@@ -329,6 +365,34 @@ async function main() {
         add(scope, `${short(b)} ${what}`, userLevel(own, r), `${own ? 'owner can decrypt' : 'OWNER CANNOT DECRYPT'}; ${r.others.length ? `also: ${r.others.join(', ')}` : r.shared.length || r.unknown.length ? 'no other grant found' : scopeNote(r.complete)}${sharedNote(r.shared, r.unknown)}`);
       }
     }
+  }
+
+  // ------------------------------------------------------------------ 4. Phase 2 rounds
+  // Every slot handle (encrypted profile or destination, and amount) belongs to the vault only: no depositor,
+  // profile, destination, relayer or admin may decrypt it, and it is never public. Round sizes are the anonymity
+  // sets: a profile's claim hides among its round's deposits, a payout among its round's requests.
+  if (!rounds) add('rounds', 'Phase 2 rounds', 'INFO', 'this vault has no rounds (Phase 1 vault)');
+  else {
+    const pr = await roundParams(publicClient, vault);
+    add('rounds', 'round rules', 'INFO', `a round closes at ${pr.maxRoundSize} slots, or once it has ${pr.minRoundSize} and ${pr.roundWindow} s have passed since its first slot`);
+    const near = [...new Set<Address>([...roundWallets, ...roundProfiles, ...destinations, markets, token])];
+    for (const r of await allRounds(publicClient, vault)) {
+      const hs: Hex[] = [];
+      for (let i = 0; i < r.slots; i++) hs.push(...(await read<readonly Hex[]>(vault, vaultAbi, r.kind === 'deposit' ? 'depositSlotHandles' : 'withdrawalSlotHandles', [r.id, BigInt(i)])));
+      const bad: string[] = [];
+      let complete = logsOk;
+      for (const h of hs) {
+        if (h === ZERO) continue;
+        if (!(await isAllowed(h, vault))) bad.push(`${h.slice(0, 10)}… not held by the vault`);
+        const x = await holders(h, [vault], near);
+        complete &&= x.complete;
+        for (const o of x.others) bad.push(`${h.slice(0, 10)}… ${o === 'PUBLIC' ? 'is PUBLIC' : `held by ${o}`}`);
+      }
+      const size = `${r.slots} slot(s), ${r.closed ? 'closed' : r.closable ? 'open, closable' : 'open'}`;
+      const small = r.closed && BigInt(r.slots) < pr.minRoundSize;
+      add('rounds', `${roundLabel(r)}: size and slot handles`, bad.length ? 'FAIL' : small ? 'WARN' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${size}${small ? ` (below minRoundSize ${pr.minRoundSize})` : ''}; ${hs.filter((h) => h !== ZERO).length} handle(s), the vault's only, never public: ${scopeNote(complete)}`);
+    }
+    if (logsOk) add('rounds', 'who used the rounds (public anyway, from the vault events)', 'INFO', `${roundWallets.size} depositing wallet(s), ${roundProfiles.size} profile(s), ${destinations.size} payout destination(s)`);
   }
 
   // Vault balances (never public, in any phase).

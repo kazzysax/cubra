@@ -7,6 +7,9 @@
 // is settled, minimum met or not; the claim then pays the winnings or, if the minimum was not met, the exact stake.
 // Nothing is ever publicly decrypted, so the keeper needs no relayer, no SDK and no decryption rights at all.
 //
+// Phase 2: with `vault` set, a pass first closes the vault's closable deposit and withdrawal rounds (anyone may;
+// lib/rounds.ts), at most 3 per pass, inside the budget. A Phase 1 vault has no rounds and is skipped.
+//
 // Per market, by state (chain time, not wall-clock time):
 //   Resolved / Settling          -> settleStep(id, settleStepsPerTx()) until Settled (5 calls, 6 with a fee)
 //   Settled / Voided             -> claimFor(id, account) for every position not yet claimed, in the same pass
@@ -29,6 +32,7 @@
 import type { Address, Hex, PublicClient } from 'viem';
 import { MarketKind, MarketState, marketsAbi, stateName } from '../lib/abi.ts';
 import { bettorCount, bettorsOf } from '../lib/bets.ts';
+import { closeClosableRounds, roundLabel } from '../lib/rounds.ts';
 import { chainNow, reason, send, type Logger, type Sender } from '../lib/tx.ts';
 
 export interface MarketRow {
@@ -51,6 +55,9 @@ export interface KeeperOptions {
   maxTxPerPass?: number;
   /** Most settlements per pass of resolved markets with no bets. Default 2. */
   maxEmptySettlesPerPass?: number;
+  /** Phase 2: the vault, to close its closable deposit and withdrawal rounds (anyone may). Skipped for a Phase 1
+   * vault (no rounds) or when unset. At most 3 closes per pass, counted in the budget. */
+  vault?: Address;
 }
 
 export interface PassResult {
@@ -59,6 +66,8 @@ export interface PassResult {
   errors: { id: bigint; action: string; reason: string }[];
   /** Work left for a later pass because the budget ran out. */
   deferred: number;
+  /** Phase 2 rounds this pass closed. */
+  roundsClosed: { round: string; slots: number; tx: Hex }[];
 }
 
 export type TaskKind = 'settle' | 'claims' | 'housekeeping' | 'emptySettle';
@@ -183,11 +192,12 @@ export class Keeper {
   }
 
   async pass(): Promise<PassResult> {
-    const r: PassResult = { markets: 0, actions: [], errors: [], deferred: 0 };
+    const r: PassResult = { markets: 0, actions: [], errors: [], deferred: 0, roundsClosed: [] };
     await this.refreshSettleSteps();
     const rows = await this.listMarkets();
     r.markets = rows.length;
     const budget: Budget = { tx: this.o.maxTxPerPass ?? 100, empty: this.o.maxEmptySettlesPerPass ?? 2 };
+    if (this.o.vault) await this.closeRounds(r, budget);
     for (const t of await this.plan(rows)) {
       if (!this.fits(t, budget)) {
         r.deferred++;
@@ -203,6 +213,18 @@ export class Keeper {
       this.o.log.info(`budget reached: ${r.deferred} task(s) left for the next pass (limits per pass: ${this.o.maxTxPerPass ?? 100} tx, ${this.o.maxEmptySettlesPerPass ?? 2} settlements of markets with no bets)`);
     this.lastDeferred = r.deferred;
     return r;
+  }
+
+  /** Phase 2: close every closable round (deposit, cUSDC and USDC withdrawal), first, within the budget. */
+  private async closeRounds(r: PassResult, b: Budget) {
+    try {
+      const res = await closeClosableRounds(this.o.sender, this.o.vault!, this.o.log, Math.min(3, b.tx));
+      b.tx -= res.closed.length;
+      for (const c of res.closed) r.roundsClosed.push({ round: roundLabel(c.round), slots: c.round.slots, tx: c.tx });
+      for (const e of res.errors) this.fail(r, e.round.id, `close ${roundLabel(e.round)}`, new Error(e.reason));
+    } catch (e) {
+      this.fail(r, -1n, 'read rounds', e);
+    }
   }
 
   /** Whether a task can start within what is left of this pass's budget. */

@@ -4,7 +4,9 @@
 //   npm run keeper -- --network bscTestnet  # BSC testnet (chain 97), every 15 s
 //   npm run keeper:once                     # one pass, then exit (exit code 1 if any step failed)
 //
-// Options: --interval <seconds>, --no-housekeeping, --verbose, and per-pass limits (challenger L-04):
+// Phase 2: each pass first closes the vault's closable deposit and withdrawal rounds (anyone may; skipped for a
+// Phase 1 vault; --no-rounds turns it off).
+// Options: --interval <seconds>, --no-housekeeping, --no-rounds, --verbose, and per-pass limits (challenger L-04):
 //   --max-tx <n> (default 100 local, 25 testnet), --max-empty <n> (2 / 1: settlements of resolved markets with
 //   no bets).
 // Order of work in a pass: settlement of resolved markets with bets (imported first, more bettors first) and
@@ -82,6 +84,7 @@ async function main() {
     housekeeping: !flag('--no-housekeeping'),
     maxTxPerPass: num('--max-tx', local ? 100 : 25),
     maxEmptySettlesPerPass: num('--max-empty', local ? 2 : 1),
+    vault: flag('--no-rounds') ? undefined : addrs.vault,
   });
 
   const bal = await publicClient.getBalance({ address: account.address });
@@ -111,8 +114,8 @@ async function main() {
   while (!stopping) {
     try {
       const r = await keeper.pass();
-      if (r.actions.length || r.errors.length)
-        log.info(`pass: ${r.markets} market(s), ${r.actions.length} action(s), ${r.errors.length} error(s)`);
+      if (r.actions.length || r.errors.length || r.roundsClosed.length)
+        log.info(`pass: ${r.markets} market(s), ${r.actions.length} action(s), ${r.roundsClosed.length} round(s) closed, ${r.errors.length} error(s)`);
     } catch (e) {
       log.error(`pass failed: ${reason(e)}`); // RPC hiccup: try again next interval
     }

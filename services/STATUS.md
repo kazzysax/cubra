@@ -1,7 +1,10 @@
 # Services status
 
 > Kept up to date by the backend agent. Other agents: read this to run the local stack.
-> Last update: Dec 23, 2026, 08:20 UTC. **Wired to the H-02 contracts** (exports of Dec 23 07:50): the minimum
+> Last update: Dec 23, 2026, 11:40 UTC. **Phase 2 services built** against CubraVault v2 (exports of Dec 23
+> 11:33, `maxRoundSize` 40): relayer, profile keys, keeper round closing, verify:acl rounds, `e2e:phase2` 79/79.
+> Phase 1 unchanged: e2e 116/116 cold and on a stack. See "Phase 2" below.
+> Earlier: **wired to the H-02 contracts** (exports of Dec 23 07:50): the minimum
 > rule is sealed, nothing is ever public, every market is resolved and settled, and unmet markets refund through
 > the claims. Imported markets now come from **Predict.fun** (today 4 from its testnet, see "Imported markets").
 > Checked on the local node against those exports: typecheck, check:abi, e2e 116/116, verify:acl VERIFIED.
@@ -52,6 +55,38 @@ cUSDC in the vault, 4,000 cUSDC and 5,000 USDC in the wallet. #10: cUSDC but no 
 - A bet in the block a market was created in reverts `CubraTooEarly` (L-02). A simulation (`eth_call` on
   `latest`) right after creating a market sees that block too, so wait for the next block before a creator's
   first bet.
+
+## Phase 2 (Dec 23, behind `VITE_PHASE2` in the app)
+
+Built and run on the local node against CubraVault v2 (`ICubraVaultRounds`):
+
+| What | Result |
+| --- | --- |
+| `npm run e2e:phase2` cold (own node on 8547) | 79/79 |
+| `npm run e2e:phase2` on a dev:stack node, with the stack's keeper and relayer running beside it | 79/79 |
+| `npm run e2e` (Phase 1) on the same stack | 116/116 |
+| `npm run e2e` (Phase 1) cold on 8545 | 116/116 |
+| `verify:acl` after a kept Phase 2 run | VERIFIED: 137 OK, 0 FAIL |
+| `typecheck`, `check:abi` | clean; 136 fragments |
+
+- The verify:acl run found 4 rounds (sizes 8, 1 still open, 3 and 3). Every slot handle is the vault's only, and
+  the 4 public handles are all USDC payout amounts.
+- check:abi now counts CubraVault 48 and CUSDCMock 17.
+
+- **Relayer** (`npm run relayer`, `relayer/README.md`): `POST /gas`, `POST /payout`, round closing, settings by chain
+  id. It keeps no IP or request logs and sets no cookies. The key comes from an env var or a key file outside the repo.
+  dev:stack starts it on node port + 45 (8590) and gives the app `VITE_RELAYER_URL`.
+- **Profile keys** (`lib/profile.ts`): the exact §2 message, the key, the name, the determinism check and one-time
+  withdrawal keys. The app can import or copy the file. Its message, word lists and encodings are protocol (v1).
+- **Keeper:** closes closable deposit and withdrawal rounds first in every pass (at most 3, inside the budget).
+- **Gas levels:** a full-round claim is ~10.7M gas on the mock. The relayer's threshold and target never drop below
+  2× and 4× a 12M-gas transaction's upfront cost at the current gas price.
+
+What the e2e shows that the brief asked for:
+- No transaction or event names both a wallet and a profile it funded. Nor does any name a profile and its
+  withdrawal address, or a wallet and a withdrawal address. 81 transactions and their events were scanned.
+- A self-test shows the scan catches a real link.
+- Profiles got BNB only from the relayer.
 
 ## What works (run, with results)
 
@@ -193,4 +228,21 @@ the natural input for an automatic resolver.
 - **Imported list is a placeholder** until the Predict.fun mainnet key is in (see "Imported markets").
 - **Same-key lock per port:** a keeper reaching the same local chain through a different URL (a proxy on another
   port) isn't stopped by the lock; it then only risks nonce errors, retried next pass.
-- Phase 2 relayer: not in this run.
+- **Phase 2, local mock caveat:** on the cleartext stack an encrypted input's proof carries its plaintext. That
+  is true in the calldata and in the FHEVM executor's `VerifyInput` event, which echoes the proof. So e2e:phase2's
+  link scan skips exactly the bytes of the proofs it made (54 copies) and scans everything else. On testnet the
+  proofs are ciphertexts.
+- **Phase 2, what still links (by design or off-chain), for the challenger:**
+  - **Anonymity set = round size.** `DepositedToRound(round, wallet)` and `DepositRoundClaimed(round, profile)` are
+    public, so a profile hides among its round's depositors. A round of 3 is a set of 3. The same goes for payouts
+    within a withdrawal round.
+  - **Timing:** a profile's first top-up and claim come after its round closes. Batches every 3–4 min blur this,
+    but don't remove it.
+  - **Amounts:** USDC payouts are public at the destination. Withdrawing exactly what you deposited links the two
+    (the app warns, §5).
+  - **A repeated `claimDepositRound`** has one event fewer than a first claim: the profile's balance is already
+    initialized. That is public anyway: whether `balanceOf(profile)` has a handle.
+  - **Off-chain:** the same browser (one IP) talks to the RPC and to Zama's relayer for both the wallet and the
+    profile. Our relayer keeps no logs, but RPC providers may.
+- **Phase 2 on testnet: nothing run.** Gas prices, the batch interval and the 0.005 tBNB target need a check there.
+  So does the Zama testnet relayer's public decryption for `finalizeUnwrap`; locally the cleartext relayer does it.
