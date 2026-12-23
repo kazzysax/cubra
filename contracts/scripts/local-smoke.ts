@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { network } from 'hardhat';
-import { type Address, type Hex, getAddress, zeroAddress } from 'viem';
+import { type Address, type Hex, encodeAbiParameters, getAddress, zeroAddress } from 'viem';
 
 const ONE = 1_000_000n;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -171,4 +171,72 @@ for (const [i, w] of players.slice(0, 2).entries()) {
   console.log(
     `unmet market, bettor ${String(i)}: refunded ${String(refund)}, minimum met (own view): ${String(await metAs(w, id2))}`,
   );
+}
+
+// ---------------------------------------------------------------- Phase 2: a deposit round and a withdrawal round
+// Three wallets deposit for three profiles (one-time accounts are not needed here: any local account works), the
+// round closes after its window, each profile claims, then each withdraws to a fresh destination in cUSDC.
+{
+  const wallets = bettors.slice(6, 9);
+  const profiles = bettors.slice(9, 12);
+  const dests = [bettors[12], bettors[13], bettors[14]];
+  const pAmounts = [3n * ONE, 4n * ONE, 5n * ONE];
+  for (const [i, w] of wallets.entries()) {
+    await wait(usdc.write.mint([w.account.address, pAmounts[i]]));
+    await wait(usdc.write.approve([cusdc.address, pAmounts[i]], { account: w.account }));
+    await wait(cusdc.write.wrap([w.account.address, pAmounts[i]], { account: w.account }));
+    const amount = await fhevm.helpers.encryptUint64({
+      value: pAmounts[i],
+      contractAddress: cusdc.address,
+      userAddress: w.account.address,
+    });
+    const profile = await fhevm.helpers.encryptAddress({
+      value: profiles[i].account.address,
+      contractAddress: vault.address,
+      userAddress: cusdc.address,
+    });
+    const data = encodeAbiParameters(
+      [{ type: 'bytes32' }, { type: 'bytes' }],
+      [profile.externalEaddress, profile.inputProof],
+    );
+    await wait(
+      cusdc.write.confidentialTransferAndCall([vault.address, amount.externalEuint64, amount.inputProof, data], {
+        account: w.account,
+      }),
+    );
+  }
+  const [, dRound] = await vault.read.currentDepositRound();
+  await networkHelpers.time.increase(Number(await vault.read.roundWindow()));
+  await wait(vault.write.closeDepositRound({ account: keeper.account }));
+  for (const p of profiles) await wait(vault.write.claimDepositRound([dRound], { account: p.account }));
+  for (const [i, p] of profiles.entries()) {
+    const enc = await fhevm.client.encryptValues({
+      values: [
+        { type: 'euint64', value: pAmounts[i] },
+        { type: 'eaddress', value: dests[i].account.address },
+      ],
+      contractAddress: vault.address,
+      userAddress: p.account.address,
+    });
+    const [amountHandle, destHandle] = enc.encryptedValues as readonly Hex[];
+    await wait(
+      vault.write.requestWithdrawal([amountHandle, destHandle, false, enc.inputProof as Hex], { account: p.account }),
+    );
+  }
+  const [, wRound] = await vault.read.currentWithdrawalRound([false]);
+  await networkHelpers.time.increase(Number(await vault.read.roundWindow()));
+  await wait(vault.write.closeWithdrawalRound([false], { account: keeper.account }));
+  for (const d of dests) await wait(vault.write.payOut([wRound, d.account.address], { account: keeper.account }));
+  for (const [i, d] of dests.entries()) {
+    const got = await fhevm.helpers.decryptUint64({
+      euint64: await cusdc.read.confidentialBalanceOf([d.account.address]),
+      contractAddress: cusdc.address,
+      userAddress: d.account.address,
+    });
+    if (got !== pAmounts[i])
+      throw new Error(`destination ${String(i)} got ${String(got)}, expected ${String(pAmounts[i])}`);
+    console.log(
+      `phase 2: wallet ${String(i)} → round ${String(dRound)} → profile → round ${String(wRound)} → destination: ${String(got)} cUSDC`,
+    );
+  }
 }

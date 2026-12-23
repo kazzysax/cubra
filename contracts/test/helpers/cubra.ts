@@ -7,6 +7,7 @@ import {
   type Address,
   type Hex,
   type TransactionReceipt,
+  encodeAbiParameters,
   getAddress,
   parseAbi,
   parseEventLogs,
@@ -44,6 +45,11 @@ export type Options = {
   challengeBond?: bigint;
   challengeWindow?: bigint;
   creatorDeadline?: bigint;
+  /** Phase 2 round parameters (defaults: the testnet values, 3 slots and 1 hour). */
+  minRoundSize?: bigint;
+  roundWindow?: bigint;
+  /** Deploy CubraVaultHarness (settable round size cap) instead of CubraVault. */
+  vaultHarness?: boolean;
 };
 
 export async function createConnection() {
@@ -60,7 +66,14 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
 
   const usdc = await viem.deployContract('USDCMock');
   const cusdc = await viem.deployContract('CUSDCMock', [usdc.address]);
-  const vault = await viem.deployContract('CubraVault', [cusdc.address, admin.account.address]);
+  const roundArgs = [opts.minRoundSize ?? 3n, opts.roundWindow ?? 3600n] as const;
+  const vault = opts.vaultHarness
+    ? ((await viem.deployContract('CubraVaultHarness', [
+        cusdc.address,
+        admin.account.address,
+        ...roundArgs,
+      ])) as unknown as Awaited<ReturnType<typeof viem.deployContract<'CubraVault'>>>)
+    : await viem.deployContract('CubraVault', [cusdc.address, admin.account.address, ...roundArgs]);
   const params = {
     vault: vault.address,
     bondToken: usdc.address,
@@ -269,7 +282,7 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
 
   /** A second CubraVault on the same cUSDC, owned by the admin and not bound to any markets contract yet. */
   async function deployVault() {
-    return viem.deployContract('CubraVault', [cusdc.address, admin.account.address]);
+    return viem.deployContract('CubraVault', [cusdc.address, admin.account.address, ...roundArgs]);
   }
   type Vault = Awaited<ReturnType<typeof deployVault>>;
 
@@ -332,6 +345,78 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
       qualNo: await db.readUint32({ euint32: qualNo }),
       multiplier: multiplier === zeroHash ? 0n : await db.readUint128({ euint128: multiplier }),
     };
+  }
+
+  // ------------------------------------------------------------------ Phase 2 rounds
+
+  /** The round-deposit hook data: the profile address encrypted for (contract = vault, user = cUSDC). */
+  async function roundData(profile: Address): Promise<Hex> {
+    const enc = await fhevm.helpers.encryptAddress({
+      value: profile,
+      contractAddress: vault.address,
+      userAddress: cusdc.address,
+    });
+    return encodeAbiParameters([{ type: 'bytes32' }, { type: 'bytes' }], [enc.externalEaddress, enc.inputProof]);
+  }
+
+  /** Wallet `w` shields `amount` USDC, then deposits it into the open deposit round for `profile` (one tx). */
+  async function depositToRound(w: Wallet, profile: Address, amount: bigint, data?: Hex) {
+    await shield(w, amount);
+    const enc = await fhevm.helpers.encryptUint64({
+      value: amount,
+      contractAddress: cusdc.address,
+      userAddress: addr(w),
+    });
+    return wait(
+      cusdc.write.confidentialTransferAndCall(
+        [vault.address, enc.externalEuint64, enc.inputProof, data ?? (await roundData(profile))],
+        { account: w.account },
+      ),
+    );
+  }
+
+  /** Inputs for requestWithdrawal: amount and destination in ONE encryption for (contract = vault, user = profile). */
+  async function withdrawalInputs(profile: Wallet, amount: bigint, destination: Address) {
+    const enc = await fhevm.client.encryptValues({
+      values: [
+        { type: 'euint64', value: amount },
+        { type: 'eaddress', value: destination },
+      ],
+      contractAddress: vault.address,
+      userAddress: addr(profile),
+    });
+    const [amountHandle, destinationHandle] = enc.encryptedValues as readonly Hex[];
+    return { amountHandle, destinationHandle, inputProof: enc.inputProof as Hex };
+  }
+
+  async function requestWithdrawal(profile: Wallet, amount: bigint, destination: Address, toUSDC: boolean) {
+    const i = await withdrawalInputs(profile, amount, destination);
+    return wait(
+      vault.write.requestWithdrawal([i.amountHandle, i.destinationHandle, toUSDC, i.inputProof], {
+        account: profile.account,
+      }),
+    );
+  }
+
+  /** Test-only: the cleartexts behind a round's slots (the mock's cleartext store; nobody can do this on-chain). */
+  async function slotsClear(kind: 'deposit' | 'withdrawal', round: bigint) {
+    const info =
+      kind === 'deposit' ? await vault.read.depositRound([round]) : await vault.read.withdrawalRound([round]);
+    const db = fhevm.cleartextDb;
+    const out: { who: Address; amount: bigint; whoHandle: Hex; amountHandle: Hex }[] = [];
+    for (let i = 0n; i < BigInt(info.slots); i++) {
+      const [whoHandle, amountHandle] =
+        kind === 'deposit'
+          ? await vault.read.depositSlotHandles([round, i])
+          : await vault.read.withdrawalSlotHandles([round, i]);
+      out.push({
+        who: getAddress(await db.readAddress({ eaddress: whoHandle })),
+        amount: await db.readUint64({ euint64: amountHandle }),
+        whoHandle,
+        amountHandle,
+      });
+    }
+    return out;
   }
 
   async function isAllowed(handle: Hex, account: Address): Promise<boolean> {
@@ -406,6 +491,11 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     claimFor,
     decrypt64,
     vaultBalance,
+    roundData,
+    depositToRound,
+    withdrawalInputs,
+    requestWithdrawal,
+    slotsClear,
     cusdcBalance,
     deployVault,
     marketsParams,

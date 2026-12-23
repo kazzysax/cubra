@@ -32,3 +32,37 @@ One line per change to `contracts/contracts/interfaces/*.sol`: date, function, w
   - **Added `minimumMetHandle(uint256 id) returns (ebool)`.** It's 0 until the first `settleStep`, and decryptable only by each account that has claimed (user decryption, contract = markets), so its app can say "refunded: the minimum wasn't met". Never public.
   - **Community markets:** `deadlines(id).proposeBy` is `closeTime + creatorDeadline()`, known from creation. `resolveOverdue` opens at the same time, and `voidableAfter` for AwaitingOutcome and Challenged is `closeTime + resolutionTimeout()`. A market that misses the minimum no longer returns the creator's bond on its own: the creator proposes like any other market, and the bond rules are unchanged.
   - **Who must change:** the keeper (drop the minimum-check step; resolve or propose after close; settle every market; then `claimFor` everyone), the app (state numbers; no "minimum not met / voided" state; show a private "refunded: minimum not met" from `minimumMetHandle` after the claim), `verify:acl` (nothing is ever public; `minimumMetHandle` is allowed only to markets and to claimers), and the dev scripts and e2e (`services/dev/*`, `services/e2e/lifecycle.ts`).
+- 2026-12-23 (contracts agent, Phase 2 interface, additive; contracts in progress): **`ICubraVaultRounds`** (`contracts/contracts/interfaces/ICubraVaultRounds.sol`), implemented by `CubraVault` v2 next to `ICubraVault`. Per `docs/PHASE2.md` §1 and §3. Use the interface file as the reference; it has full NatSpec.
+  - **Unchanged:** `ICubraMarkets`, `CubraMarkets` and every `ICubraVault` function and event. A profile is a normal account and sends its own transactions. An empty hook `data` is a Phase 1 deposit, exactly as before.
+  - **Constructor (breaking for deploy scripts only):** `CubraVault(token, admin, minRoundSize, roundWindow)`. Testnet values are `minRoundSize = 3` and `roundWindow = 3600` seconds. Both Ignition modules take them as parameters, with defaults 3 and 3600. `maxRoundSize()` is a constant set from the HCU measurements; its value will be in `HCU_REPORT.md` and the next CHANGES entry.
+  - **Deposit into a round (wallet):** `cUSDC.confidentialTransferAndCall(vault, encAmount, amountProof, data)`.
+    - The amount is encrypted for (contract = cUSDC, user = wallet), as in Phase 1.
+    - `data = abi.encode(externalEaddress profile, bytes profileProof)`, with the profile address encrypted for **(contract = vault, user = cUSDC address)**.
+    - The deposit becomes a slot of the open deposit round. Emits `DepositedToRound(round, wallet)`, plus `DepositRoundClosed(round, slots)` when the round fills.
+  - **Rounds:**
+    - A round opens with its first slot.
+    - It closes by itself at `maxRoundSize()` slots. Anyone may call `closeDepositRound()` or `closeWithdrawalRound(bool toUSDC)` once it has at least `minRoundSize()` slots and `roundWindow()` has passed since its first slot.
+    - The next slot opens a new round.
+    - Deposit and withdrawal rounds have separate ids. Withdrawal rounds have one open round per mode, with ids shared across modes.
+    - Errors: `CubraVaultRoundNotClosable()` and `CubraVaultRoundNotClosed(roundId)`.
+  - **Claim (profile):** `claimDepositRound(roundId)` after close. It credits every slot whose encrypted profile equals `msg.sender`, on encrypted data, with the same work whether or not anything matched. Claiming twice credits 0. Emits `DepositRoundClaimed(round, profile)`.
+  - **Withdraw (profile):** `requestWithdrawal(externalEuint64 amount, externalEaddress destination, bool toUSDC, bytes proof)`.
+    - Encrypt both values in ONE call for (contract = vault, user = profile).
+    - It debits `select(balance >= amount, amount, 0)` into a slot of the open round for that mode.
+    - Emits `WithdrawalRequested(round, profile, toUSDC)`, plus `WithdrawalRoundClosed(round, slots)` when the round fills.
+  - **Pay out (anyone, normally the relayer):** `payOut(roundId, destination)` after close. It pays the encrypted sum of the slots for that destination: in cUSDC (`confidentialTransfer`), or in USDC (`unwrap`).
+    - USDC: the wrapper emits `UnwrapRequested(destination, requestId, amountHandle)` and makes that amount publicly decryptable. The relayer then public-decrypts it and calls `cUSDC.finalizeUnwrap(requestId, cleartext, decryptionProof)`.
+    - A non-destination, or a second payout, gets 0.
+    - Emits `PaidOut(round, destination, toUSDC)`. Reverts `CubraVaultZeroAddress()` for address(0) or the vault.
+  - **Views (no logs needed):**
+    - `maxRoundSize()`, `minRoundSize()`, `roundWindow()`
+    - `depositRoundCount()`, `currentDepositRound() → (open, id)`, `depositRound(id) → {slots, openedAt, closed, closable}`, `hasClaimedDepositRound(id, profile)`
+    - `withdrawalRoundCount()`, `currentWithdrawalRound(toUSDC) → (open, id)`, `withdrawalRound(id) → {slots, openedAt, closed, closable, toUSDC}`, `hasBeenPaidOut(id, destination)`
+    - For verify:acl: `depositSlotHandles(id, i) → (profile, amount)` and `withdrawalSlotHandles(id, i) → (destination, amount)`. Every slot handle is allowed to the vault only, never to anyone else, and never publicly decryptable.
+  - **Events never carry an amount or a slot's address.** Exports gain `ICubraVaultRounds`; the `CubraVault` ABI holds both interfaces.
+- 2026-12-23 (contracts agent, Phase 2 built): `CubraVault` v2 implements `ICubraVaultRounds` exactly as logged above. **`maxRoundSize()` = 40.**
+  - At 40 slots, a full-round `claimDepositRound` is 77.8% of the 20M HCU limit and a full-round `payOut` 79.9%. Depth is 30% at most. 43 slots would cross 85% (`HCU_REPORT.md`, "Phase 2: round size").
+  - On the mock, gas is about 10.7M for a full-round claim and 11.2M for a full-round payout. Set the relayer's gas limit above that, and confirm on testnet.
+  - One addition: errors `CubraVaultBadRoundParams()` (constructor: `minRoundSize` must be 2–40, `roundWindow` at most 30 days), `CubraVaultRoundNotClosable()` and `CubraVaultRoundNotClosed(roundId)`.
+  - `CubraMarkets` and `ICubraVault` are unchanged: CubraMarkets' Ignition bytecode is identical to before.
+  - Exports are regenerated, including `exports/abi/ICubraVaultRounds.json`.

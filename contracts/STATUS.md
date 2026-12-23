@@ -1,13 +1,48 @@
 # Contracts status
 
 > Kept up to date by the contracts agent. Other agents: read this to know what is ready.
-> Last update: Dec 23, 2026, milestone 4: the H-02 fix (approved by the founder) is in. The minimum rule is sealed:
-> nothing about a market's bets is ever made public, and no handle is ever publicly decryptable. This also closes the
-> CheckRequested part of H-01. Every challenger finding assigned so far is fixed, each with a regression test
-> (173 passing). HCU report, local deploy and exports are regenerated. H-03 (close early) is still on hold:
-> the founder is considering an automatic oracle. Nothing is on BSC testnet yet.
+> Last update: Dec 23, 2026, milestone 5: **Phase 2 contracts** (CubraVault v2: deposit rounds and withdrawal
+> rounds, `ICubraVaultRounds`), per docs/PHASE2.md §1 and §3. CubraMarkets is unchanged (byte-identical build).
+> Phase 1 behaviour is unchanged (empty hook data = Phase 1 deposit). 188 passing. HCU report, local deploy and
+> exports are regenerated. The app keeps Phase 2 off (`VITE_PHASE2`) until the reveal. Nothing is on BSC testnet
+> yet. H-03 (close early) is still on hold.
 
-## What changed in milestone 4 (breaking; read this if you build on the contracts)
+## What changed in milestone 5 (Phase 2; read this if you build the relayer, keeper or app)
+
+- **New interface `ICubraVaultRounds`** (`contracts/interfaces/ICubraVaultRounds.sol`, full NatSpec; exported as
+  `exports/abi/ICubraVaultRounds.json`). `CubraVault` implements it next to `ICubraVault`; the `CubraVault` ABI has
+  both. `docs/interfaces/CHANGES.md` has the summary.
+- **Constructor:** `CubraVault(token, admin, minRoundSize, roundWindow)`. Testnet values: 3 and 3600 s (Ignition
+  parameters `minRoundSize`, `roundWindow` with those defaults). `maxRoundSize()` = **40**, a constant from the HCU
+  measurements (`HCU_REPORT.md`, "Phase 2: round size").
+- **Deposit into a round (wallet, one tx):** `cUSDC.confidentialTransferAndCall(vault, encAmount, amountProof, data)`.
+  The amount is encrypted for (cUSDC, wallet), as in Phase 1. `data = abi.encode(bytes32 profileHandle, bytes
+profileProof)`, with the profile address encrypted for **(contract = vault, user = cUSDC address)**. Empty data is
+  a Phase 1 deposit, as before.
+- **Rounds:** opened by their first slot. A round closes by itself at 40 slots. Otherwise anyone calls
+  `closeDepositRound()` / `closeWithdrawalRound(toUSDC)` once `depositRound(id).closable` /
+  `withdrawalRound(id).closable` is true (at least `minRoundSize()` slots, and `roundWindow()` since the first slot).
+  The keeper and relayer should close closable rounds. The next slot opens a new round. Withdrawal rounds are per
+  mode (one open cUSDC round, one open USDC round), with ids shared across modes.
+- **Claim (profile):** `claimDepositRound(id)` after close. It credits every slot whose encrypted profile is the
+  caller, with the same work whether or not anything matched. A second claim credits 0. `hasClaimedDepositRound(id,
+profile)` tells the app without logs.
+- **Withdraw (profile):** `requestWithdrawal(amountHandle, destinationHandle, toUSDC, proof)`. Encrypt both values in
+  ONE call for (vault, profile). A request above the balance debits 0, so the app should check the decrypted balance
+  first.
+- **Pay out (anyone; the relayer):** `payOut(id, destination)` after close.
+  - cUSDC rounds transfer the encrypted sum.
+  - USDC rounds call the wrapper's `unwrap`. Read `UnwrapRequested(receiver, requestId, amountHandle)` from the
+    cUSDC logs of that receipt, public-decrypt `amountHandle`, then call
+    `cUSDC.finalizeUnwrap(requestId, cleartext, decryptionProof)`. The receipt holds the log, so no `eth_getLogs` is
+    needed.
+  - A destination with no slot gets 0. A second payout gets 0. `hasBeenPaidOut(id, destination)` reports it.
+- **Gas, on the mock:** a full-round claim is about 10.7M gas and a full-round payout about 11.2M. Confirm on testnet
+  and set the relayer's gas limit above it.
+- **ACL:** every slot handle (`depositSlotHandles`, `withdrawalSlotHandles`) is allowed to the vault only, and nothing
+  is ever made publicly decryptable except the wrapper's own unwrap amount. `verify:acl` should check both.
+
+## What changed in milestone 4 (breaking)
 
 - **No public minimum check.** `requestMinimumCheck`, `finalizeMinimumCheck`, `minimumCheckHandle`, the
   `MinimumCheck*` events and the `CheckRequested` state are gone. Nothing is ever made publicly decryptable, and no
@@ -111,21 +146,36 @@ Faster demo windows locally: `npx hardhat ignition deploy --network localhost ig
 - **Gas/timing:** in the cleartext mock, gas varies with values (it stores cleartexts); the tests compare the sequence of FHE operations and events instead, which is what the real chain shows. A covered and an uncovered bet, and a winning and a losing claim, are identical in that sequence.
 - The `CUSDCMock` and `USDCMock` ABIs also fit the testnet tokens (same OpenZeppelin functions; testnet `USDCMock.mint(address,uint256)` is open for small amounts).
 
-## Tests (npm test, 173 passing: 171 tests plus the two helper modules the runner counts; about 4 minutes)
+## Tests (npm test, 188 passing: 186 tests plus the two helper modules the runner counts; about 6 minutes)
 
-| File                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test/CubraVault.ts`       | 20: one-tx deposit, over-balance deposit/withdraw moves 0, operator deposit, hook only from the token, withdraw from an under-funded vault (M-03), markets-only debit/credit + ACL, the one-time binding, owner gone, two-step ownership                                                                                                                                                                                                                                               |
-| `test/CubraMarkets.ts`     | 58: parameters, creation limits, both bet kinds, no bet in the creation block, the minimum rule's counting, the sealed minimum (no public check; unmet markets resolve, settle and refund exactly through the claim; a refund looks like a payout; `met` allowed only to claimers; empty and one-sided markets; no fee when unmet; community deadline from close), both resolution paths, bonds (L-01), deadlines, timeout voids, settlement, claims, claimFor, the bettor list, admin |
-| `test/Lifecycle.random.ts` | 64 seeded scenarios (744 bets: 39 met the minimum, 25 missed it, of which 24 were settled and refunded through the claim, 5 timeout voids, 11 community, 10 with a fee, 250 claims made by the keeper or another bettor) vs the BigInt model; invariants: payouts ≤ pool, winner ≥ stake, rounding bound, exact refunds, each claimer decrypts the right `met`, `bettorsOf` = the distinct bettors in first-bet order                                                                  |
-| `test/Privacy.ts`          | 10: every ACL grant in a full lifecycle (a met and an unmet market, own and keeper claims) goes to the contract or the data's owner; nothing is ever made publicly decryptable; `met` only to the contract and to claimers; nobody can decrypt pools, counters, q or others' stakes; event fields allowlist                                                                                                                                                                            |
-| `test/Hcu.ts`              | 6: every transaction under 85% of both limits, met and unmet, with and without a fee; 16 steps per call hit `HCUTransactionDepthLimitExceeded`                                                                                                                                                                                                                                                                                                                                         |
-| `test/challenge/*.ts`      | 12: the challenger's files. 10 regression tests (C-01 ×4 with the challenger's EvilMarket, M-03, H-01 ×3 including CheckRequested, H-02, L-01, L-02) that pass when the fix holds; 2 PoCs for open problems (H-03, M-01) that pass while the problem exists                                                                                                                                                                                                                            |
+| File                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/CubraVault.ts`       | 20: one-tx deposit, over-balance deposit/withdraw moves 0, operator deposit, hook only from the token, withdraw from an under-funded vault (M-03), markets-only debit/credit + ACL, the one-time binding, owner gone, two-step ownership                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `test/Rounds.ts`           | 14 (Phase 2): 5 wallets → 5 profiles (one wallet funds 2 profiles, one profile is funded by 2 wallets) with exact totals; slot handles allowed to the vault only; claims and payouts have the same logs and HCU whether they match or miss; double claim credits 0; close rules (minimum, window, full round, next round); bad round parameters; empty data = Phase 1; copied deposit data; an uncovered round deposit is 0; reused withdrawal or bet inputs revert; round data can't be used outside a deposit; withdrawal rounds in cUSDC and USDC (unwrap finalized with the public decryption, one-time address); only the profile picks the mode; full flow wallet → round → profile bets → settle → keeper claims → withdrawal round → payouts, with an audit of every ACL grant and public decryption; event fields |
+| `test/CubraMarkets.ts`     | 58: parameters, creation limits, both bet kinds, no bet in the creation block, the minimum rule's counting, the sealed minimum (no public check; unmet markets resolve, settle and refund exactly through the claim; a refund looks like a payout; `met` allowed only to claimers; empty and one-sided markets; no fee when unmet; community deadline from close), both resolution paths, bonds (L-01), deadlines, timeout voids, settlement, claims, claimFor, the bettor list, admin                                                                                                                                                                                                                                                                                                                                     |
+| `test/Lifecycle.random.ts` | 64 seeded scenarios (744 bets: 39 met the minimum, 25 missed it, of which 24 were settled and refunded through the claim, 5 timeout voids, 11 community, 10 with a fee, 250 claims made by the keeper or another bettor) vs the BigInt model; invariants: payouts ≤ pool, winner ≥ stake, rounding bound, exact refunds, each claimer decrypts the right `met`, `bettorsOf` = the distinct bettors in first-bet order                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `test/Privacy.ts`          | 10: every ACL grant in a full lifecycle (a met and an unmet market, own and keeper claims) goes to the contract or the data's owner; nothing is ever made publicly decryptable; `met` only to the contract and to claimers; nobody can decrypt pools, counters, q or others' stakes; event fields allowlist                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `test/Hcu.ts`              | 7 (Phase 2 rounds at 40 slots included): every transaction under 85% of both limits, met and unmet, with and without a fee; 16 steps per call hit `HCUTransactionDepthLimitExceeded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `test/challenge/*.ts`      | 12: the challenger's files. 10 regression tests (C-01 ×4 with the challenger's EvilMarket, M-03, H-01 ×3 including CheckRequested, H-02, L-01, L-02) that pass when the fix holds; 2 PoCs for open problems (H-03, M-01) that pass while the problem exists                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 The H-02 regression (`test/challenge/Inference.ts`) runs the challenger's market twice from the same snapshot: once with the hidden bettors on No (minimum met), once on Yes (not met). Every log of every transaction, every view and every public value is identical in both runs; only the bettors' own decryptions differ.
 
 ## Known gaps
 
+- **Phase 2 leaks and limits** (also in the report to the coordinator):
+  - **Round flooding.** Anyone can fill a round with their own 0-amount deposits, or with 0-amount withdrawal
+    requests from empty profiles. That shrinks the real anonymity set: the flooder knows which slots are theirs.
+    Nothing on-chain stops it cheaply. Mitigations are policy: the relayer watches round composition, and the app
+    suggests waiting for a later round.
+  - **Stuck rounds.** A round below `minRoundSize()` waits for more slots, with no timeout and no cancel. Anyone can
+    complete it with 0-amount deposits or requests. A withdrawal request can't be cancelled.
+  - **USDC payouts.** The amount paid to each USDC destination is public (by design, as any unshield). The mode of
+    each request is public (`WithdrawalRequested.toUSDC`).
+  - **Gas difference.** A first-ever balance or destination costs one more trivial encryption. That state is public
+    anyway and does not depend on whether a slot matched.
+- The testnet cUSDCMock implementation could not be checked for `unwrap(address,address,bytes32)` (selector
+  `0xe8c15fd4`): this session can't reach a BSC testnet RPC. It is the OpenZeppelin wrapper family, and the local
+  mock (OZ 0.5.3) passes. Check this on testnet before the reveal.
 - **Open:** H-03 (no way to close betting early once an outcome is known; on hold, the founder is considering an
   automatic oracle) and M-01 (puppet wallets on both sides make the minimum and can infer a lone bettor's stake from
   their own payouts; not assigned). Their PoCs in `test/challenge/` still pass.
@@ -138,4 +188,3 @@ The H-02 regression (`test/challenge/Inference.ts`) runs the challenger's market
 - HCU is measured on the mock with Zama's price table; confirm on testnet after the deploy (the mock's HCULimit enforces the same 20M/5M limits).
 - The testnet cUSDCMock implementation's source could not be checked against OpenZeppelin 0.5.3 (Sourcify refused the proxy); its selectors match. A live testnet deposit is the real check.
 - No fee sweep: fees (0 on testnet) accrue in an encrypted total nobody can decrypt, on purpose (a readable per-market fee would reveal the losing pool).
-- Phase 2 (forwarder, rounds) is not built; `HCU_REPORT.md` has the per-entry round-claim cost to size it.

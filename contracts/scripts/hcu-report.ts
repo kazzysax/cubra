@@ -297,37 +297,92 @@ for (const n of [13, 14, 15, 16, 17]) {
 }
 await c.wait(harness.write.setStepsPerTx([13]));
 
-// ---------------------------------------------------------------- Phase 2: per-entry cost of a round claim
-const probe = await viem.deployContract('RoundClaimProbe');
-const claimer = b1;
-const ENTRIES = 48;
-for (let i = 0; i < ENTRIES; i++) {
-  const owner = i % 7 === 0 ? c.addr(claimer) : c.addr(c.bettors[(i % 6) + 1]);
-  const enc = await fhevm.client.encryptValues({
-    values: [
-      { type: 'eaddress', value: owner },
-      { type: 'euint64', value: BigInt(i + 1) * ONE },
-    ],
-    contractAddress: probe.address,
-    userAddress: c.addr(c.admin),
-  });
-  const [o, a] = enc.encryptedValues as readonly Hex[];
-  await c.wait(probe.write.addEntry([o, a, enc.inputProof]));
-}
-type RoundRow = { n: number; mode: 'linear' | 'tree'; hcu?: number; depth?: number; reverted: boolean };
-const roundRows: RoundRow[] = [];
-for (const mode of ['linear', 'tree'] as const) {
-  for (const n of [1, 2, 8, 16, 24, 32, 40, 48]) {
-    try {
-      const hash =
-        mode === 'linear'
-          ? probe.write.claimLinear([BigInt(n)], { account: claimer.account })
-          : probe.write.claimTree([BigInt(n)], { account: claimer.account });
-      const receipt = await c.wait(hash);
-      roundRows.push({ n, mode, ...(await hcu(receipt.transactionHash)), reverted: false });
-    } catch {
-      roundRows.push({ n, mode, reverted: true });
+// ---------------------------------------------------------------- Phase 2: rounds at the real size
+// Every Phase 2 transaction on the real vault (maxRoundSize() slots), all from the same accounts as above.
+{
+  const MAX = Number(await c.vault.read.maxRoundSize());
+  const [wallet, profile, dest] = [b1, b2, b3];
+  await c.fund(profile, 1_000n * ONE);
+  const dRound = await c.vault.read.depositRoundCount();
+  for (let i = 0; i < MAX; i++) {
+    const r = await c.depositToRound(wallet, c.addr(i === 0 ? profile : b4), ONE);
+    if (i === 0) {
+      rows.push({
+        op: 'round deposit: cUSDC.confidentialTransferAndCall → vault hook (Phase 2 data)',
+        ...(await hcu(r.transactionHash)),
+        note: 'whole tx: token transfer + encrypted profile input + vault-only copy of the amount',
+      });
     }
+  }
+  await measure(
+    `claimDepositRound, full round (${String(MAX)} slots)`,
+    c.vault.write.claimDepositRound([dRound], { account: profile.account }),
+    'per slot: eq on eaddress, 2 selects; pairwise sum; balance add',
+  );
+  {
+    // A round that closes by the window instead (3 slots), and its close call.
+    for (let i = 0; i < 3; i++) await c.depositToRound(wallet, c.addr(b4), ONE);
+    await c.networkHelpers.time.increase(Number(await c.vault.read.roundWindow()));
+    await measure('closeDepositRound (window passed)', c.vault.write.closeDepositRound(), 'no FHE');
+  }
+  for (const toUSDC of [false, true]) {
+    const wRound = await c.vault.read.withdrawalRoundCount();
+    for (let i = 0; i < MAX; i++) {
+      const i0 = await c.withdrawalInputs(profile, ONE, i === 0 ? c.addr(dest) : c.addr(b5));
+      const r = await c.wait(
+        c.vault.write.requestWithdrawal([i0.amountHandle, i0.destinationHandle, toUSDC, i0.inputProof], {
+          account: profile.account,
+        }),
+      );
+      if (i === 0 && !toUSDC) {
+        rows.push({
+          op: 'requestWithdrawal',
+          ...(await hcu(r.transactionHash)),
+          note: 'two encrypted inputs, select(balance >= amount, amount, 0), balance sub',
+        });
+      }
+    }
+    const pay = await c.wait(c.vault.write.payOut([wRound, c.addr(dest)], { account: c.keeper.account }));
+    rows.push({
+      op: `payOut, full round (${String(MAX)} slots), ${toUSDC ? 'USDC (unwrap)' : 'cUSDC'}`,
+      ...(await hcu(pay.transactionHash)),
+      note: toUSDC
+        ? 'same scan + wrapper burn; the burnt amount is made public by the wrapper'
+        : 'same scan as a claim + cUSDC transfer to the destination',
+    });
+  }
+}
+
+// Round size probe on the harness vault (settable cap): claim and payout cost by round size.
+type RoundRow = { n: number; claim?: Row; payC?: Row; payU?: Row };
+const roundRows: RoundRow[] = [];
+{
+  const ph = await deployCubra(connection, { vaultHarness: true, minRoundSize: 2n, roundWindow: 0n });
+  const cap = await ph.viem.getContractAt('CubraVaultHarness', ph.vault.address);
+  const [w, p, d, other] = ph.bettors;
+  await ph.fund(p, 10_000n * ONE);
+  const tryHcu = async (hash: Promise<Hex>) => {
+    try {
+      const r = await ph.wait(hash);
+      const info = await ph.fhevm.computeTransactionHCU(r.transactionHash);
+      return { op: '', hcu: info.globalHCU, depth: info.maxHCUDepth };
+    } catch {
+      return undefined;
+    }
+  };
+  for (const n of [8, 16, 24, 32, 40, 42, 43, 44, 48]) {
+    await ph.wait(cap.write.setMaxRoundSize([BigInt(n)]));
+    const dr = await ph.vault.read.depositRoundCount();
+    for (let i = 0; i < n; i++) await ph.depositToRound(w, ph.addr(i === 0 ? p : other), ONE);
+    const row: RoundRow = { n, claim: await tryHcu(ph.vault.write.claimDepositRound([dr], { account: p.account })) };
+    for (const toUSDC of [false, true]) {
+      const wr = await ph.vault.read.withdrawalRoundCount();
+      for (let i = 0; i < n; i++) await ph.requestWithdrawal(p, 1n, ph.addr(i === 0 ? d : other), toUSDC);
+      const m = await tryHcu(ph.vault.write.payOut([wr, ph.addr(d)], { account: ph.keeper.account }));
+      if (toUSDC) row.payU = m;
+      else row.payC = m;
+    }
+    roundRows.push(row);
   }
 }
 
@@ -347,18 +402,13 @@ const perStepHcu =
     ? ((pure[pure.length - 1].hcu ?? 0) - (pure[0].hcu ?? 0)) / (pure[pure.length - 1].steps - pure[0].steps)
     : NaN;
 
-const lin = roundRows.filter((r) => r.mode === 'linear' && !r.reverted);
-const tree = roundRows.filter((r) => r.mode === 'tree' && !r.reverted);
-const slope = (list: RoundRow[], key: 'hcu' | 'depth') =>
-  list.length >= 2
-    ? ((list[list.length - 1][key] ?? 0) - (list[0][key] ?? 0)) / (list[list.length - 1].n - list[0].n)
-    : NaN;
-const maxFit = (list: RoundRow[]) =>
-  list.filter((r) => (r.hcu ?? 0) <= TX_LIMIT * (1 - MARGIN) && (r.depth ?? 0) <= DEPTH_LIMIT * (1 - MARGIN)).at(-1)
-    ?.n ?? 0;
-
+const fits = (r?: Row) => r !== undefined && r.hcu <= TX_LIMIT * (1 - MARGIN) && r.depth <= DEPTH_LIMIT * (1 - MARGIN);
+const largestFit = Math.max(
+  0,
+  ...roundRows.filter((r) => fits(r.claim) && fits(r.payC) && fits(r.payU)).map((r) => r.n),
+);
 const lines: string[] = [];
-lines.push('# HCU report (Phase 1 contracts)');
+lines.push('# HCU report (Cubra contracts, Phase 1 and Phase 2)');
 lines.push('');
 lines.push(
   `> Generated by \`npm run hcu-report\` (contracts/scripts/hcu-report.ts) on ${new Date().toISOString().slice(0, 10)}. Do not edit by hand.`,
@@ -419,28 +469,26 @@ lines.push(
   'Why 63 quotient bits: when the minimum rule holds, the winning pool is at least 3 × 1 cUSDC = 3,000,000 ≥ 2^21, and the total pool is cUSDC, so below 2^64. Then q = total · 2^20 / winning < 2^84 / 2^21 = 2^63. Fewer bits would give a wrong multiplier for very lopsided markets; the step count is the same for every market, so it reveals nothing. When the minimum is not met the divisor is select(met, winning, 1) = 1: the division still runs the same 63 steps, q is never used (every claim refunds), and nothing overflows (stake × q < 2^127).',
 );
 lines.push('');
-lines.push('## Phase 2: cost of one round entry in a claim');
+lines.push('## Phase 2: round size');
 lines.push('');
 lines.push(
-  "Per entry: `FHE.eq` (eaddress vs the claiming profile's address) + two `FHE.select` (credit the match, zero the matched entry) + one `FHE.add` into the balance. Measured with `contracts/testing/RoundClaimProbe.sol` (test-only).",
+  'Every slot of a round is scanned by each claim and each payout (same work whether or not it matches): per slot `FHE.eq` on the encrypted address (scalar, against the caller or the destination), two `FHE.select` (take the match, zero it in the slot), then a pairwise (tree) sum, so depth grows with log2 of the slots and the HCU total binds. Measured on the vault itself (`contracts/testing/CubraVaultHarness.sol` only lifts the size cap).',
 );
 lines.push('');
-lines.push('| Entries | Sum | HCU | Depth | Within 15% margin |');
-lines.push('|---:|---|---:|---:|---|');
+lines.push(
+  '| Slots | claimDepositRound HCU | depth | payOut cUSDC HCU | depth | payOut USDC HCU | depth | All within 15% margin |',
+);
+lines.push('|---:|---:|---:|---:|---:|---:|---:|---|');
+const cell = (r?: Row) =>
+  r === undefined ? 'reverted | ' : `${fmt(r.hcu)} (${pct(r.hcu, TX_LIMIT)}) | ${fmt(r.depth)}`;
 for (const r of roundRows) {
   lines.push(
-    `| ${String(r.n)} | ${r.mode === 'linear' ? 'running add' : 'pairwise (tree) add'} | ${r.hcu === undefined ? 'reverted' : fmt(r.hcu)} | ${r.depth === undefined ? '' : fmt(r.depth)} | ${r.hcu === undefined ? 'no' : ok({ hcu: r.hcu, depth: r.depth ?? 0 })} |`,
+    `| ${String(r.n)} | ${cell(r.claim)} | ${cell(r.payC)} | ${cell(r.payU)} | ${fits(r.claim) && fits(r.payC) && fits(r.payU) ? 'yes' : 'no'} |`,
   );
 }
 lines.push('');
 lines.push(
-  `- Marginal cost per entry: **${fmt(Math.round(slope(lin, 'hcu')))} HCU** (running add: +${fmt(Math.round(slope(lin, 'depth')))} depth per entry; pairwise add: depth grows with log2 of the entries).`,
-);
-lines.push(
-  `- Largest measured round claim within the 15% margin: **${String(maxFit(lin))} entries** with a running add, **${String(maxFit(tree))} entries** with a pairwise add (the HCU total, not depth, binds the pairwise version).`,
-);
-lines.push(
-  '- Round sizing for Phase 2 follows from this: a claim scans every entry of its round, so a round of N deposits costs about N × the per-entry HCU per claim.',
+  `Chosen: **maxRoundSize = ${String(await c.vault.read.maxRoundSize())}** (a constant in CubraVault). The largest measured size within the margin is ${String(largestFit)}; 40 keeps a few percent more room for differences between the mock and the testnet coprocessor and is a round number for the app. A full round closes by itself; otherwise anyone closes it once it has \`minRoundSize()\` slots (testnet 3) and \`roundWindow()\` (testnet 1 hour) has passed.`,
 );
 lines.push('');
 lines.push('## Notes');

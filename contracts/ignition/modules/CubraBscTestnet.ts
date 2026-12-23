@@ -23,7 +23,9 @@ export default buildModule('CubraBscTestnet', (m) => {
   const creatorDeadline = m.getParameter('creatorDeadline', 172_800n); // 48 h
   const feeBps = m.getParameter('feeBps', 0);
 
-  const vault = m.contract('CubraVault', [cusdc, deployer]);
+  const minRoundSize = m.getParameter('minRoundSize', 3n); // Phase 2 rounds (founder may change)
+  const roundWindow = m.getParameter('roundWindow', 3_600n); // 1 h
+  const vault = m.contract('CubraVault', [cusdc, deployer, minRoundSize, roundWindow]);
   const markets = m.contract('CubraMarkets', [
     { vault, bondToken: usdc, oracle, admin, creatorBond, challengeBond, challengeWindow, creatorDeadline, feeBps },
   ]);

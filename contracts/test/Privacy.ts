@@ -271,6 +271,13 @@ void describe('Privacy', async function () {
       'newOwner',
       'markets',
       'steps',
+      // Phase 2 rounds: round ids, slot counts, the depositing wallet, the profile, the payout address and mode.
+      'round',
+      'slots',
+      'wallet',
+      'profile',
+      'destination',
+      'toUSDC',
     ]);
     for (const abi of [c.markets.abi, c.vault.abi]) {
       for (const item of abi) {

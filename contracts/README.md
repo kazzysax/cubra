@@ -1,13 +1,16 @@
 # Cubra contracts
 
-Phase 1 smart contracts for Cubra, a private prediction market on BNB Chain built with Zama FHEVM (v0.14.1 on BSC
+Smart contracts for Cubra (Phase 1 markets, Phase 2 private deposits and withdrawals), a private prediction market on BNB Chain built with Zama FHEVM (v0.14.1 on BSC
 testnet). Hardhat 3, viem, `node:test`, Ignition and [`@fhevm/hardhat-plugin-v3`](https://www.npmjs.com/package/@fhevm/hardhat-plugin-v3),
 started from Zama's `fhevm-hardhat-template`.
 
 - `contracts/CubraVault.sol`: holds cUSDC, keeps an encrypted balance per account. Deposit is one transaction
   (`cUSDC.confidentialTransferAndCall` into the vault's hook). The deploy binds it once to the single CubraMarkets
   (`bindMarkets`), which also renounces its ownership: afterwards `vault.markets()` is fixed and `vault.owner()` is
-  `address(0)`, so nobody can authorize another contract over balances.
+  `address(0)`, so nobody can authorize another contract over balances. Phase 2 (`ICubraVaultRounds`): deposit
+  rounds (a wallet deposits for an encrypted profile address; the profile claims, matched on encrypted data) and
+  withdrawal rounds (a profile withdraws to an encrypted destination; anyone pays each destination out, in cUSDC or
+  unwrapped to USDC), so nobody can link a wallet to its profile or a profile to its payout address.
 - `contracts/CubraMarkets.sol`: markets with hidden or public bets, a sealed minimum rule (3 bettors per side with at
   least 1 cUSDC each, kept encrypted: a market that misses it refunds every position through the claim, and nothing
   is ever made public), imported and community resolution with USDC bonds, a
@@ -18,7 +21,7 @@ started from Zama's `fhevm-hardhat-template`.
   `../docs/interfaces/CHANGES.md`).
 - `contracts/mocks/`: local USDC and cUSDC (OpenZeppelin `ERC7984ERC20Wrapper`), like the hackathon's testnet tokens.
 - `contracts/testing/`: test-only contracts (settlement step-size harness, a probe standing in for a markets
-  contract on throwaway vaults, Phase 2 round-claim cost probe). Never deployed by the Ignition modules.
+  contract on throwaway vaults, a vault with a settable round-size cap for the HCU probe). Never deployed by the Ignition modules.
 - `test/challenge/`: the challenger's files: regression tests for the findings fixed so far, and proofs of concept
   for the ones still open (they pass while the problem exists).
 

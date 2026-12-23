@@ -101,6 +101,35 @@ void describe('HCU limits (15% margin)', async function () {
     await measure('claim (refund, minimum not met)', c.claim(a, id));
   });
 
+  void it('Phase 2: a round deposit, a full-round claim, a withdrawal request and full-round payouts in both modes are within the margin', async function () {
+    const c = await deployCubra(connection);
+    const max = Number(await c.vault.read.maxRoundSize());
+    assert.equal(max, 40);
+    const [w, p, d, other] = c.bettors;
+    await c.fund(p, 1_000n * ONE);
+    const round = await c.vault.read.depositRoundCount();
+    for (let i = 0; i < max; i++) {
+      const r = await c.depositToRound(w, c.addr(i === 0 ? p : other), ONE);
+      if (i === 0) await measure('round deposit', r);
+    }
+    assert.ok((await c.vault.read.depositRound([round])).closed, 'a full round closes by itself');
+    await measure(
+      'claimDepositRound (full round)',
+      c.wait(c.vault.write.claimDepositRound([round], { account: p.account })),
+    );
+    for (const toUSDC of [false, true]) {
+      const wr = await c.vault.read.withdrawalRoundCount();
+      for (let i = 0; i < max; i++) {
+        const r = await c.requestWithdrawal(p, ONE, c.addr(i === 0 ? d : other), toUSDC);
+        if (i === 0) await measure('requestWithdrawal', r);
+      }
+      await measure(
+        `payOut (full round, ${toUSDC ? 'USDC' : 'cUSDC'})`,
+        c.wait(c.vault.write.payOut([wr, c.addr(d)], { account: c.keeper.account })),
+      );
+    }
+  });
+
   void it('16 division steps in one call exceed the real depth limit (the harness probe the step size is chosen against)', async function () {
     const c = await deployCubra(connection, { harness: true });
     const [a, b, d, e, f, g] = c.bettors;

@@ -18,7 +18,9 @@ export default buildModule('CubraLocal', (m) => {
 
   const usdc = m.contract('USDCMock');
   const cusdc = m.contract('CUSDCMock', [usdc]);
-  const vault = m.contract('CubraVault', [cusdc, admin]);
+  const minRoundSize = m.getParameter('minRoundSize', 3n); // Phase 2 rounds
+  const roundWindow = m.getParameter('roundWindow', 3_600n); // 1 h
+  const vault = m.contract('CubraVault', [cusdc, admin, minRoundSize, roundWindow]);
   const markets = m.contract('CubraMarkets', [
     {
       vault,

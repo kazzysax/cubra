@@ -33,6 +33,10 @@ const CONTRACTS: Record<string, { artifact: string; note: string }> = {
     note: 'Markets implementation (full ABI with errors)',
   },
   ICubraVault: { artifact: 'contracts/interfaces/ICubraVault.sol/ICubraVault.json', note: 'Shared vault interface' },
+  ICubraVaultRounds: {
+    artifact: 'contracts/interfaces/ICubraVaultRounds.sol/ICubraVaultRounds.json',
+    note: 'Phase 2 vault interface (deposit and withdrawal rounds)',
+  },
   ICubraMarkets: {
     artifact: 'contracts/interfaces/ICubraMarkets.sol/ICubraMarkets.json',
     note: 'Shared markets interface',

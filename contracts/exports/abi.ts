@@ -15,6 +15,16 @@ export const CubraVaultAbi = [
         name: 'admin',
         type: 'address',
       },
+      {
+        internalType: 'uint256',
+        name: 'minRoundSize_',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'roundWindow_',
+        type: 'uint256',
+      },
     ],
     stateMutability: 'nonpayable',
     type: 'constructor',
@@ -28,6 +38,11 @@ export const CubraVaultAbi = [
       },
     ],
     name: 'CubraVaultAlreadyBound',
+    type: 'error',
+  },
+  {
+    inputs: [],
+    name: 'CubraVaultBadRoundParams',
     type: 'error',
   },
   {
@@ -66,6 +81,22 @@ export const CubraVaultAbi = [
   {
     inputs: [],
     name: 'CubraVaultRenounceByBinding',
+    type: 'error',
+  },
+  {
+    inputs: [],
+    name: 'CubraVaultRoundNotClosable',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+    ],
+    name: 'CubraVaultRoundNotClosed',
     type: 'error',
   },
   {
@@ -137,12 +168,69 @@ export const CubraVaultAbi = [
     inputs: [
       {
         indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
+    ],
+    name: 'DepositRoundClaimed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
+    ],
+    name: 'DepositRoundClosed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
         internalType: 'address',
         name: 'account',
         type: 'address',
       },
     ],
     name: 'Deposited',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'wallet',
+        type: 'address',
+      },
+    ],
+    name: 'DepositedToRound',
     type: 'event',
   },
   {
@@ -201,6 +289,75 @@ export const CubraVaultAbi = [
     inputs: [
       {
         indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
+      {
+        indexed: false,
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+    ],
+    name: 'PaidOut',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
+      {
+        indexed: false,
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+    ],
+    name: 'WithdrawalRequested',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
+    ],
+    name: 'WithdrawalRoundClosed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
         internalType: 'address',
         name: 'account',
         type: 'address',
@@ -249,6 +406,39 @@ export const CubraVaultAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+    ],
+    name: 'claimDepositRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'closeDepositRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+    ],
+    name: 'closeWithdrawalRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'confidentialProtocolId',
     outputs: [
@@ -280,6 +470,48 @@ export const CubraVaultAbi = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'currentDepositRound',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: 'open',
+        type: 'bool',
+      },
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+    ],
+    name: 'currentWithdrawalRound',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: 'open',
+        type: 'bool',
+      },
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       {
         internalType: 'address',
@@ -301,6 +533,137 @@ export const CubraVaultAbi = [
       },
     ],
     stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+    ],
+    name: 'depositRound',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'uint32',
+            name: 'slots',
+            type: 'uint32',
+          },
+          {
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
+          },
+          {
+            internalType: 'bool',
+            name: 'closed',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'closable',
+            type: 'bool',
+          },
+        ],
+        internalType: 'struct ICubraVaultRounds.DepositRoundInfo',
+        name: 'info',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'depositRoundCount',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
+    ],
+    name: 'depositSlotHandles',
+    outputs: [
+      {
+        internalType: 'eaddress',
+        name: '',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
+    ],
+    name: 'hasBeenPaidOut',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
+    ],
+    name: 'hasClaimedDepositRound',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
+    ],
+    stateMutability: 'view',
     type: 'function',
   },
   {
@@ -336,6 +699,32 @@ export const CubraVaultAbi = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'maxRoundSize',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'minRoundSize',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       {
         internalType: 'address',
@@ -354,7 +743,7 @@ export const CubraVaultAbi = [
       },
       {
         internalType: 'bytes',
-        name: '',
+        name: 'data',
         type: 'bytes',
       },
     ],
@@ -383,6 +772,24 @@ export const CubraVaultAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
+    ],
+    name: 'payOut',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'pendingOwner',
     outputs: [
@@ -400,6 +807,47 @@ export const CubraVaultAbi = [
     name: 'renounceOwnership',
     outputs: [],
     stateMutability: 'pure',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'externalEaddress',
+        name: 'destination',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+      {
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
+    ],
+    name: 'requestWithdrawal',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'roundWindow',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
     type: 'function',
   },
   {
@@ -444,6 +892,94 @@ export const CubraVaultAbi = [
     name: 'withdraw',
     outputs: [],
     stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+    ],
+    name: 'withdrawalRound',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'uint32',
+            name: 'slots',
+            type: 'uint32',
+          },
+          {
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
+          },
+          {
+            internalType: 'bool',
+            name: 'closed',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'closable',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'toUSDC',
+            type: 'bool',
+          },
+        ],
+        internalType: 'struct ICubraVaultRounds.WithdrawalRoundInfo',
+        name: 'info',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'withdrawalRoundCount',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
+    ],
+    name: 'withdrawalSlotHandles',
+    outputs: [
+      {
+        internalType: 'eaddress',
+        name: '',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
+    ],
+    stateMutability: 'view',
     type: 'function',
   },
 ] as const;
@@ -2238,6 +2774,515 @@ export const ICubraVaultAbi = [
     name: 'withdraw',
     outputs: [],
     stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
+
+/** Phase 2 vault interface (deposit and withdrawal rounds). */
+export const ICubraVaultRoundsAbi = [
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
+    ],
+    name: 'DepositRoundClaimed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
+    ],
+    name: 'DepositRoundClosed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'wallet',
+        type: 'address',
+      },
+    ],
+    name: 'DepositedToRound',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
+      {
+        indexed: false,
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+    ],
+    name: 'PaidOut',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
+      {
+        indexed: false,
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+    ],
+    name: 'WithdrawalRequested',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
+      },
+      {
+        indexed: false,
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
+    ],
+    name: 'WithdrawalRoundClosed',
+    type: 'event',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+    ],
+    name: 'claimDepositRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'closeDepositRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+    ],
+    name: 'closeWithdrawalRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'currentDepositRound',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: 'open',
+        type: 'bool',
+      },
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+    ],
+    name: 'currentWithdrawalRound',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: 'open',
+        type: 'bool',
+      },
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+    ],
+    name: 'depositRound',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'uint32',
+            name: 'slots',
+            type: 'uint32',
+          },
+          {
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
+          },
+          {
+            internalType: 'bool',
+            name: 'closed',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'closable',
+            type: 'bool',
+          },
+        ],
+        internalType: 'struct ICubraVaultRounds.DepositRoundInfo',
+        name: '',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'depositRoundCount',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
+    ],
+    name: 'depositSlotHandles',
+    outputs: [
+      {
+        internalType: 'eaddress',
+        name: 'profile',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
+    ],
+    name: 'hasBeenPaidOut',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
+    ],
+    name: 'hasClaimedDepositRound',
+    outputs: [
+      {
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'maxRoundSize',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'minRoundSize',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
+    ],
+    name: 'payOut',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'externalEaddress',
+        name: 'destination',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
+      {
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
+    ],
+    name: 'requestWithdrawal',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'roundWindow',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+    ],
+    name: 'withdrawalRound',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'uint32',
+            name: 'slots',
+            type: 'uint32',
+          },
+          {
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
+          },
+          {
+            internalType: 'bool',
+            name: 'closed',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'closable',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'toUSDC',
+            type: 'bool',
+          },
+        ],
+        internalType: 'struct ICubraVaultRounds.WithdrawalRoundInfo',
+        name: '',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'withdrawalRoundCount',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
+    ],
+    name: 'withdrawalSlotHandles',
+    outputs: [
+      {
+        internalType: 'eaddress',
+        name: 'destination',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
+    ],
+    stateMutability: 'view',
     type: 'function',
   },
 ] as const;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, euint64, ebool, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, eaddress, euint64, ebool, externalEaddress, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
@@ -11,23 +11,47 @@ import {IERC7984Receiver} from "@openzeppelin/confidential-contracts/interfaces/
 
 import {ICubraMarkets} from "./interfaces/ICubraMarkets.sol";
 import {ICubraVault} from "./interfaces/ICubraVault.sol";
+import {ICubraVaultRounds} from "./interfaces/ICubraVaultRounds.sol";
 
-/// @title Cubra vault (Phase 1)
+/// @dev The one OpenZeppelin ERC7984ERC20Wrapper 0.5.3 function the vault needs for USDC payouts (the plain-handle
+/// overload; IERC7984ERC20Wrapper only lists the input-proof one). The testnet cUSDCMock is such a wrapper.
+interface IERC7984Unwrap {
+    function unwrap(address from, address to, euint64 amount) external returns (bytes32);
+}
+
+/// @title Cubra vault (Phase 1 balances, Phase 2 deposit and withdrawal rounds)
 /// @notice Holds everyone's cUSDC and keeps one encrypted balance per account. Markets move money inside the
 /// vault (debit on a bet, credit on a claim), so a bet never moves tokens.
+/// Phase 2 (ICubraVaultRounds, docs/PHASE2.md): a wallet deposits into a round for an encrypted profile address,
+/// the profile claims from the round, and a profile withdraws through a round to an encrypted destination, so
+/// nobody can link a wallet to its profile, or a profile to its payout address. Phase 1 paths are unchanged (an
+/// empty hook `data` is a Phase 1 deposit).
 /// @dev Privacy rules (docs/CONFIDENTIALITY.md):
 /// - a balance handle is readable only by its account (and the vault itself);
 /// - nothing reverts or branches on an encrypted value: an amount that cannot be paid becomes an encrypted 0;
 /// - events carry no amounts;
-/// - the owner (admin) has no ACL right on any handle.
+/// - the owner (admin) has no ACL right on any handle;
+/// - round slot handles (encrypted profile, destination, amount) are allowed to the vault only, and nothing is ever
+///   made publicly decryptable by the vault (a USDC payout's burnt amount is made public by the wrapper itself,
+///   as any unshield is).
 /// Trust (CONFIDENTIALITY §2): exactly one contract, the CubraMarkets bound by `bindMarkets`, may debit or credit.
 /// The owner's only power is that one binding, and binding renounces ownership: afterwards `owner()` is
 /// address(0) and nothing can add, swap or remove a market, read, move or freeze a balance.
 /// Solvency: every credit to a balance comes from cUSDC that actually reached the vault (the deposit hook credits
 /// the amount the token reports as moved) or from the markets contract paying out at most what it debited, and a
 /// withdrawal debits only what the token actually sent, so the vault's cUSDC balance is always >= the sum of the
-/// encrypted balances.
-contract CubraVault is ICubraVault, IERC7984Receiver, ZamaBscConfig, Ownable2Step, ReentrancyGuard {
+/// encrypted balances. With rounds: every deposit slot holds cUSDC that reached the vault, a claim moves a slot
+/// amount into a balance, a withdrawal request moves at most the balance into a slot, and a payout sends at most
+/// the slots' sum. So the vault's cUSDC is always >= balances + deposit slots + withdrawal slots, and the token
+/// always moves a payout's full sum.
+contract CubraVault is
+    ICubraVault,
+    ICubraVaultRounds,
+    IERC7984Receiver,
+    ZamaBscConfig,
+    Ownable2Step,
+    ReentrancyGuard
+{
     error CubraVaultOnlyToken(address caller);
     error CubraVaultOnlyMarket(address caller);
     error CubraVaultHandleNotAllowed(address caller);
@@ -35,16 +59,60 @@ contract CubraVault is ICubraVault, IERC7984Receiver, ZamaBscConfig, Ownable2Ste
     error CubraVaultAlreadyBound(address markets);
     error CubraVaultWrongMarkets(address markets);
     error CubraVaultRenounceByBinding();
+    error CubraVaultBadRoundParams();
+    error CubraVaultRoundNotClosable();
+    error CubraVaultRoundNotClosed(uint256 roundId);
+
+    /// Most slots a round holds, from the HCU measurements (HCU_REPORT.md): claimDepositRound and payOut on a full
+    /// round stay within 85% of both HCU limits.
+    uint256 private constant MAX_ROUND_SIZE = 40;
+    uint256 private constant MAX_ROUND_WINDOW = 30 days;
 
     IERC7984 private immutable _token;
+    uint256 private immutable _minRoundSize;
+    uint256 private immutable _roundWindow;
+
+    /// Public round state. Deposit rounds and withdrawal rounds have their own ids.
+    struct Round {
+        uint32 slots;
+        uint64 openedAt;
+        bool closed;
+        bool toUSDC; // withdrawal rounds only
+    }
+
+    /// A round slot: the encrypted profile (deposit) or destination (withdrawal), and the encrypted amount.
+    /// Both handles are allowed to this vault only.
+    struct Slot {
+        eaddress who;
+        euint64 amount;
+    }
+
+    Round[] private _depositRounds;
+    Round[] private _withdrawalRounds;
+    mapping(uint256 roundId => mapping(uint256 index => Slot)) private _depositSlots;
+    mapping(uint256 roundId => mapping(uint256 index => Slot)) private _withdrawalSlots;
+    /// Open round id + 1, or 0 when none is open. Withdrawal rounds: [0] cUSDC payouts, [1] USDC payouts.
+    uint256 private _openDeposit;
+    uint256[2] private _openWithdrawal;
+    mapping(uint256 roundId => mapping(address profile => bool)) private _claimed;
+    mapping(uint256 roundId => mapping(address destination => bool)) private _paid;
 
     mapping(address account => euint64) private _balances;
     /// The one markets contract; address(0) until `bindMarkets`, then fixed for good.
     address private _markets;
 
-    constructor(IERC7984 token_, address admin) Ownable(admin) {
+    /// @param minRoundSize_ fewest slots before anyone may close a round (2 .. maxRoundSize; testnet 3)
+    /// @param roundWindow_ seconds after a round's first slot before anyone may close it (at most 30 days; testnet
+    /// 1 hour)
+    constructor(IERC7984 token_, address admin, uint256 minRoundSize_, uint256 roundWindow_) Ownable(admin) {
         if (address(token_) == address(0)) revert CubraVaultZeroAddress();
+        // A round of one would link its deposit to its claim outright.
+        if (minRoundSize_ < 2 || minRoundSize_ > _maxRoundSize() || roundWindow_ > MAX_ROUND_WINDOW) {
+            revert CubraVaultBadRoundParams();
+        }
         _token = token_;
+        _minRoundSize = minRoundSize_;
+        _roundWindow = roundWindow_;
     }
 
     modifier onlyMarket() {
@@ -83,17 +151,24 @@ contract CubraVault is ICubraVault, IERC7984Receiver, ZamaBscConfig, Ownable2Ste
     /// vault holds persistent ACL access to `amount` here. If a token ever called without granting it, the FHE
     /// executor would reject the addition and the whole deposit would revert (no silent loss).
     /// The returned `true` tells the token to keep the tokens (no refund).
+    /// Empty `data`: Phase 1 deposit, credits `from`. Non-empty `data`: Phase 2 round deposit (ICubraVaultRounds),
+    /// `data = abi.encode(externalEaddress profile, bytes proof)` with the profile encrypted for (contract = vault,
+    /// user = token). Reusing someone else's `data` only credits their profile with your own deposit: harmless.
     function onConfidentialTransferReceived(
         address,
         /* operator */
         address from,
         euint64 amount,
-        bytes calldata /* data */
+        bytes calldata data
     ) external override(ICubraVault, IERC7984Receiver) nonReentrant returns (ebool) {
         if (msg.sender != address(_token)) revert CubraVaultOnlyToken(msg.sender);
 
-        _setBalance(from, FHE.add(_balances[from], amount));
-        emit Deposited(from);
+        if (data.length == 0) {
+            _setBalance(from, FHE.add(_balances[from], amount));
+            emit Deposited(from);
+        } else {
+            _depositToRound(from, amount, data);
+        }
 
         ebool accepted = FHE.asEbool(true);
         FHE.allowTransient(accepted, msg.sender);
@@ -157,7 +232,241 @@ contract CubraVault is ICubraVault, IERC7984Receiver, ZamaBscConfig, Ownable2Ste
         revert CubraVaultRenounceByBinding();
     }
 
+    // ---------------------------------------------------------------- Phase 2: deposit rounds
+
+    /// @dev The slot gets the amount the token reports as moved and the profile from the hook data, both allowed
+    /// to this vault only. The token's own transfer handle is shared with the wallet and the token (OpenZeppelin
+    /// ERC7984 `_update`), so the slot keeps a fresh copy of it that only the vault holds.
+    function _depositToRound(address wallet, euint64 amount, bytes calldata data) private {
+        (externalEaddress profileInput, bytes memory proof) = abi.decode(data, (externalEaddress, bytes));
+        // Bound to (contract = this vault, user = msg.sender = the token): only a deposit can use it.
+        eaddress profile = FHE.fromExternal(profileInput, proof);
+        euint64 own = FHE.add(amount, uint64(0));
+        FHE.allowThis(profile);
+        FHE.allowThis(own);
+
+        if (_openDeposit == 0) {
+            _depositRounds.push(Round(0, uint64(block.timestamp), false, false));
+            _openDeposit = _depositRounds.length;
+        }
+        uint256 id = _openDeposit - 1;
+        Round storage r = _depositRounds[id];
+        uint256 index = r.slots;
+        _depositSlots[id][index] = Slot(profile, own);
+        r.slots = uint32(index + 1);
+
+        emit DepositedToRound(id, wallet);
+        if (index + 1 == _maxRoundSize()) _closeDeposit(id, r);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function closeDepositRound() external {
+        uint256 open = _openDeposit;
+        if (open == 0 || !_closable(_depositRounds[open - 1])) revert CubraVaultRoundNotClosable();
+        _closeDeposit(open - 1, _depositRounds[open - 1]);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function claimDepositRound(uint256 roundId) external nonReentrant {
+        Round storage r = _closedRound(_depositRounds, roundId);
+        euint64 claimed = _matchAndZero(_depositSlots[roundId], r.slots, msg.sender);
+        _setBalance(msg.sender, FHE.add(_balances[msg.sender], claimed));
+        _claimed[roundId][msg.sender] = true;
+        emit DepositRoundClaimed(roundId, msg.sender);
+    }
+
+    // ---------------------------------------------------------------- Phase 2: withdrawal rounds
+
+    /// @inheritdoc ICubraVaultRounds
+    function requestWithdrawal(
+        externalEuint64 amount,
+        externalEaddress destination,
+        bool toUSDC,
+        bytes calldata inputProof
+    ) external nonReentrant {
+        // Both bound to (contract = this vault, user = msg.sender): nobody can reuse another profile's request.
+        euint64 requested = FHE.fromExternal(amount, inputProof);
+        eaddress dest = FHE.fromExternal(destination, inputProof);
+        euint64 debited = _debit(msg.sender, requested);
+        FHE.allowThis(dest);
+        FHE.allowThis(debited);
+
+        uint256 mode = toUSDC ? 1 : 0;
+        if (_openWithdrawal[mode] == 0) {
+            _withdrawalRounds.push(Round(0, uint64(block.timestamp), false, toUSDC));
+            _openWithdrawal[mode] = _withdrawalRounds.length;
+        }
+        uint256 id = _openWithdrawal[mode] - 1;
+        Round storage r = _withdrawalRounds[id];
+        uint256 index = r.slots;
+        _withdrawalSlots[id][index] = Slot(dest, debited);
+        r.slots = uint32(index + 1);
+
+        emit WithdrawalRequested(id, msg.sender, toUSDC);
+        if (index + 1 == _maxRoundSize()) _closeWithdrawal(id, r);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function closeWithdrawalRound(bool toUSDC) external {
+        uint256 open = _openWithdrawal[toUSDC ? 1 : 0];
+        if (open == 0 || !_closable(_withdrawalRounds[open - 1])) revert CubraVaultRoundNotClosable();
+        _closeWithdrawal(open - 1, _withdrawalRounds[open - 1]);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    /// @dev The sum is at most what the round's slots hold, and the vault always holds at least that much cUSDC
+    /// (see Solvency above), so the token moves (or burns) the full sum.
+    function payOut(uint256 roundId, address destination) external nonReentrant {
+        if (destination == address(0) || destination == address(this)) revert CubraVaultZeroAddress();
+        Round storage r = _closedRound(_withdrawalRounds, roundId);
+        euint64 sum = _matchAndZero(_withdrawalSlots[roundId], r.slots, destination);
+        _paid[roundId][destination] = true;
+
+        // The token needs transient access to move `sum`; the vault holds it (it computed `sum`).
+        FHE.allowTransient(sum, address(_token));
+        if (r.toUSDC) {
+            // OpenZeppelin ERC7984ERC20Wrapper 0.5.3: burns `sum` from the vault, makes the burnt amount publicly
+            // decryptable and records `destination` for finalizeUnwrap (anyone, with Zama's decryption proof).
+            IERC7984Unwrap(address(_token)).unwrap(address(this), destination, sum);
+        } else {
+            _token.confidentialTransfer(destination, sum);
+        }
+        emit PaidOut(roundId, destination, r.toUSDC);
+    }
+
+    // ---------------------------------------------------------------- Phase 2: views
+
+    /// @inheritdoc ICubraVaultRounds
+    function maxRoundSize() external view returns (uint256) {
+        return _maxRoundSize();
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function minRoundSize() external view returns (uint256) {
+        return _minRoundSize;
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function roundWindow() external view returns (uint256) {
+        return _roundWindow;
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function depositRoundCount() external view returns (uint256) {
+        return _depositRounds.length;
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function currentDepositRound() external view returns (bool open, uint256 id) {
+        if (_openDeposit != 0) return (true, _openDeposit - 1);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function depositRound(uint256 roundId) external view returns (DepositRoundInfo memory info) {
+        if (roundId >= _depositRounds.length) return info;
+        Round storage r = _depositRounds[roundId];
+        return DepositRoundInfo(r.slots, r.openedAt, r.closed, _closable(r));
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function hasClaimedDepositRound(uint256 roundId, address profile) external view returns (bool) {
+        return _claimed[roundId][profile];
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function withdrawalRoundCount() external view returns (uint256) {
+        return _withdrawalRounds.length;
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function currentWithdrawalRound(bool toUSDC) external view returns (bool open, uint256 id) {
+        uint256 o = _openWithdrawal[toUSDC ? 1 : 0];
+        if (o != 0) return (true, o - 1);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function withdrawalRound(uint256 roundId) external view returns (WithdrawalRoundInfo memory info) {
+        if (roundId >= _withdrawalRounds.length) return info;
+        Round storage r = _withdrawalRounds[roundId];
+        return WithdrawalRoundInfo(r.slots, r.openedAt, r.closed, _closable(r), r.toUSDC);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function hasBeenPaidOut(uint256 roundId, address destination) external view returns (bool) {
+        return _paid[roundId][destination];
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function depositSlotHandles(uint256 roundId, uint256 index) external view returns (eaddress, euint64) {
+        Slot storage s = _depositSlots[roundId][index];
+        return (s.who, s.amount);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function withdrawalSlotHandles(uint256 roundId, uint256 index) external view returns (eaddress, euint64) {
+        Slot storage s = _withdrawalSlots[roundId][index];
+        return (s.who, s.amount);
+    }
+
     // ---------------------------------------------------------------- internal
+
+    /// @dev The round size cap; a test harness overrides it to probe the HCU limits.
+    function _maxRoundSize() internal view virtual returns (uint256) {
+        return MAX_ROUND_SIZE;
+    }
+
+    function _closable(Round storage r) private view returns (bool) {
+        return !r.closed && r.slots >= _minRoundSize && block.timestamp >= r.openedAt + _roundWindow;
+    }
+
+    function _closedRound(Round[] storage rounds, uint256 roundId) private view returns (Round storage r) {
+        if (roundId >= rounds.length || !rounds[roundId].closed) revert CubraVaultRoundNotClosed(roundId);
+        return rounds[roundId];
+    }
+
+    function _closeDeposit(uint256 id, Round storage r) private {
+        r.closed = true;
+        _openDeposit = 0;
+        emit DepositRoundClosed(id, r.slots);
+    }
+
+    function _closeWithdrawal(uint256 id, Round storage r) private {
+        r.closed = true;
+        _openWithdrawal[r.toUSDC ? 1 : 0] = 0;
+        emit WithdrawalRoundClosed(id, r.slots);
+    }
+
+    /// @dev For every slot: m = (slot.who == account) on encrypted data; takes select(m, amount, 0) and leaves
+    /// select(m, 0, amount) in the slot. Every slot gets a new handle and the same operations run whether or not
+    /// anything matched. The taken parts are summed as a balanced tree, so the depth grows with log2(slots).
+    function _matchAndZero(
+        mapping(uint256 => Slot) storage slots,
+        uint256 count,
+        address account
+    ) private returns (euint64) {
+        euint64 zero = FHE.asEuint64(0);
+        euint64[] memory parts = new euint64[](count);
+        for (uint256 i = 0; i < count; ++i) {
+            Slot storage s = slots[i];
+            ebool m = FHE.eq(s.who, account);
+            parts[i] = FHE.select(m, s.amount, zero);
+            euint64 rest = FHE.select(m, zero, s.amount);
+            FHE.allowThis(rest);
+            s.amount = rest;
+        }
+        uint256 n = count;
+        while (n > 1) {
+            uint256 half = n / 2;
+            for (uint256 i = 0; i < half; ++i) parts[i] = FHE.add(parts[2 * i], parts[2 * i + 1]);
+            if (n % 2 == 1) {
+                parts[half] = parts[n - 1];
+                n = half + 1;
+            } else {
+                n = half;
+            }
+        }
+        return parts[0];
+    }
 
     /// @dev Debits select(balance >= amount, amount, 0). Never reverts on the encrypted condition.
     function _debit(address account, euint64 amount) private returns (euint64 debited) {
