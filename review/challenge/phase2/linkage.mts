@@ -21,7 +21,7 @@ const { encodeAbiParameters, getAddress, parseEther } = createRequire(new URL('.
 import { getNetwork, localAccount, publicClientFor, sdkFor, walletClientFor } from '../../../services/lib/network.ts';
 import { send } from '../../../services/lib/tx.ts';
 import { cTokenAbi, erc20Abi, vaultAbi } from '../../../services/lib/abi.ts';
-import { PROFILE_MESSAGE, profileAccount, profileKeyFromSignature, withdrawalAccount } from '../../../services/lib/profile.ts';
+import { openProfileTypedData, profileAccount, profileKeyFromSignature, withdrawalAccount } from '../../../services/lib/profile.ts';
 import { rpc, warpTo } from '../../../services/dev/local.ts';
 
 const net = getNetwork('local');
@@ -58,7 +58,7 @@ async function actor(name: string, account: ReturnType<typeof localAccount> | Re
 const users = await Promise.all(
   [2, 3, 4, 5, 6, 7].map(async (idx, k) => {
     const w = localAccount(idx);
-    const key = profileKeyFromSignature(await w.signMessage({ message: PROFILE_MESSAGE }));
+    const key = await profileKeyFromSignature(await w.signTypedData(openProfileTypedData(31337, vaultA)), { wallet: w.address, chainId: 31337, vault: vaultA });
     return { n: k + 1, W: await actor(`W${k + 1}`, w), P: await actor(`P${k + 1}`, profileAccount(key)), key };
   }),
 );
@@ -95,25 +95,45 @@ const closeDeposit = async () => {
 };
 const claim = (p: Actor, round: bigint) => send(p.s, { address: vaultA, abi: vaultAbi, functionName: 'claimDepositRound', args: [round] });
 
-// ---- A. Two ordinary deposit rounds; P1 is funded twice by W1 (a top-up), as people do.
+// App v2 (f97b632, app/src/profile/store.ts + data/hooks.ts useMyDepositRounds): a NEW profile's first round is the
+// round count - 1 when it is opened (the round its wallet then deposits into); it claims EVERY closed round since.
+const firstOf = new Map<number, bigint>();
+const openProfile = async (k: number) => {
+  const n = (await pc.readContract({ address: vaultA, abi: vaultAbi, functionName: 'depositRoundCount' })) as bigint;
+  firstOf.set(k, n > 0n ? n - 1n : 0n);
+};
+const claimAllSince = async (k: number) => {
+  const n = (await pc.readContract({ address: vaultA, abi: vaultAbi, functionName: 'depositRoundCount' })) as bigint;
+  for (let id = firstOf.get(k)!; id < n; id++) {
+    const r = (await pc.readContract({ address: vaultA, abi: vaultAbi, functionName: 'depositRound', args: [id] })) as { closed: boolean };
+    const done = (await pc.readContract({ address: vaultA, abi: vaultAbi, functionName: 'hasClaimedDepositRound', args: [id, u[k].P.account.address] })) as boolean;
+    if (r.closed && !done) await claim(u[k].P, id);
+  }
+};
+// ---- A. Round 0: three new users. Round 1: two new users and W1's top-up. Round 2 (B): one new user and a flood.
 const u = users;
+for (const k of [0, 1, 2]) await openProfile(k);
 await depositFor(u[0].W, u[0].P.account.address, U(10));
 await depositFor(u[1].W, u[1].P.account.address, U(20));
 await depositFor(u[2].W, u[2].P.account.address, U(30));
 const R0 = await closeDeposit();
-for (const k of [0, 1, 2]) await claim(u[k].P, R0);
+for (const k of [0, 1, 2]) await claimAllSince(k);
+for (const k of [3, 4]) await openProfile(k);
 await depositFor(u[3].W, u[3].P.account.address, U(40));
 await depositFor(u[0].W, u[0].P.account.address, U(5));
 await depositFor(u[4].W, u[4].P.account.address, U(50));
 const R1 = await closeDeposit();
-for (const k of [4, 0, 3]) await claim(u[k].P, R1);
+for (const k of [4, 0, 3, 1, 2]) await claimAllSince(k);
 
-// ---- B. Flooding: the victim W6 deposits; the attacker adds two 1-micro-USDC deposits (gas only) and the round can close.
+// ---- B. Flooding: the victim W6 deposits; the attacker adds two 1-micro-USDC deposits from two wallets (the one-slot
+// rule is per wallet: Sybil wallets pass it) and the round can close.
+await openProfile(5);
 await depositFor(attackers[0], attackers[0].account.address, 1n);
 await depositFor(u[5].W, u[5].P.account.address, U(12.345678));
 await depositFor(attackers[1], attackers[1].account.address, 1n);
 const R2 = await closeDeposit();
-await claim(u[5].P, R2);
+for (const k of [5, 0, 1, 2, 3, 4]) await claimAllSince(k);
+void R0; void R1;
 
 // ---- C. Split withdrawal to the same address: P1 pays its own wallet W1 in two withdrawal rounds (cUSDC mode),
 // each time among other profiles paying their one-time addresses.
@@ -167,9 +187,11 @@ const paid = by(await logs('PaidOut'), 'round', 'destination');
 const inter = (sets: Set<string>[]) => sets.reduce((a, b) => new Set([...a].filter((x) => b.has(x))));
 const truthWP = new Map(u.map((x) => [x.P.account.address, x.W.account.address]));
 let ok = true;
+let links = 0;
 const claim_ = (what: string, got: string | undefined, want: string) => {
   const good = got !== undefined && got.toLowerCase() === want.toLowerCase();
   ok &&= good;
+  if (good) links++;
   console.log(`${good ? 'LINKED' : 'MISSED'}  ${what}: ${got ? L(got) : '-'}${good ? ' (correct)' : ` (truth ${L(want)})`}`);
 };
 
@@ -180,6 +202,17 @@ for (const [p, rs] of profileRounds) {
   const cand = inter(rs.map((r) => depositors.get(r) ?? new Set()));
   console.log(`  ${L(p)} claimed rounds ${rs.join(', ')} -> candidate wallets {${[...cand].map(L).join(', ')}}`);
   if (cand.size === 1 && truthWP.has(p as Address)) claim_(`  ${L(p)}`, [...cand][0], truthWP.get(p as Address)!);
+}
+
+console.log('\nA2. profile -> wallet by first appearance: wallets whose FIRST deposit is in the profile\'s first claimed round');
+const firstDep = new Map<string, bigint>();
+for (const [r, ws] of [...depositors].sort((a, b) => Number(a[0] - b[0]))) for (const w of ws) if (!firstDep.has(w)) firstDep.set(w, r);
+const mineA = new Set(attackers.map((a) => a.account.address as string));
+for (const [p, rs] of profileRounds) {
+  const f = rs.reduce((a, b) => (b < a ? b : a));
+  const cand = [...firstDep].filter(([w, r]) => r === f && !mineA.has(w)).map(([w]) => w);
+  console.log(`  ${L(p)} first claimed round ${f} -> new wallets {${cand.map(L).join(', ')}}`);
+  if (cand.length === 1 && truthWP.has(p as Address)) claim_(`  ${L(p)}`, cand[0], truthWP.get(p as Address)!);
 }
 
 console.log('\nB. flooding: the attacker removes its own wallets and profiles from round', R2.toString());
@@ -200,5 +233,5 @@ for (const [d, rs] of destRounds) {
 }
 for (const x of [...users.flatMap((y) => [y.W, y.P]), ...attackers]) x.sdk.terminate();
 await rpc(net.rpcUrl, 'evm_mine', []);
-console.log(ok ? '\nPoC: every link the observer drew from public events is correct.' : '\nPoC did not link everything.');
+console.log(`\n${links} correct link(s); ${ok ? 'no wrong link' : 'some wrong link'}.`);
 process.exit(ok ? 0 : 1);

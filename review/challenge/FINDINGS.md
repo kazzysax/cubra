@@ -633,3 +633,138 @@ npx tsx ../review/challenge/phase2/rpc-batch.mts --port 8600  # exit 0: one HTTP
   - No cheap fix removes flooding completely. These changes make it cost wallets plus fees, and they let stuck money out.
 - **The Cubra relayer** can still link the profile and its one-time address from `/gas {profile}` and `/payout {round, destination}` arriving from one browser. This falls under the listed "network metadata" policy row. P2-M-04's signed `/payout` doesn't change that; only Tor or a VPN does.
 - **The one-time key derivation itself** (`keccak(profileKey ‖ "withdraw" ‖ i)`) is fine. Everything depends on the profile key (H-03).
+
+---
+
+# Phase 2 recheck against f97b632 (Dec 23, evening)
+
+**Summary.** The fixes in docs/PHASE2.md §7 close or reduce most of the Phase 2 findings.
+
+**One fix opens a new leak, P2-R-01 (High):**
+- A withdrawal or deposit round keeps accepting slots after its slots have been taken back.
+- Taken-back slots still count toward the minimum.
+- So a round can close showing "3 slots" while holding a single live one. That pins the payout address to its profile.
+
+Two other problems remain open:
+- **P2-M-04, relayer budget denial of service.** Destination-signed payouts prove only that the caller holds a key, not that the address is in the round.
+- **P2-R-02, liveness.** Claiming every round conflicts with the relayer's gas caps.
+
+## How I checked
+
+All runs used my own node on port 8600 (fresh, account #0 nonce 0, restarted before each deploying run). The node is stopped now. No testnet, no git writes.
+
+| Script (`review/challenge/phase2/`) | What it does now | Result |
+|---|---|---|
+| `linkage.mts` (updated) | Key v2 and the app's v2 claim logic: a new profile's first round is `count − 1` at open, and it claims every closed round since. Same scenario as before, plus a first-appearance observer. | Intersection (A) and flooding (B) no longer link. Split to the same address (C) still links P1 ↔ W1. |
+| `rpc-batch.mts` (updated) | The old wagmi pattern as a control, then the f97b632 pattern: wallet reads on the batched wagmi transport; the profile read on its own `batch: false` client, on a second proxy host, after 0.4–2 s. | Control: 1 request names both. New pattern: 0 requests name both; the two hosts saw the reads about 1 s apart, from one IP. |
+| `keyv2.mts` (new) | One signature in 4 encodings: v 27/28, v 0/1, high-s with flipped v, and EIP-2098. Also a foreign wallet's signature, the wrong chain, the wrong vault, a 66-byte blob, and a personal_sign. | One key for all 4 encodings; all 5 others refused. `app/src/profile/shared/profile.ts` is byte-identical to `services/lib/profile.ts`. |
+| `stuck-refund.mts` (new) | P1 and P2 file withdrawals and the round stays below the minimum for 24 h. Both cancel. P3 then files into the same round, which closes with 3 slots and pays P3's one-time address. | **LINKED** one-time address ↔ P3 from public events. |
+| `relayer-dos.mts` (new) | Runs the in-process `Relayer` with the **testnet** limits and PoW (`relayerConfig(97)`) against a closed 3-slot withdrawal round. Fresh keys sign payouts to themselves. | 5 signed junk payouts were accepted and paid by the relayer in 646 ms. All 3 real destinations then got 429. |
+| Flag-off build plus `app/scripts/check-phase2-off.mjs` | Testnet mode, `VITE_PHASE2` off, built into the scratchpad. | PASS (32 files). My extra grep found only the vault's full ABI (round function names) and the locked-action stub names: no key code, relayer client or URL, profile RPC, or copy. |
+| `npx hardhat test test/challenge/Phase2.ts test/Rounds.ts` | Builders' tests, in-process. | 19 passing. |
+
+## Status of each Phase 2 finding
+
+| Id | Was | Now | Evidence |
+|---|---|---|---|
+| P2-H-01 claim set names the wallet | High | **Closed**, with a Low residual (P2-R-04) | linkage A and B: intersections are empty, flooding no longer pinpoints a profile |
+| P2-H-02 RPC sees wallet and profile in one request | High | **Closed**, with a Low residual (P2-R-05) | rpc-batch: 0 shared requests. `reads.ts` routes every read that names the profile (balances, ACL checks, Verify) to the profile client; `ZamaBridge` spaces the decrypts apart |
+| P2-H-03 unscoped personal_sign key | High | **Mostly closed**; Medium residual (P2-R-03) | keyv2.mts. Domain-bound EIP-712, normalized, ECDSA-only, contract wallets refused |
+| P2-M-01 split to the same address | Medium | **Closed as a design choice** | Still links (linkage C), but the app now defaults to a new one-time address per split and warns before reusing one |
+| P2-M-02 one-time index reuse | Medium | **Closed**, with a Low residual | `profileRpc.oneTimeUsed` skips used addresses. It cannot see an address named in a withdrawal that is still pending (no on-chain trace until payout), so recovering mid-withdrawal can still reuse it |
+| P2-M-03 no gas path for one-time addresses | Medium | **Closed** | `actions.ts` `oneTimeGas` gets relayer gas, naming the withdrawal round |
+| P2-M-04 relayer budgets burnable | Medium | **Still open**, Medium | relayer-dos.mts (payouts). Gas: 16-bit PoW is about 1 s per address (config comment), so about 100 fresh addresses (about 100 CPU-seconds) drain the 0.5 tBNB per day. The per-round gas quota (slots × 4 + 2) can also be used up by naming the round |
+| P2-M-05 USDC payout griefing and stuck unwraps | Medium | **Mostly closed**; Low residual | `payOut` reverts on a repeat; the unwrap id is stored on-chain; `/finalize` and Finish payout exist; the tick rebuilds pending unwraps. Still open: anyone can call `payOut(R, X)` in USDC mode to learn whether X was a destination (0 vs amount public), and junk zero unwraps can use up `/finalize`'s 400 per day |
+| P2-L-01 flag-off build ships Phase 2 | Low | **Closed** | check-phase2-off PASS; extra grep above |
+| P2-L-02 different word lists | Low | **Closed** | the shared file is identical |
+| P2-L-03 guessed round id | Low | **Closed** (code read, not run) | — |
+| P2-L-04 rounds close at the minimum | Low | **Still open**, Low | The services now wait for 8 slots or 6 h (`closePolicy`). But the app still shows "Close round" to any user once a round is closable (`MoneyPhase2.tsx:398, 684`), and testnet `minRoundSize` is still 3, so the first impatient user closes at 3 |
+
+## New or remaining issues, ranked
+
+### P2-R-01 · High (new, introduced by the stuck-round fix) · Taken-back slots still count, and stuck rounds keep filling
+
+**Where:**
+- `CubraVault.sol`:
+  - `refundDeposit` and `cancelWithdrawal` zero a slot but leave `r.slots` unchanged;
+  - `_closable` counts `r.slots`;
+  - `requestWithdrawal` (`:341-354`) and the deposit hook keep adding to the same open round after it has become stuck.
+- The `takenBack` flags and the `DepositRefunded` and `WithdrawalCancelled` events are public, so anyone can subtract the dead slots.
+
+**Effect:**
+- Withdrawals: a payout address is linked to the one live requester (PoC: `stuck-refund.mts`, LINKED).
+- Deposits: the round claims a size it doesn't have. Claim-all softens this on the deposit side.
+- The app shows "hides among N" from `slots`.
+- On a quiet testnet, rounds below the minimum for 24 h followed by "Get it back" are the normal case, not an edge case.
+
+**Fix (cheap):**
+- Once a round is stuck, it takes no new slots: the next deposit or request opens a new round.
+- Count live slots: keep `r.live`, decrement it on a take-back, and require `live >= minRoundSize` in `_closable`.
+- In the app, show the live count.
+
+### P2-M-04 · Medium (still open) · Signed payouts and PoW don't stop budget exhaustion
+
+**Where:**
+- `services/relayer/core.ts:248-290`: a valid Payout signature from `destination` proves possession of a key, not membership in the round.
+- The per-round cap (`slots + payoutSlackPerRound`) is shared by everyone.
+
+**Reproduction:** `relayer-dos.mts`, run as shown in the table above.
+
+**Fix:**
+- Don't let strangers use up a per-round count. For example, no per-round cap for signed requests: rely on the daily cap and PoW that gets harder as a round's payout count passes `slots`.
+- Better: unlinkable tokens. When a profile files a withdrawal (public anyway), the relayer blind-signs one payout token for that round. The destination redeems it (Privacy Pass style), so the relayer never links P and D.
+- Gas: issue a gas token on each claim or withdrawal in the same way, instead of a per-round count anyone can name.
+
+### P2-R-02 · Medium (new) · Claiming every round conflicts with the relayer's gas caps
+
+**Where:**
+- Each claim needs gas. Testnet caps: 3 top-ups per address per day, 0.5 tBNB per day globally, slots × 4 + 2 top-ups per round per day (`config.ts:93-111`). A full-round claim costs about 10.7M gas (STATUS.md).
+- With claim-all, every profile claims every round. So:
+  - the per-round quota runs out once active profiles exceed about 4 × slots + 2;
+  - the global budget (about 100 top-ups, each covering about 4 full claims at the 12M floor) caps total claims per day across all profiles.
+- The app claims in ascending order and stops at the first error (`ClaimStep` `claimAll` loop). A refused top-up on an old round therefore leaves the user's own, newer round unclaimed, and P2-M-04 lets an attacker cause this on purpose.
+
+**I computed this from the config; I didn't run it at scale.**
+
+**Fix:**
+- Let the profile claim several rounds in one transaction (fits the HCU budget for small rounds).
+- Or let the keeper run a `claimDepositRoundFor(round, profile)` sweep.
+- At minimum, keep going past a failed round, try again later, and exempt claims from the per-round gas quota.
+
+### P2-R-03 · Medium (residual of P2-H-03) · A phishing site can still request the exact typed data
+
+**Where:** the EIP-712 domain (`name: "Cubra"`, chainId, vault) is not bound to the web origin. A fake site can request the same typed data. Wallets show the requesting origin but don't block it.
+
+**What is better now:** the warning text, the binding to one chain and vault, and normalization.
+
+**This is inherent** to keys derived from a signature.
+
+**Fix:**
+- Tell users to check the site shown in the wallet prompt.
+- Optionally, mix a user passphrase into the key, `keccak(r ‖ s ‖ kdf(passphrase))`, so a stolen signature alone is not enough.
+
+### P2-R-04 · Low · A new profile's first claimed round still points at new wallets
+
+**Where:** `store.ts:102-107`: a brand-new profile starts at `count − 1`.
+
+**Effect:** its first claim is in the round its wallet deposits into, or the one just before. An observer matches new profiles with wallets whose first deposit is in round F or F + 1.
+- In the PoC the matches were ambiguous: P6's first round was 1, while W6 deposited in round 2.
+- On a quiet chain with a lone newcomer it narrows to one. This is the listed timing leak, made sharper.
+
+**Fix:** start a new profile at a random round 1–5 rounds earlier. Earlier rounds credit 0, which is harmless.
+
+### P2-R-05 · Low · Two RPC hosts, one IP, aligned polls
+
+**Where:**
+- Wallet and profile reads now go to different hosts (`bsc-testnet.bnbchain.org` and `bsc-testnet-rpc.publicnode.com`) and never share a request.
+- They still come from one IP on the same 10 s poll, with the profile read 0.4–2 s later.
+
+**Effect:** the two operators, or a CDN in front of both, could link them. The Zama relayer still gets both users' decrypt requests from one IP, spaced apart. It is listed in §5 now.
+
+**Fix:** independent poll timers (not the wallet poll plus a delay), and document Tor or a VPN.
+
+### Smaller residuals (Low)
+
+- **USDC membership probe and `/finalize` budget:** see P2-M-05 in the status table.
+- **One-time index reuse while a withdrawal is pending:** see P2-M-02. Fix: check this browser's filed withdrawals first, and back up the index whenever it changes.
+- **Rounds close at 3:** see P2-L-04. Fix: hide the app's "Close round" button until the services' policy would close the round (target size, or maximum wait), and raise `minRoundSize` on testnet.

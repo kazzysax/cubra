@@ -134,3 +134,26 @@ Findings in review/challenge/FINDINGS.md, "Phase 2 review". All of these must be
 - Profile key v2 (above).
 
 **Docs:** CONFIDENTIALITY §5 gains rows for RPC and Zama-relayer metadata (P2-H-02), split withdrawals to one address (P2-M-01), and claiming all rounds.
+
+## 8. Second round of fixes (challenger recheck, Dec 23)
+
+Details in review/challenge/FINDINGS.md, "Phase 2 recheck against f97b632".
+
+**Contracts (P2-R-01, High):**
+- A round that is stuck (past `stuckTimeout`) takes **no new slots**.
+- A round closes only when it has enough **live** slots (refunded or cancelled slots don't count toward the minimum or the maximum), so a refund can never leave one real slot in a "3 slot" round.
+- Review whether a refund and a cancel should both zero the slot and decrement a live-slot counter; keep the public round size honest.
+- Tests: the P2-R-01 PoC (stuck-refund.mts) as a regression; HCU report unchanged or updated.
+
+**Services (P2-M-04, P2-R-02):**
+- Payout quota: don't let strangers exhaust a round's quota. Count only destinations that are really in the round, using the public `PaidOut` and slot views, or require the signed payout to name a destination the relayer can check against the round's pending withdrawals. If that can't be checked on-chain, use a per-IP-free approach: a high per-round budget (at least 2 × maxRoundSize) plus proof of work that scales with how many payouts the round has had.
+- Claims: exempt claims from the per-round quota, and give each profile enough top-ups per day to claim its backlog. Add a keeper sweep that claims closed rounds for a profile's gas-funded address is NOT allowed (the profile must send its own transaction); instead let one transaction claim several rounds: add `claimDepositRounds(uint256[] ids)` if the contracts agent can keep it within the HCU limit (otherwise a loop of single claims is fine, spaced out).
+- `shouldClose`: the app must follow the same close policy as the services (see the app item).
+
+**App (P2-R-02, P2-R-03, P2-R-04, P2-L-04):**
+- The claim-all loop continues past a failed round and reports each result.
+- A new profile starts claiming 1–5 rounds before its first round, at random.
+- The wallet prompt text and the profile panel tell the user to check the site address before signing, and offer an optional passphrase that is mixed into the profile key (`keccak256(r ‖ s ‖ passphrase)`); it must be part of the shared profile code, and a profile with a passphrase is flagged so the backup stores that fact, never the passphrase.
+- The app's "Close round" follows the services' close policy (target size or max wait), not the first closable moment.
+
+**Not fixed, to be documented:** P2-R-05 (two RPC hosts see requests from one IP), and the residuals in P2-M-05.
