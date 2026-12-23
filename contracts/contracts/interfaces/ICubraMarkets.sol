@@ -4,8 +4,9 @@ pragma solidity ^0.8.27;
 import {euint32, euint64, euint128, ebool, externalEuint64, externalEbool} from "@fhevm/solidity/lib/FHE.sol";
 
 /// @title Cubra markets (Phase 1)
-/// @notice One contract, many YES/NO markets with sealed pools. Pool sizes are never revealed, not even after
-/// resolution. The only value ever made public is the minimum-check bit of a closed market.
+/// @notice One contract, many YES/NO markets with sealed pools. Nothing about a market's bets is ever made public:
+/// not the pools, not the qualifying-bettor counts, not whether the minimum was met, not even after resolution.
+/// No handle is ever publicly decryptable.
 /// @dev Shared interface for the contracts, services and app agents. The contracts agent owns this file;
 /// every change is logged in docs/interfaces/CHANGES.md before anyone else builds on it.
 /// The public BNB testnet RPC refuses eth_getLogs, so every list the app or keeper needs has a view below.
@@ -16,17 +17,19 @@ interface ICubraMarkets {
         Community // created by anyone with a bond; creator proposes, anyone may challenge
     }
 
-    /// Time decides "betting open" vs "closed": betting is open while block.timestamp < closeTime.
+    /// Time decides "betting open" vs "closed": betting is open while block.timestamp < closeTime. From closeTime
+    /// on, an Open market is reported as AwaitingOutcome at once (no transaction needed).
+    /// Every market goes through resolution and settlement whether or not the minimum was met; the minimum
+    /// stays sealed and only decides, inside each claim, between a payout and an exact refund.
     enum MarketState {
-        Open, // created; betting until closeTime, then waiting for the minimum check
-        CheckRequested, // minimum-check bit made publicly decryptable, waiting for its proof
-        Voided, // minimum not met (or never resolved): everyone gets a refund, nothing revealed
-        AwaitingOutcome, // minimum met; waiting for the oracle (imported) or the creator (community)
+        Open, // created; betting until closeTime
+        Voided, // nobody resolved or settled in time (public timeouts): everyone gets an exact refund
+        AwaitingOutcome, // closed; waiting for the oracle (imported) or the creator (community)
         Proposed, // community: outcome proposed, challenge window running
         Challenged, // community: challenged, waiting for the oracle's decision
         Resolved, // outcome final; settlement may start
         Settling, // encrypted long division in progress
-        Settled // multiplier ready; winners claim
+        Settled // multiplier ready; every position claims (payout, or refund if the minimum was not met)
     }
 
     struct MarketView {
@@ -49,15 +52,13 @@ interface ICubraMarkets {
     event MarketCreated(uint256 indexed id, MarketKind kind, address indexed creator);
     event Bet(uint256 indexed id, address indexed account);
     event BetWithSide(uint256 indexed id, address indexed account, bool isYes);
-    event MinimumCheckRequested(uint256 indexed id, bytes32 handle);
-    event MinimumCheckFinalized(uint256 indexed id, bool met);
     event OutcomeProposed(uint256 indexed id, bool outcome);
     event Challenged(uint256 indexed id, address indexed challenger);
     event Resolved(uint256 indexed id, bool outcome);
     event SettleProgress(uint256 indexed id, uint32 done, uint32 total);
     event Claimed(uint256 indexed id, address indexed account);
-    /// Every move to Voided: minimum not met, nobody resolved within resolutionTimeout(), or settlement not
-    /// finished within settlementTimeout().
+    /// Every move to Voided: nobody resolved within resolutionTimeout() of closeTime, or settlement not finished
+    /// within settlementTimeout() of the outcome. Never because of the minimum rule (that stays sealed).
     event MarketVoided(uint256 indexed id);
     event OracleChanged(address indexed oracle);
     event SettleStepsPerTxChanged(uint32 steps);
@@ -82,39 +83,38 @@ interface ICubraMarkets {
     /// "Hide my side" off: the side is public, the amount stays encrypted.
     function betPublic(uint256 id, bool isYes, externalEuint64 amount, bytes calldata inputProof) external;
 
-    // ---------- minimum rule: >= MIN_BETTORS per side, each with >= MIN_STAKE ----------
-    /// Anyone, after closeTime. Makes the single bit (qualYes >= 3 AND qualNo >= 3) publicly decryptable.
-    function requestMinimumCheck(uint256 id) external;
-
-    /// Anyone. `abiEncodedCleartexts` and `decryptionProof` come from the Zama SDK's public decryption of
-    /// minimumCheckHandle(id); verified with FHE.checkSignatures. Accepted once, for that stored handle only.
-    function finalizeMinimumCheck(uint256 id, bytes calldata abiEncodedCleartexts, bytes calldata decryptionProof) external;
-
-    // ---------- resolution ----------
+    // ---------- resolution (from closeTime on; earlier reverts CubraBettingStillOpen) ----------
     function resolve(uint256 id, bool outcome) external; // oracle only, imported markets
-    function proposeOutcome(uint256 id, bool outcome) external; // creator, community markets
+    /// Creator, community markets, before closeTime + creatorDeadline() (deadlines(id).proposeBy).
+    function proposeOutcome(uint256 id, bool outcome) external;
     function challenge(uint256 id) external; // anyone during the window; pulls challengeBond() of USDCMock
     function decideChallenge(uint256 id, bool outcome) external; // oracle only; loser of the dispute loses its bond
     /// Anyone. Proposed + window over: resolves with the proposed outcome and returns the creator's bond.
-    /// AwaitingOutcome or Challenged for resolutionTimeout() after the minimum check: voids the market
+    /// AwaitingOutcome or Challenged resolutionTimeout() after closeTime: voids the market
     /// (refunds); the creator gets their bond back, and from Challenged the challenger's bond too (the proposal
     /// stood unrefuted). Resolved or Settling for settlementTimeout() after the outcome: voids the market
     /// (refunds; bonds were settled at resolution). `deadlines(id).voidableAfter` says when.
     function finalize(uint256 id) external;
-    /// Oracle, if the creator missed the proposal deadline. The creator's bond goes to the admin (owner()).
+    /// Oracle, if the creator missed the proposal deadline (closeTime + creatorDeadline()). The creator's bond goes
+    /// to the admin (owner()).
     function resolveOverdue(uint256 id, bool outcome) external;
 
     // ---------- settlement and claims ----------
     /// Anyone (the keeper). Runs up to `maxSteps` steps of the encrypted long division for
-    /// q = floor((poolYes + poolNo) * 2^F / poolWinning), F = 20, staying under the per-tx HCU limits.
-    /// Never more than settleStepsPerTx() per call, whatever maxSteps says (keepers may pass less);
-    /// maxSteps = 0 reverts.
-    /// With feeBps() > 0 the fee is taken from winnings inside q, and the setup step runs alone in its call.
+    /// q = floor((poolYes + poolNo - fee) * 2^F / select(met, poolWinning, 1)), F = 20, staying under the per-tx
+    /// HCU limits. The first call also computes the sealed `met` (minimumMetHandle). Never more than
+    /// settleStepsPerTx() per call, whatever maxSteps says (keepers may pass less); maxSteps = 0 reverts.
+    /// Loop on the state (Settled), not on a call count.
+    /// With feeBps() > 0 the fee is taken from winnings inside q, only when met, and the setup step runs alone in
+    /// its call.
     function settleStep(uint256 id, uint32 maxSteps) external;
 
-    /// Settled: credits floor(stakeWinning * q / 2^F) to the caller's vault balance. A loser is credited an
-    /// encrypted 0, so a claim does not reveal who won. Voided: refunds stakeYes + stakeNo. Once per position:
-    /// a second claim reverts CubraAlreadyClaimed.
+    /// Settled: credits select(met, floor(stakeWinning * q / 2^F), stakeYes + stakeNo) to the caller's vault
+    /// balance: a payout when the minimum was met (a loser gets an encrypted 0), else the exact stake back, with
+    /// the same operations and events either way, so a claim reveals neither who won nor whether the minimum was
+    /// met. Allows the account, and only the account, to decrypt minimumMetHandle(id), so its own app can say
+    /// "refunded: the minimum wasn't met". Voided: refunds stakeYes + stakeNo. Once per position: a second claim
+    /// reverts CubraAlreadyClaimed.
     function claim(uint256 id) external;
 
     /// Anyone (the keeper claims for every position after settlement, so who claims says nothing about sides).
@@ -144,13 +144,18 @@ interface ICubraMarkets {
         returns (euint64 stakeYes, euint64 stakeNo, bool claimed, bool publicYes, bool publicNo);
     /// What the last claim credited; only `account` may decrypt.
     function payoutOf(uint256 id, address account) external view returns (euint64);
-    function minimumCheckHandle(uint256 id) external view returns (ebool);
-    /// Community: proposeBy = last moment the creator may propose; challengeUntil = end of the challenge
-    /// window. voidableAfter = when finalize() may void the market in its current state (AwaitingOutcome,
-    /// Challenged, Resolved, Settling); 0 in every other state.
+    /// The sealed "minimum met" bit, computed at the first settleStep (0 before). Never publicly decryptable:
+    /// allowed to this contract and, from their claim on, to each claiming account only. Reverts
+    /// CubraUnknownMarket.
+    function minimumMetHandle(uint256 id) external view returns (ebool);
+    /// Community: proposeBy = closeTime + creatorDeadline(), the last moment the creator may propose (0 for
+    /// imported markets); challengeUntil = end of the challenge window. voidableAfter = when finalize() may void the
+    /// market in its current state (AwaitingOutcome, Challenged: closeTime + resolutionTimeout(); Resolved,
+    /// Settling: outcome + settlementTimeout()); 0 in every other state.
     function deadlines(uint256 id) external view returns (uint64 proposeBy, uint64 challengeUntil, uint64 voidableAfter);
     /// The sealed handles of a market, for public ACL checks: nobody (no bettor, creator, oracle, keeper or
-    /// admin) is allowed to decrypt any of them. `multiplier` is 0 until settlement has started.
+    /// admin) is allowed to decrypt any of them, and none is publicly decryptable. `multiplier` is 0 until
+    /// settlement has started. The "minimum met" bit is minimumMetHandle(id).
     function sealedHandles(uint256 id)
         external
         view

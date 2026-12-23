@@ -2,9 +2,10 @@
 //   npm run chain            (terminal 1)
 //   npm run deploy:local && npm run export
 //   npx hardhat run --network localhost scripts/local-smoke.ts
-// Funds 6 local accounts, runs one imported market to the end (hidden and public bets, minimum check with a
-// KMS proof, resolution, settlement, the keeper claiming for every bettor) and prints each bettor's own decrypted
-// payout. First checks the vault is bound to the exported CubraMarkets and has no owner.
+// Checks the vault is bound to the exported CubraMarkets and has no owner, funds 6 local accounts, runs one
+// imported market to the end (hidden and public bets, close with no transaction, resolution, settlement, the
+// keeper claiming for every bettor) and prints each bettor's own decrypted payout. Then runs a market that misses
+// the (sealed) minimum and checks that every claim refunds the exact stake.
 // Uses Hardhat's well-known local accounts only.
 
 import { readFileSync } from 'node:fs';
@@ -92,24 +93,14 @@ for (const [i, w] of players.entries()) {
   }
 }
 
+// Close: no transaction. The market waits for its outcome at once; the minimum rule stays sealed.
 await networkHelpers.time.increaseTo(closeTime);
-await wait(markets.write.requestMinimumCheck([id], { account: keeper.account }));
-const check = await fhevm.helpers.decryptPublicBoolWithSignatures({
-  ebool: await markets.read.minimumCheckHandle([id]),
-});
-await wait(
-  markets.write.finalizeMinimumCheck(
-    [id, check.checkSignaturesArgs.abiEncodedCleartexts, check.checkSignaturesArgs.decryptionProof],
-    {
-      account: keeper.account,
-    },
-  ),
-);
-console.log('minimum met:', check.clearValue);
+const closed = await markets.read.getMarket([id]);
+if (closed.state !== 2) throw new Error(`expected AwaitingOutcome (2) at close, got ${String(closed.state)}`);
 await wait(markets.write.resolve([id, true], { account: oracle.account }));
 const steps = await markets.read.settleStepsPerTx();
 let calls = 0;
-while ((await markets.read.getMarket([id])).state !== 8) {
+while ((await markets.read.getMarket([id])).state !== 7) {
   await wait(markets.write.settleStep([id, steps], { account: keeper.account }));
   calls++;
 }
@@ -132,4 +123,52 @@ for (const [i, w] of players.entries()) {
     userAddress: w.account.address,
   });
   console.log(`bettor ${String(i)} (${sides[i] ? 'YES' : 'NO'}, ${String(amounts[i])}): payout ${String(payout)}`);
+}
+// After their claim, each bettor (and only they) may decrypt the sealed "minimum met" bit.
+const metAs = async (w: (typeof players)[number], market: bigint) =>
+  fhevm.helpers.decryptBool({
+    ebool: await markets.read.minimumMetHandle([market]),
+    contractAddress: markets.address,
+    userAddress: w.account.address,
+  });
+console.log('minimum met, as bettor 0 decrypts it:', await metAs(players[0], id));
+
+// A second market that misses the minimum (two bettors): same path, every claim refunds the exact stake.
+const id2 = await markets.read.marketCount();
+const close2 = BigInt(await networkHelpers.time.latest()) + 600n;
+await wait(
+  markets.write.createImported(['Local smoke: too few bettors', 'Testing', close2, 'local'], {
+    account: admin.account,
+  }),
+);
+for (const [i, w] of players.slice(0, 2).entries()) {
+  const enc = await fhevm.client.encryptValues({
+    values: [
+      { type: 'ebool', value: i === 0 },
+      { type: 'euint64', value: amounts[i] },
+    ],
+    contractAddress: markets.address,
+    userAddress: w.account.address,
+  });
+  const [side, amount] = enc.encryptedValues as readonly Hex[];
+  await wait(markets.write.betHidden([id2, side, amount, enc.inputProof], { account: w.account }));
+}
+await networkHelpers.time.increaseTo(close2);
+await wait(markets.write.resolve([id2, true], { account: oracle.account }));
+while ((await markets.read.getMarket([id2])).state !== 7) {
+  await wait(markets.write.settleStep([id2, await markets.read.settleStepsPerTx()], { account: keeper.account }));
+}
+for (const account of await markets.read.bettorsOf([id2, 0n, 10n])) {
+  await wait(markets.write.claimFor([id2, account], { account: keeper.account }));
+}
+for (const [i, w] of players.slice(0, 2).entries()) {
+  const refund = await fhevm.helpers.decryptUint64({
+    euint64: await markets.read.payoutOf([id2, w.account.address]),
+    contractAddress: markets.address,
+    userAddress: w.account.address,
+  });
+  if (refund !== amounts[i]) throw new Error(`refund ${String(refund)} != stake ${String(amounts[i])}`);
+  console.log(
+    `unmet market, bettor ${String(i)}: refunded ${String(refund)}, minimum met (own view): ${String(await metAs(w, id2))}`,
+  );
 }

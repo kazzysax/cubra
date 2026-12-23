@@ -23,7 +23,17 @@ void describe('Randomized lifecycles vs the reference model', async function () 
   const plain: World = { c: await deployCubra(connection), vault: new VaultModel(), feeBps: 0n };
   const withFee: World = { c: await deployCubra(connection, { feeBps: 250 }), vault: new VaultModel(), feeBps: 250n };
 
-  const totals = { met: 0, voided: 0, timeoutVoid: 0, community: 0, fee: 0, insufficient: 0, bets: 0, claimFor: 0 };
+  const totals = {
+    met: 0,
+    unmet: 0,
+    unmetRefundedByClaim: 0,
+    timeoutVoid: 0,
+    community: 0,
+    fee: 0,
+    insufficient: 0,
+    bets: 0,
+    claimFor: 0,
+  };
 
   for (let seed = 1; seed <= SCENARIOS; seed++) {
     void it(`scenario ${String(seed)}`, async function () {
@@ -35,8 +45,9 @@ void describe('Randomized lifecycles vs the reference model', async function () 
 
   void it('covered the interesting cases', function () {
     console.log('    randomized coverage:', totals);
-    assert.ok(totals.met >= 25, 'enough settled markets');
-    assert.ok(totals.voided >= 5, 'enough voided markets');
+    assert.ok(totals.met >= 25, 'enough markets that met the minimum');
+    assert.ok(totals.unmet >= 5, 'enough markets that missed it');
+    assert.ok(totals.unmetRefundedByClaim >= 5, 'enough unmet markets settled and refunded through the claim');
     assert.ok(totals.community >= 5, 'enough community markets');
     assert.ok(totals.fee >= 5, 'enough fee markets');
     assert.ok(totals.insufficient >= 10, 'enough bets the vault could not cover');
@@ -142,41 +153,46 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
     assert.equal(s.no, p.no, `seed ${String(seed)}: stakeNo`);
   }
 
-  // ---- minimum check
+  // ---- close: the market waits for its outcome at once; the minimum stays sealed (test-only cleartext read)
   const met = await c.closeAndCheck(id);
   assert.equal(met, m.minimumMet(), `seed ${String(seed)}: minimum`);
+  assert.equal((await c.markets.read.getMarket([id])).state, State.AwaitingOutcome, 'met or not');
   const outcome = r.bool();
   // Decisions added with the H-01/M-02 fixes draw from their own stream, so the scenarios above stay as they were.
   const r2 = rng(seed * 104_729);
-  const stuck = met && r2.bool(0.12); // settlement never finishes: voided after settlementTimeout()
+  // Settlement never finishes: voided after settlementTimeout(). Kept rare: user-decryption permits last at most
+  // 365 days from the wall clock, so the whole run must stay within a year of chain time (5 of 64 scenarios).
+  const stuck = r2.bool(0.06);
   let settled = false;
-  if (met) {
-    totals.met++;
-    if (community) {
-      await c.wait(c.markets.write.proposeOutcome([id, outcome], { account: c.creator.account }));
-      await c.networkHelpers.time.increase(Number(DAY));
-      await c.wait(c.markets.write.finalize([id]));
-    } else {
-      await c.wait(c.markets.write.resolve([id, outcome], { account: c.oracle.account }));
-    }
-    if (stuck) {
-      totals.timeoutVoid++;
-      if (r2.bool()) await c.wait(c.markets.write.settleStep([id, 13])); // stuck mid-way, or before the first step
-      await c.networkHelpers.time.increase(Number(await c.markets.read.settlementTimeout()));
-      await c.wait(c.markets.write.finalize([id]));
-      assert.equal((await c.markets.read.getMarket([id])).state, State.Voided);
-    } else {
-      await c.settle(id, 13);
-      assert.equal((await c.markets.read.getMarket([id])).state, State.Settled);
+  if (met) totals.met++;
+  else totals.unmet++;
+  // Every market is resolved and settled, met or not.
+  if (community) {
+    await c.wait(c.markets.write.proposeOutcome([id, outcome], { account: c.creator.account }));
+    await c.networkHelpers.time.increase(Number(DAY));
+    await c.wait(c.markets.write.finalize([id]));
+  } else {
+    await c.wait(c.markets.write.resolve([id, outcome], { account: c.oracle.account }));
+  }
+  if (stuck) {
+    totals.timeoutVoid++;
+    if (r2.bool()) await c.wait(c.markets.write.settleStep([id, 13])); // stuck mid-way, or before the first step
+    await c.networkHelpers.time.increase(Number(await c.markets.read.settlementTimeout()));
+    await c.wait(c.markets.write.finalize([id]));
+    assert.equal((await c.markets.read.getMarket([id])).state, State.Voided);
+  } else {
+    await c.settle(id, 13);
+    assert.equal((await c.markets.read.getMarket([id])).state, State.Settled);
+    assert.equal(await c.metClear(id), met, `seed ${String(seed)}: sealed met`);
+    if (met) {
       const q = (await c.sealedClear(id)).multiplier;
       assert.equal(q, m.multiplier(outcome), `seed ${String(seed)}: multiplier`);
       assert.ok(q >= 1n << F, 'q >= 2^20');
       assert.ok(q < 1n << 63n, 'q < 2^63');
-      settled = true;
+    } else {
+      totals.unmetRefundedByClaim++;
     }
-  } else {
-    totals.voided++;
-    assert.equal((await c.markets.read.getMarket([id])).state, State.Voided);
+    settled = true;
   }
 
   // ---- claims
@@ -189,8 +205,8 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
     else await c.claimFor(who === 1 ? c.keeper : r2.pick(bettors), id, w);
     if (who !== 0) totals.claimFor++;
     const got = await c.payout(w, id);
-    if (settled) {
-      const expected = m.payout(a, outcome);
+    if (settled && met) {
+      const expected = m.settledClaim(a, outcome);
       assert.equal(got, expected, `seed ${String(seed)}: payout`);
       const p = m.position(a);
       const stake = outcome ? p.yes : p.no;
@@ -201,13 +217,17 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
       if (stake === 0n) assert.equal(got, 0n, 'a loser gets an encrypted 0');
       vault.credit(a, got);
     } else {
+      // Settled without the minimum (a refund through the same claim), or voided by a timeout.
       assert.equal(got, m.refund(a), `seed ${String(seed)}: refund`);
+      if (settled) assert.equal(got, m.settledClaim(a, outcome));
       vault.credit(a, got);
     }
+    // The claimer may read the sealed "minimum met" bit of a settled market (and nobody else may).
+    if (settled) assert.equal(await c.metAs(w, id), met, `seed ${String(seed)}: met as the claimer`);
     paid += got;
     assert.equal(await c.vaultBalance(w), vault.balance(a), `seed ${String(seed)}: vault balance`);
   }
-  if (settled) {
+  if (settled && met) {
     assert.ok(paid + m.fee(outcome) <= m.total, `seed ${String(seed)}: payouts + fee <= pool`);
   } else {
     assert.equal(paid, m.total, `seed ${String(seed)}: refunds are exact`);

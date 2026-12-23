@@ -25,7 +25,8 @@ void describe('HCU limits (15% margin)', async function () {
     return { hcu: globalHCU, depth: maxHCUDepth };
   }
 
-  async function run(c: CubraFixture) {
+  /** One market end to end. `met = false`: only two NO bettors, so the sealed minimum is not met. */
+  async function run(c: CubraFixture, met = true) {
     const [a, b, d, e, f, g] = c.bettors;
     for (const w of [a, b, d, e, f, g]) {
       await c.shield(w, 20n * ONE);
@@ -40,16 +41,20 @@ void describe('HCU limits (15% margin)', async function () {
     await measure('betHidden (more than the balance)', c.betHidden(e, id, false, 500n * ONE));
     await measure('betHidden', c.betHidden(e, id, false, 4n * ONE));
     await measure('betPublic', c.betPublic(f, id, false, ONE));
-    await measure('betHidden', c.betHidden(g, id, false, 7n * ONE));
-    await c.networkHelpers.time.increase(Number(DAY));
-    await measure('requestMinimumCheck', c.wait(c.markets.write.requestMinimumCheck([id])));
-    await c.finalizeCheck(id);
+    const bettors = [a, b, d, e, f];
+    if (met) {
+      await measure('betHidden', c.betHidden(g, id, false, 7n * ONE));
+      bettors.push(g);
+    }
+    assert.equal(await c.closeAndCheck(id), met); // no transaction: the market waits for its outcome at close
     await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
     const calls = await c.settle(id, 1000);
     for (const [i, r] of calls.entries()) await measure(`settleStep call ${String(i + 1)}`, r);
-    for (const [i, w] of [a, b, d, e, f, g].entries()) {
-      if (i % 2 === 0) await measure('claim', c.claim(w, id));
-      else await measure('claimFor (keeper)', c.claimFor(c.keeper, id, w));
+    assert.equal(await c.metClear(id), met);
+    for (const [i, w] of bettors.entries()) {
+      const label = met ? 'payout' : 'refund, minimum not met';
+      if (i % 2 === 0) await measure(`claim (${label})`, c.claim(w, id));
+      else await measure(`claimFor by the keeper (${label})`, c.claimFor(c.keeper, id, w));
     }
     return calls.length;
   }
@@ -62,6 +67,11 @@ void describe('HCU limits (15% margin)', async function () {
   void it('with a fee: same, settlement takes 6 calls (the fee setup runs alone)', async function () {
     const c = await deployCubra(connection, { feeBps: 1000 });
     assert.equal(await run(c), 6);
+  });
+
+  void it('minimum not met: the same settlement calls and refund claims, all within the margin (with and without a fee)', async function () {
+    assert.equal(await run(await deployCubra(connection), false), 5);
+    assert.equal(await run(await deployCubra(connection, { feeBps: 1000 }), false), 6);
   });
 
   void it('timeout void from Settling (fee reversal) and the refunds after it are within the margin', async function () {
@@ -79,7 +89,7 @@ void describe('HCU limits (15% margin)', async function () {
     for (const w of players) await measure('claimFor (refund)', c.claimFor(c.keeper, id, w));
   });
 
-  void it('voided refund claim is within the margin', async function () {
+  void it('a refund for a bettor on both sides of a market that missed the minimum is within the margin', async function () {
     const c = await deployCubra(connection);
     const [a] = c.bettors;
     await c.fund(a, 5n * ONE);
@@ -87,7 +97,8 @@ void describe('HCU limits (15% margin)', async function () {
     await c.betHidden(a, id, true, 2n * ONE);
     await c.betHidden(a, id, false, ONE);
     assert.equal(await c.closeAndCheck(id), false);
-    await measure('claim (voided refund)', c.claim(a, id));
+    await c.resolveAndSettle(id, true);
+    await measure('claim (refund, minimum not met)', c.claim(a, id));
   });
 
   void it('16 division steps in one call exceed the real depth limit (the harness probe the step size is chosen against)', async function () {

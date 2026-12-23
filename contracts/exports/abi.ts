@@ -660,11 +660,6 @@ export const CubraMarketsAbi = [
     type: 'error',
   },
   {
-    inputs: [],
-    name: 'InvalidKMSSignatures',
-    type: 'error',
-  },
-  {
     inputs: [
       {
         internalType: 'address',
@@ -848,44 +843,6 @@ export const CubraMarketsAbi = [
     inputs: [
       {
         indexed: true,
-        internalType: 'uint256',
-        name: 'id',
-        type: 'uint256',
-      },
-      {
-        indexed: false,
-        internalType: 'bool',
-        name: 'met',
-        type: 'bool',
-      },
-    ],
-    name: 'MinimumCheckFinalized',
-    type: 'event',
-  },
-  {
-    anonymous: false,
-    inputs: [
-      {
-        indexed: true,
-        internalType: 'uint256',
-        name: 'id',
-        type: 'uint256',
-      },
-      {
-        indexed: false,
-        internalType: 'bytes32',
-        name: 'handle',
-        type: 'bytes32',
-      },
-    ],
-    name: 'MinimumCheckRequested',
-    type: 'event',
-  },
-  {
-    anonymous: false,
-    inputs: [
-      {
-        indexed: true,
         internalType: 'address',
         name: 'oracle',
         type: 'address',
@@ -949,25 +906,6 @@ export const CubraMarketsAbi = [
       },
     ],
     name: 'OwnershipTransferred',
-    type: 'event',
-  },
-  {
-    anonymous: false,
-    inputs: [
-      {
-        indexed: false,
-        internalType: 'bytes32[]',
-        name: 'handlesList',
-        type: 'bytes32[]',
-      },
-      {
-        indexed: false,
-        internalType: 'bytes',
-        name: 'abiEncodedCleartexts',
-        type: 'bytes',
-      },
-    ],
-    name: 'PublicDecryptionVerified',
     type: 'event',
   },
   {
@@ -1525,29 +1463,6 @@ export const CubraMarketsAbi = [
         name: 'id',
         type: 'uint256',
       },
-      {
-        internalType: 'bytes',
-        name: 'abiEncodedCleartexts',
-        type: 'bytes',
-      },
-      {
-        internalType: 'bytes',
-        name: 'decryptionProof',
-        type: 'bytes',
-      },
-    ],
-    name: 'finalizeMinimumCheck',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'uint256',
-        name: 'id',
-        type: 'uint256',
-      },
     ],
     name: 'getMarket',
     outputs: [
@@ -1784,7 +1699,7 @@ export const CubraMarketsAbi = [
         type: 'uint256',
       },
     ],
-    name: 'minimumCheckHandle',
+    name: 'minimumMetHandle',
     outputs: [
       {
         internalType: 'ebool',
@@ -1923,19 +1838,6 @@ export const CubraMarketsAbi = [
   {
     inputs: [],
     name: 'renounceOwnership',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'uint256',
-        name: 'id',
-        type: 'uint256',
-      },
-    ],
-    name: 'requestMinimumCheck',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -2467,44 +2369,6 @@ export const ICubraMarketsAbi = [
     inputs: [
       {
         indexed: true,
-        internalType: 'uint256',
-        name: 'id',
-        type: 'uint256',
-      },
-      {
-        indexed: false,
-        internalType: 'bool',
-        name: 'met',
-        type: 'bool',
-      },
-    ],
-    name: 'MinimumCheckFinalized',
-    type: 'event',
-  },
-  {
-    anonymous: false,
-    inputs: [
-      {
-        indexed: true,
-        internalType: 'uint256',
-        name: 'id',
-        type: 'uint256',
-      },
-      {
-        indexed: false,
-        internalType: 'bytes32',
-        name: 'handle',
-        type: 'bytes32',
-      },
-    ],
-    name: 'MinimumCheckRequested',
-    type: 'event',
-  },
-  {
-    anonymous: false,
-    inputs: [
-      {
-        indexed: true,
         internalType: 'address',
         name: 'oracle',
         type: 'address',
@@ -2950,29 +2814,6 @@ export const ICubraMarketsAbi = [
         name: 'id',
         type: 'uint256',
       },
-      {
-        internalType: 'bytes',
-        name: 'abiEncodedCleartexts',
-        type: 'bytes',
-      },
-      {
-        internalType: 'bytes',
-        name: 'decryptionProof',
-        type: 'bytes',
-      },
-    ],
-    name: 'finalizeMinimumCheck',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'uint256',
-        name: 'id',
-        type: 'uint256',
-      },
     ],
     name: 'getMarket',
     outputs: [
@@ -3209,7 +3050,7 @@ export const ICubraMarketsAbi = [
         type: 'uint256',
       },
     ],
-    name: 'minimumCheckHandle',
+    name: 'minimumMetHandle',
     outputs: [
       {
         internalType: 'ebool',
@@ -3315,19 +3156,6 @@ export const ICubraMarketsAbi = [
       },
     ],
     name: 'proposeOutcome',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [
-      {
-        internalType: 'uint256',
-        name: 'id',
-        type: 'uint256',
-      },
-    ],
-    name: 'requestMinimumCheck',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',

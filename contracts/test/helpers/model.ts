@@ -93,7 +93,9 @@ export class MarketModel {
     return outcome ? this.poolYes : this.poolNo;
   }
 
+  /** The fee on winnings, taken only when the minimum is met. */
   fee(outcome: boolean): bigint {
+    if (!this.minimumMet()) return 0n;
     return ((this.total - this.winningPool(outcome)) * this.feeBps) / 10_000n;
   }
 
@@ -119,6 +121,11 @@ export class MarketModel {
   refund(account: string): bigint {
     const p = this.position(account);
     return p.yes + p.no;
+  }
+
+  /** What a claim in a Settled market credits: the payout when the minimum is met, else the exact stake back. */
+  settledClaim(account: string, outcome: boolean): bigint {
+    return this.minimumMet() ? this.payout(account, outcome) : this.refund(account);
   }
 }
 

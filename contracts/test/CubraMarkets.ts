@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { encodeAbiParameters, getAddress, parseEventLogs, zeroAddress, zeroHash } from 'viem';
+import { getAddress, parseEventLogs, zeroAddress, zeroHash } from 'viem';
 
 import {
   DAY,
@@ -351,7 +351,7 @@ void describe('CubraMarkets', async function () {
         if (isPublic === true) await c.betPublic(w, id, yes, amount);
         else await c.betHidden(w, id, yes, amount);
       }
-      const met = await c.closeAndCheck(id);
+      const met = await c.closeAndCheck(id); // test-only cleartext read: nobody else can know
       const sealed = await c.sealedClear(id);
       return { id, met, qualYes: sealed.qualYes, qualNo: sealed.qualNo };
     }
@@ -383,7 +383,8 @@ void describe('CubraMarkets', async function () {
         [g, false, ONE - 1n],
       ]);
       assert.deepEqual([r.met, r.qualYes, r.qualNo], [false, 3, 2]);
-      assert.equal((await c.markets.read.getMarket([r.id])).state, State.Voided);
+      // Nothing changes in public: the market waits for its outcome like any other.
+      assert.equal((await c.markets.read.getMarket([r.id])).state, State.AwaitingOutcome);
     });
 
     void it('a bettor is counted once per side, however many bets; small bets count once they add up', async function () {
@@ -429,113 +430,170 @@ void describe('CubraMarkets', async function () {
       assert.deepEqual([r.met, r.qualYes, r.qualNo], [false, 2, 3]);
     });
 
-    void it('a market with no bets is voided', async function () {
+    void it('a market with no bets: not met (it still waits for its outcome)', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const r = await check(c, []);
       assert.deepEqual([r.met, r.qualYes, r.qualNo], [false, 0, 0]);
     });
   });
 
-  // ================================================================ minimum check request / finalize
+  // ================================================================ sealed minimum (H-02)
 
-  void describe('minimum check', function () {
-    void it('requestMinimumCheck: anyone, only after close, only once, makes the single bit public', async function () {
+  void describe('the minimum stays sealed: no public check, an unmet market refunds through the claim (H-02)', function () {
+    /** 3 YES bettors but only 2 NO bettors: the minimum is not met. */
+    async function unmetMarket(c: CubraFixture, community = false) {
+      const m = community ? await c.createCommunity() : await c.createImported();
+      const [b1, b2, b3, b4, b5] = c.bettors;
+      await c.betHidden(b1, m.id, true, 10n * ONE);
+      await c.betHidden(b2, m.id, true, 20n * ONE);
+      await c.betPublic(b3, m.id, true, 5n * ONE);
+      await c.betHidden(b4, m.id, false, 7n * ONE);
+      await c.betHidden(b5, m.id, false, 3n * ONE);
+      return m;
+    }
+
+    void it('there is no public check: after close every market waits for its outcome at once, met or not', async function () {
       const c = await networkHelpers.loadFixture(fixture);
-      const { id, closeTime } = await filledMarket(c);
+      const met = await filledMarket(c);
+      const unmet = await unmetMarket(c);
       await viem.assertions.revertWithCustomError(
-        c.markets.write.requestMinimumCheck([id]),
+        c.markets.write.resolve([unmet.id, true], { account: c.oracle.account }),
         c.markets,
         'CubraBettingStillOpen',
       );
-      await networkHelpers.time.increaseTo(closeTime);
-      const [alice] = c.bettors;
-      const receipt = await c.wait(c.markets.write.requestMinimumCheck([id], { account: alice.account }));
-      const handle = await c.markets.read.minimumCheckHandle([id]);
-      assert.notEqual(handle, zeroHash);
-      const ev = parseEventLogs({ abi: c.markets.abi, logs: receipt.logs, eventName: 'MinimumCheckRequested' });
-      assert.deepEqual(ev[0].args, { id, handle });
-      assert.equal(await c.isPublic(handle), true);
-      assert.equal((await c.markets.read.getMarket([id])).state, State.CheckRequested);
-      await viem.assertions.revertWithCustomError(
-        c.markets.write.requestMinimumCheck([id]),
-        c.markets,
-        'CubraWrongState',
-      );
+      await c.close(unmet.id);
+      for (const id of [met.id, unmet.id]) {
+        assert.equal((await c.markets.read.getMarket([id])).state, State.AwaitingOutcome, 'no transaction needed');
+        assert.equal(await c.markets.read.minimumMetHandle([id]), zeroHash, 'not computed before settlement');
+      }
+      assert.equal(await c.minimumClear(met.id), true);
+      assert.equal(await c.minimumClear(unmet.id), false);
+      const names = c.markets.abi.map((x) => ('name' in x ? x.name : '')).join(' ');
+      for (const gone of ['requestMinimumCheck', 'finalizeMinimumCheck', 'minimumCheckHandle', 'MinimumCheck']) {
+        assert.equal(names.includes(gone), false, `${gone} is gone`);
+      }
     });
 
-    void it('finalizeMinimumCheck: accepts the KMS-signed value once', async function () {
+    void it('not met: resolution and settlement run as usual, then every claim refunds the exact stake, winners and losers alike', async function () {
       const c = await networkHelpers.loadFixture(fixture);
-      const { id, closeTime } = await filledMarket(c);
-      await networkHelpers.time.increaseTo(closeTime);
-      await c.wait(c.markets.write.requestMinimumCheck([id]));
-      const { clearValue, checkSignaturesArgs: s } = await c.publicDecryptCheck(id);
-      assert.equal(clearValue, true);
-      const receipt = await c.wait(
-        c.markets.write.finalizeMinimumCheck([id, s.abiEncodedCleartexts, s.decryptionProof]),
-      );
-      const ev = parseEventLogs({ abi: c.markets.abi, logs: receipt.logs, eventName: 'MinimumCheckFinalized' });
-      assert.deepEqual(ev[0].args, { id, met: true });
-      const m = await c.markets.read.getMarket([id]);
-      assert.equal(m.state, State.AwaitingOutcome);
-      // Replay: rejected (the state moved on).
-      await viem.assertions.revertWithCustomError(
-        c.markets.write.finalizeMinimumCheck([id, s.abiEncodedCleartexts, s.decryptionProof]),
-        c.markets,
-        'CubraWrongState',
-      );
+      const { id } = await unmetMarket(c);
+      const receipts = await c.resolveAndSettle(id, true);
+      assert.equal(receipts.length, 5, 'same 5 settlement calls as a met market');
+      assert.equal(await c.metClear(id), false);
+      const stakes = [10n, 20n, 5n, 7n, 3n].map((x) => x * ONE);
+      for (const [i, w] of c.bettors.slice(0, 5).entries()) {
+        const receipt = await c.claim(w, id);
+        assert.deepEqual(
+          parseEventLogs({ abi: c.markets.abi, logs: receipt.logs }).map((e) => [e.eventName, e.args]),
+          [['Claimed', { id, account: getAddress(c.addr(w)) }]],
+        );
+        assert.equal(await c.payout(w, id), stakes[i]);
+        assert.equal(await c.vaultBalance(w), 100n * ONE, 'back to where it started');
+      }
     });
 
-    void it('rejects a forged value, a proof for another handle, and finalizing before the request', async function () {
+    void it('a refund is credited exactly like a payout: same FHE operations and events in settlement and in every claim', async function () {
       const c = await networkHelpers.loadFixture(fixture);
-      const a = await filledMarket(c);
-      const b = await c.createImported(); // empty market: its bit is false
-      await viem.assertions.revertWithCustomError(
-        c.markets.write.finalizeMinimumCheck([a.id, '0x', '0x']),
-        c.markets,
-        'CubraWrongState',
-      );
-      await networkHelpers.time.increaseTo(b.closeTime > a.closeTime ? b.closeTime : a.closeTime);
-      await c.wait(c.markets.write.requestMinimumCheck([a.id]));
-      await c.wait(c.markets.write.requestMinimumCheck([b.id]));
-      const pa = (await c.publicDecryptCheck(a.id)).checkSignaturesArgs;
-      const pb = (await c.publicDecryptCheck(b.id)).checkSignaturesArgs;
-      // B's bit is false; claiming it is true with B's proof fails.
-      const forgedTrue = encodeAbiParameters([{ type: 'bool' }], [true]);
-      await assert.rejects(
-        c.markets.write.finalizeMinimumCheck([b.id, forgedTrue, pb.decryptionProof]),
-        /InvalidKMSSignatures|reverted/,
-      );
-      // A's valid proof can't finalize B, and B's can't finalize A.
-      await assert.rejects(
-        c.markets.write.finalizeMinimumCheck([b.id, pa.abiEncodedCleartexts, pa.decryptionProof]),
-        /InvalidKMSSignatures|reverted/,
-      );
-      await assert.rejects(
-        c.markets.write.finalizeMinimumCheck([a.id, pb.abiEncodedCleartexts, pb.decryptionProof]),
-        /InvalidKMSSignatures|reverted/,
-      );
-      // The genuine values still work.
-      await c.wait(c.markets.write.finalizeMinimumCheck([a.id, pa.abiEncodedCleartexts, pa.decryptionProof]));
-      await c.wait(c.markets.write.finalizeMinimumCheck([b.id, pb.abiEncodedCleartexts, pb.decryptionProof]));
-      assert.equal((await c.markets.read.getMarket([a.id])).state, State.AwaitingOutcome);
-      assert.equal((await c.markets.read.getMarket([b.id])).state, State.Voided);
+      const met = await filledMarket(c);
+      const unmet = await unmetMarket(c);
+      const s1 = await c.resolveAndSettle(met.id, true);
+      const s2 = await c.resolveAndSettle(unmet.id, true);
+      assert.deepEqual(s2.map(logShape), s1.map(logShape), 'settlement calls look the same');
+      // b1 hidden YES: a winner in the met market, a refund in the unmet one; b4 hidden NO: a loser vs a refund.
+      for (const w of [c.bettors[0], c.bettors[3], c.bettors[2]]) {
+        const paid = await c.claim(w, met.id);
+        const refunded = await c.claim(w, unmet.id);
+        assert.deepEqual(logShape(refunded), logShape(paid));
+      }
+      assert.equal(await c.payout(c.bettors[3], met.id), 0n);
+      assert.equal(await c.payout(c.bettors[3], unmet.id), 7n * ONE);
     });
 
-    void it('not met: Voided with MarketVoided, community bond returned to the creator', async function () {
+    void it('met is allowed to the contract and, from its claim on, to each claiming account only; never public', async function () {
       const c = await networkHelpers.loadFixture(fixture);
-      const { id, closeTime } = await c.createCommunity();
-      await c.betHidden(c.bettors[0], id, true, ONE);
-      await networkHelpers.time.increaseTo(closeTime);
-      await c.wait(c.markets.write.requestMinimumCheck([id]));
-      const { checkSignaturesArgs: s } = await c.publicDecryptCheck(id);
+      const met = await filledMarket(c);
+      const unmet = await unmetMarket(c);
+      await c.resolveAndSettle(met.id, false);
+      await c.resolveAndSettle(unmet.id, false);
+      const [b1, b2, b3] = c.bettors;
+      const everyone = [c.admin, c.oracle, c.keeper, c.creator, c.challenger, ...c.bettors];
+      for (const id of [met.id, unmet.id]) {
+        const h = await c.markets.read.minimumMetHandle([id]);
+        assert.notEqual(h, zeroHash);
+        assert.equal(await c.isPublic(h), false, 'never publicly decryptable');
+        assert.equal(await c.isAllowed(h, c.markets.address), true);
+        for (const w of everyone) assert.equal(await c.isAllowed(h, c.addr(w)), false, 'nobody before a claim');
+        await assert.rejects(c.metAs(b1, id), 'not decryptable before the claim');
+
+        await c.claim(b1, id);
+        await c.claimFor(c.keeper, id, b2);
+        assert.equal(await c.isAllowed(h, c.addr(b1)), true);
+        assert.equal(await c.isAllowed(h, c.addr(b2)), true, 'claimFor allows the account');
+        assert.equal(await c.isAllowed(h, c.addr(c.keeper)), false, 'never the caller');
+        assert.equal(await c.isAllowed(h, c.addr(b3)), false, 'not yet claimed');
+        for (const w of [c.admin, c.oracle, c.creator]) assert.equal(await c.isAllowed(h, c.addr(w)), false);
+      }
+      // Each claimer's own app can tell a refund from a loss, privately.
+      assert.equal(await c.metAs(b1, met.id), true);
+      assert.equal(await c.metAs(b1, unmet.id), false);
+      assert.equal(await c.metAs(b2, unmet.id), false);
+    });
+
+    void it('a market with no bets, or bets on one side only, still resolves and settles (divides by 1), and refunds exactly', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const empty = await c.createImported();
+      await c.resolveAndSettle(empty.id, true);
+      assert.equal((await c.markets.read.getMarket([empty.id])).state, State.Settled);
+      assert.equal(await c.metClear(empty.id), false);
+
+      const oneSided = await c.createImported();
+      for (const w of c.bettors.slice(0, 3)) await c.betHidden(w, oneSided.id, true, 2n * ONE);
+      await c.resolveAndSettle(oneSided.id, false); // the winning pool is empty
+      assert.equal(await c.metClear(oneSided.id), false);
+      for (const w of c.bettors.slice(0, 3)) {
+        await c.claimFor(c.keeper, oneSided.id, w);
+        assert.equal(await c.payout(w, oneSided.id), 2n * ONE);
+      }
+    });
+
+    void it('with a fee: no fee at all when the minimum is not met; refunds stay exact', async function () {
+      const c = await deployCubra(connection, { feeBps: 500, harness: true });
+      for (const w of c.bettors.slice(0, 6)) await c.fund(w, 100n * ONE);
+      const harness = await c.viem.getContractAt('CubraMarketsHarness', c.markets.address);
+      const fees = async () => c.fhevm.cleartextDb.readUint64({ euint64: await harness.read.feesAccruedHandle() });
+      const unmet = await unmetMarket(c);
+      const receipts = await c.resolveAndSettle(unmet.id, true);
+      assert.equal(receipts.length, 6, 'with a fee the setup runs alone, met or not');
+      assert.equal(await fees(), 0n, 'no fee taken');
+      for (const [i, w] of c.bettors.slice(0, 5).entries()) {
+        await c.claim(w, unmet.id);
+        assert.equal(await c.payout(w, unmet.id), [10n, 20n, 5n, 7n, 3n][i] * ONE);
+      }
+      const met = await filledMarket(c);
+      await c.resolveAndSettle(met.id, true);
+      assert.equal(await fees(), ((47n - 35n) * ONE * 500n) / 10_000n, 'met: the fee on winnings, as before');
+    });
+
+    void it('community: the propose deadline counts from closeTime; an unmet market resolves as usual and the creator bond comes back', async function () {
+      const c = await networkHelpers.loadFixture(fixture);
+      const { id, closeTime } = await unmetMarket(c, true);
+      assert.equal((await c.markets.read.deadlines([id]))[0], closeTime + 2n * DAY, 'known from creation');
+      await viem.assertions.revertWithCustomError(
+        c.markets.write.proposeOutcome([id, true], { account: c.creator.account }),
+        c.markets,
+        'CubraBettingStillOpen',
+      );
+      await c.close(id);
+      await c.wait(c.markets.write.proposeOutcome([id, true], { account: c.creator.account }));
+      await networkHelpers.time.increase(Number(DAY));
       const before = await c.usdc.read.balanceOf([c.addr(c.creator)]);
-      const receipt = await c.wait(
-        c.markets.write.finalizeMinimumCheck([id, s.abiEncodedCleartexts, s.decryptionProof]),
-      );
-      const names = parseEventLogs({ abi: c.markets.abi, logs: receipt.logs }).map((e) => e.eventName);
-      // PublicDecryptionVerified comes from FHE.checkSignatures and carries only the already-public bit.
-      assert.deepEqual(names, ['PublicDecryptionVerified', 'MinimumCheckFinalized', 'MarketVoided']);
+      await c.wait(c.markets.write.finalize([id]));
       assert.equal(await c.usdc.read.balanceOf([c.addr(c.creator)]), before + 10n * ONE);
+      await c.settle(id, 13);
+      for (const [i, w] of c.bettors.slice(0, 5).entries()) {
+        await c.claimFor(c.keeper, id, w);
+        assert.equal(await c.payout(w, id), [10n, 20n, 5n, 7n, 3n][i] * ONE);
+      }
     });
   });
 
@@ -548,7 +606,7 @@ void describe('CubraMarkets', async function () {
       await viem.assertions.revertWithCustomError(
         c.markets.write.resolve([open.id, true], { account: c.oracle.account }),
         c.markets,
-        'CubraWrongState',
+        'CubraBettingStillOpen',
       );
       const { id } = await awaitingMarket(c);
       for (const w of [c.admin, c.keeper, c.bettors[0]]) {
@@ -585,9 +643,10 @@ void describe('CubraMarkets', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const { id } = await awaitingMarket(c, true);
       const [proposeBy, challengeUntil, voidableAfter] = await c.markets.read.deadlines([id]);
-      const since = proposeBy - 2n * DAY;
+      const { closeTime } = await c.markets.read.getMarket([id]);
+      assert.equal(proposeBy, closeTime + 2n * DAY, 'counts from close');
       assert.equal(challengeUntil, 0n);
-      assert.equal(voidableAfter, since + 30n * DAY);
+      assert.equal(voidableAfter, closeTime + 30n * DAY);
       await viem.assertions.revertWithCustomError(
         c.markets.write.proposeOutcome([id, true], { account: c.oracle.account }),
         c.markets,
@@ -760,18 +819,19 @@ void describe('CubraMarkets', async function () {
       await viem.assertions.revertWithCustomError(c.markets.write.settleStep([id, 0]), c.markets, 'CubraZeroSteps');
       const first = await c.wait(c.markets.write.settleStep([id, 1_000_000], { account: c.bettors[7].account }));
       const ev = parseEventLogs({ abi: c.markets.abi, logs: first.logs, eventName: 'SettleProgress' });
-      assert.deepEqual(ev[0].args, { id, done: 13, total: 64 });
+      // The first call: the setup (the sealed minimum check and the divisor, counted as 2 steps) + 11 steps.
+      assert.deepEqual(ev[0].args, { id, done: 12, total: 64 });
       let m = await c.markets.read.getMarket([id]);
       assert.equal(m.state, State.Settling);
-      assert.equal(m.settleDone, 13);
+      assert.equal(m.settleDone, 12);
       await c.wait(c.markets.write.settleStep([id, 2]));
-      assert.equal((await c.markets.read.getMarket([id])).settleDone, 15);
-      const done = [15];
+      assert.equal((await c.markets.read.getMarket([id])).settleDone, 14);
+      const done = [14];
       while ((await c.markets.read.getMarket([id])).state !== State.Settled) {
         await c.wait(c.markets.write.settleStep([id, 13]));
         done.push((await c.markets.read.getMarket([id])).settleDone);
       }
-      assert.deepEqual(done, [15, 28, 41, 54, 64]);
+      assert.deepEqual(done, [14, 27, 40, 53, 64]);
       m = await c.markets.read.getMarket([id]);
       assert.equal(m.settleDone, 64);
       await viem.assertions.revertWithCustomError(c.markets.write.settleStep([id, 13]), c.markets, 'CubraWrongState');
@@ -885,7 +945,7 @@ void describe('CubraMarkets', async function () {
       assert.deepEqual(logShape(loser), logShape(winner));
     });
 
-    void it('voided: refunds stakeYes + stakeNo exactly, including a bettor on both sides', async function () {
+    void it('minimum not met: refunds stakeYes + stakeNo exactly, including a bettor on both sides', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const { id } = await c.createImported();
       const [a, b] = c.bettors;
@@ -893,6 +953,7 @@ void describe('CubraMarkets', async function () {
       await c.betHidden(a, id, false, 2n * ONE);
       await c.betPublic(b, id, true, ONE / 3n);
       assert.equal(await c.closeAndCheck(id), false);
+      await c.resolveAndSettle(id, true);
       await c.claim(a, id);
       await c.claim(b, id);
       assert.equal(await c.payout(a, id), 5n * ONE);
@@ -1220,7 +1281,7 @@ void describe('CubraMarkets', async function () {
       assert.equal(await c.vaultBalance(b2), after2);
     });
 
-    void it('reverts without a position or before settlement; refunds a voided market the same way', async function () {
+    void it('reverts without a position or before settlement; refunds an unmet market the same way', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const { id } = await awaitingMarket(c);
       await viem.assertions.revertWithCustomError(
@@ -1233,11 +1294,12 @@ void describe('CubraMarkets', async function () {
         c.markets,
         'CubraNoPosition',
       );
-      const voided = await c.createImported();
-      await c.betHidden(c.bettors[0], voided.id, false, 4n * ONE);
-      assert.equal(await c.closeAndCheck(voided.id), false);
-      await c.claimFor(c.keeper, voided.id, c.bettors[0]);
-      assert.equal(await c.payout(c.bettors[0], voided.id), 4n * ONE);
+      const unmet = await c.createImported();
+      await c.betHidden(c.bettors[0], unmet.id, false, 4n * ONE);
+      assert.equal(await c.closeAndCheck(unmet.id), false);
+      await c.resolveAndSettle(unmet.id, true);
+      await c.claimFor(c.keeper, unmet.id, c.bettors[0]);
+      assert.equal(await c.payout(c.bettors[0], unmet.id), 4n * ONE);
     });
 
     void it('a keeper claim and a bettor claim run the same code path (same FHE operations and events)', async function () {

@@ -21,14 +21,13 @@ export const FRACTION_BITS = 20n;
 
 export const State = {
   Open: 0,
-  CheckRequested: 1,
-  Voided: 2,
-  AwaitingOutcome: 3,
-  Proposed: 4,
-  Challenged: 5,
-  Resolved: 6,
-  Settling: 7,
-  Settled: 8,
+  Voided: 1,
+  AwaitingOutcome: 2,
+  Proposed: 3,
+  Challenged: 4,
+  Resolved: 5,
+  Settling: 6,
+  Settled: 7,
 } as const;
 
 export const Kind = { Imported: 0, Community: 1 } as const;
@@ -186,29 +185,45 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     return wait(markets.write.betPublic([id, isYes, enc.externalEuint64, enc.inputProof], { account: w.account }));
   }
 
-  async function closeAndCheck(id: bigint) {
+  /** Moves time to closeTime: the market waits for its outcome at once (no transaction, nothing public). */
+  async function close(id: bigint) {
     const m = await markets.read.getMarket([id]);
     if ((await now()) < m.closeTime) await networkHelpers.time.increaseTo(m.closeTime);
-    await wait(markets.write.requestMinimumCheck([id], { account: keeper.account }));
-    return finalizeCheck(id);
   }
 
-  async function publicDecryptCheck(id: bigint) {
-    const handle = await markets.read.minimumCheckHandle([id]);
-    return fhevm.helpers.decryptPublicBoolWithSignatures({ ebool: handle });
+  /** Test-only: whether the sealed minimum rule holds, from the mock's cleartext counters (nobody else can know). */
+  async function minimumClear(id: bigint) {
+    const s = await sealedClear(id);
+    return s.qualYes >= 3 && s.qualNo >= 3;
   }
 
-  async function finalizeCheck(id: bigint) {
-    const { clearValue, checkSignaturesArgs } = await publicDecryptCheck(id);
-    await wait(
-      markets.write.finalizeMinimumCheck(
-        [id, checkSignaturesArgs.abiEncodedCleartexts, checkSignaturesArgs.decryptionProof],
-        {
-          account: keeper.account,
-        },
-      ),
-    );
-    return clearValue;
+  /** Closes the market and returns the (test-only) cleartext of the sealed minimum rule. */
+  async function closeAndCheck(id: bigint) {
+    await close(id);
+    return minimumClear(id);
+  }
+
+  /** Test-only: the cleartext of the sealed "minimum met" bit, once settlement has computed it. */
+  async function metClear(id: bigint) {
+    const handle = await markets.read.minimumMetHandle([id]);
+    if (handle === zeroHash) throw new Error('met is computed at the first settleStep');
+    return fhevm.cleartextDb.readBool({ ebool: handle });
+  }
+
+  /** User decryption of the "minimum met" bit as `w` (allowed only once `w`'s position is claimed). */
+  async function metAs(w: Wallet, id: bigint) {
+    return fhevm.helpers.decryptBool({
+      ebool: await markets.read.minimumMetHandle([id]),
+      contractAddress: markets.address,
+      userAddress: addr(w),
+    });
+  }
+
+  /** Imported market: closes it, the oracle resolves it, and the keeper settles it. */
+  async function resolveAndSettle(id: bigint, outcome: boolean, maxSteps = 13) {
+    await close(id);
+    await wait(markets.write.resolve([id, outcome], { account: oracle.account }));
+    return settle(id, maxSteps);
   }
 
   async function settle(id: bigint, maxSteps = 1_000) {
@@ -235,7 +250,11 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
   /** User decryption through the SDK permit flow: fails unless the ACL allows `w` and `contract`. */
   async function decrypt64(handle: Hex, contract: Address, w: Wallet): Promise<bigint> {
     if (handle === zeroHash) return 0n;
-    return fhevm.helpers.decryptUint64({ euint64: handle, contractAddress: contract, userAddress: addr(w) });
+    return fhevm.helpers.decryptUint64({
+      euint64: handle,
+      contractAddress: contract,
+      userAddress: addr(w),
+    });
   }
 
   async function vaultBalance(w: Wallet) {
@@ -376,9 +395,12 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     createCommunity,
     betHidden,
     betPublic,
+    close,
     closeAndCheck,
-    publicDecryptCheck,
-    finalizeCheck,
+    minimumClear,
+    metClear,
+    metAs,
+    resolveAndSettle,
     settle,
     claim,
     claimFor,

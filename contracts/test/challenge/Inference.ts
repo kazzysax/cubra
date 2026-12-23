@@ -1,14 +1,14 @@
 // Challenger proofs of concept: what an observer or another bettor can work out WITHOUT decrypting anything they
 // aren't allowed to, and integrity problems with time (review/challenge/FINDINGS.md).
-// Still OPEN, kept as the challenger wrote them ("challenge: …", PASS while the problem exists): H-02 (the public
-// minimum bit plus shown sides) and H-03 (no early close), both on hold for the founder's decision; M-01 (puppet
-// wallets). Fixed and turned into a regression test (PASSES when the fix holds): L-02 (no bet in the creation
-// block).
+// Still OPEN, kept as the challenger wrote them ("challenge: …", PASS while the problem exists): H-03 (no early
+// close; the founder is considering an automatic oracle instead) and M-01 (puppet wallets). Fixed and turned into
+// regression tests (PASS when the fix holds): H-02 (the minimum is sealed: no public value exists to combine with
+// the shown sides) and L-02 (no bet in the creation block).
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { type Hex, getAddress, zeroHash } from 'viem';
+import { type Hex, getAddress, parseAbi, parseEventLogs, zeroHash } from 'viem';
 
 import { DAY, HOUR, ONE, State, createConnection, deployCubra, type Wallet } from '../helpers/cubra.js';
 
@@ -16,50 +16,81 @@ void describe('challenge: inference and market integrity', async function () {
   const connection = await createConnection();
   const { networkHelpers } = connection;
 
-  void it('challenge: the public "minimum met" bit plus the shown sides tells everyone the side of every hidden bettor', async function () {
+  void it('regression H-02: an observer of every event, view and public value sees exactly the same chain whether the hidden bettors made the minimum or not', async function () {
+    // The challenger's market: three bettors show Yes, three hide their side. World A: the hidden three are on No,
+    // so the minimum is met. World B: they are on Yes too, so No has nobody and the minimum is not met. Before the
+    // fix the public "minimum met" bit told them apart, and with it every hidden side. Now both worlds must look
+    // the same to anyone without a decryption right.
     const c = await deployCubra(connection);
     const players = c.bettors.slice(0, 6);
     for (const w of players) await c.fund(w, 20n * ONE);
-    const fromBlock = await c.publicClient.getBlockNumber();
-    const { id } = await c.createImported(DAY);
-    // Three bettors show Yes. Three keep their side hidden (the app's default); all three are on No.
-    for (const w of players.slice(0, 3)) await c.betPublic(w, id, true, 2n * ONE);
-    for (const w of players.slice(3)) await c.betHidden(w, id, false, 3n * ONE);
-    assert.equal(await c.closeAndCheck(id), true);
+    const start = await networkHelpers.takeSnapshot();
+    const acl = parseAbi([
+      'event Allowed(address indexed caller, address indexed account, bytes32 handle)',
+      'event AllowedForDecryption(address indexed caller, bytes32[] handlesList)',
+    ]);
+    const decodable = [...c.markets.abi, ...c.vault.abi, ...acl];
 
-    // An observer with public data only: Bet / BetWithSide events and the public minimum bit.
-    const events = await c.publicClient.getContractEvents({
-      address: c.markets.address,
-      abi: c.markets.abi,
-      fromBlock,
-    });
-    const shown = new Map<string, boolean>();
-    const hidden = new Set<string>();
-    let met: boolean | undefined;
-    for (const e of events as unknown as { eventName: string; args: Record<string, unknown> }[]) {
-      if (e.eventName === 'BetWithSide' && e.args.id === id)
-        shown.set(getAddress(e.args.account as string), e.args.isYes as boolean);
-      if (e.eventName === 'Bet' && e.args.id === id) hidden.add(getAddress(e.args.account as string));
-      if (e.eventName === 'MinimumCheckFinalized' && e.args.id === id) met = e.args.met as boolean;
+    async function world(hiddenYes: boolean) {
+      const fromBlock = (await c.publicClient.getBlockNumber()) + 1n;
+      const { id } = await c.createImported(DAY);
+      for (const w of players.slice(0, 3)) await c.betPublic(w, id, true, 2n * ONE);
+      for (const w of players.slice(3)) await c.betHidden(w, id, hiddenYes, 3n * ONE);
+      await c.resolveAndSettle(id, true);
+      for (const w of players) await c.claimFor(c.keeper, id, w); // the keeper claims for everyone
+
+      // Everything public. Logs: our contracts' events decoded (none carries a handle), the ACL's grants without
+      // the (opaque) handle, and every other log (the FHE executor's) by shape: its data is handles and constants.
+      const logs = await c.publicClient.getLogs({ fromBlock, toBlock: 'latest' });
+      const seen = logs.map((l) => {
+        const decoded = parseEventLogs({ abi: decodable, logs: [l] });
+        const where = getAddress(l.address);
+        if (decoded.length === 0)
+          return `${where}:${l.topics[0] ?? ''}:${String(l.topics.length)}:${String(l.data.length)}`;
+        const e = decoded[0];
+        const { handle: _h, ...args } = e.args as Record<string, unknown>;
+        return `${where}:${e.eventName}:${JSON.stringify(args, (_k, v: unknown) => (typeof v === 'bigint' ? String(v) : v))}`;
+      });
+      assert.ok(!seen.some((x) => x.includes('AllowedForDecryption')), 'nothing was made publicly decryptable');
+      const m = await c.markets.read.getMarket([id]);
+      const views = {
+        market: [m.state, m.kind, m.outcome, m.settleDone, m.settleTotal, m.question, m.creator],
+        deadlines: (await c.markets.read.deadlines([id])).map((x) => (x === 0n ? 0n : x - m.closeTime)),
+        bettors: await c.markets.read.bettorsOf([id, 0n, 100n]),
+        count: await c.markets.read.bettorCount([id]),
+        positions: await Promise.all(
+          players.map(async (w) => (await c.markets.read.positionOf([id, c.addr(w)])).slice(2)),
+        ),
+      };
+      // Every handle anyone could look up is publicly decryptable by nobody.
+      const [poolYes, poolNo, qualYes, qualNo, q] = await c.markets.read.sealedHandles([id]);
+      const met = await c.markets.read.minimumMetHandle([id]);
+      for (const h of [poolYes, poolNo, qualYes, qualNo, q, met]) assert.equal(await c.isPublic(h), false);
+      // Ground truth (test-only cleartext reads and each owner's own decryption): the worlds really differ.
+      const truth = { met: await c.metClear(id), payouts: [] as bigint[] };
+      for (const w of players) truth.payouts.push(await c.payout(w, id));
+      return { observed: { seen, views }, truth };
     }
-    for (const a of shown.keys()) hidden.delete(a);
-    const shownNo = [...shown.values()].filter((y) => !y).length;
-    // "met" means at least 3 bettors with >= 1 cUSDC on No. None showed No, and only 3 wallets are hidden:
-    assert.equal(met, true);
-    assert.equal(hidden.size, 3);
-    assert.equal(shownNo, 0);
-    // The rule an observer applies: if the minimum is met and the hidden wallets are exactly the bettors still
-    // needed on one side, every one of them is on that side.
-    const needNo = 3 - shownNo;
-    const deducedNo = hidden.size === needNo ? [...hidden] : [];
-    assert.equal(deducedNo.length, 3, 'the observer concludes every hidden bettor is on No, with at least 1 cUSDC');
 
-    // Ground truth from the mock's cleartext store: the deduction is right.
-    for (const w of players.slice(3)) {
-      const [yes, no] = await c.markets.read.positionOf([id, c.addr(w)]);
-      assert.equal(await c.fhevm.cleartextDb.readUint64({ euint64: yes }), 0n);
-      assert.ok((await c.fhevm.cleartextDb.readUint64({ euint64: no })) >= ONE);
-      assert.ok(deducedNo.includes(getAddress(c.addr(w))));
+    const a = await world(false);
+    await start.restore();
+    const b = await world(true);
+    assert.equal(a.truth.met, true);
+    assert.equal(b.truth.met, false);
+    assert.deepEqual(
+      a.truth.payouts,
+      [5n, 5n, 5n, 0n, 0n, 0n].map((x) => x * ONE - (x === 0n ? 0n : 0n)),
+    );
+    assert.deepEqual(
+      b.truth.payouts,
+      [2n, 2n, 2n, 3n, 3n, 3n].map((x) => x * ONE),
+    );
+    assert.ok(a.observed.seen.length > 100, `compared ${String(a.observed.seen.length)} logs`);
+    assert.deepEqual(b.observed, a.observed, 'the same public chain in both worlds');
+    // And no event in the ABI can carry the bit any more.
+    for (const item of c.markets.abi) {
+      if (item.type === 'event')
+        assert.ok(!item.inputs.some((i) => (i.name as string) === 'met'), `${item.name} has a met field`);
     }
   });
 
@@ -81,6 +112,7 @@ void describe('challenge: inference and market integrity', async function () {
       await c.betHidden(w, id, true, y);
       await c.betHidden(w, id, false, ONE);
     }
+    // Premise only (test-only cleartext read): the puppets make the sealed minimum hold.
     assert.equal(await c.closeAndCheck(id), true, 'minimum met: 4 bettors on Yes, 3 on No (the same three wallets)');
     await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
     await c.settle(id, 13);
@@ -116,7 +148,7 @@ void describe('challenge: inference and market integrity', async function () {
     await c.viem.assertions.revertWithCustomError(
       c.markets.write.resolve([id, true], { account: c.oracle.account }),
       c.markets,
-      'CubraWrongState',
+      'CubraBettingStillOpen', // was CubraWrongState before the H-02 fix; the PoC is otherwise unchanged
     );
     // ...and the contract has no function to stop betting early.
     const names = new Set(c.markets.abi.filter((x) => x.type === 'function').map((x) => (x as { name: string }).name));

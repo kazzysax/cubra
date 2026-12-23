@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { type Hex, parseAbi } from 'viem';
 
-import { DAY, ONE, createConnection, deployCubra } from '../test/helpers/cubra.js';
+import { DAY, ONE, State, createConnection, deployCubra } from '../test/helpers/cubra.js';
 
 const TX_LIMIT = 20_000_000;
 const DEPTH_LIMIT = 5_000_000;
@@ -133,41 +133,26 @@ await c.betHidden(b4, id, false, 4n * ONE);
 await c.betPublic(b5, id, false, 6n * ONE);
 await c.betHidden(b6, id, false, 2n * ONE);
 
-// ---------------------------------------------------------------- minimum check
-const m0 = await c.markets.read.getMarket([id]);
-await c.networkHelpers.time.increaseTo(m0.closeTime);
-await measure(
-  'requestMinimumCheck',
-  c.markets.write.requestMinimumCheck([id], { account: c.keeper.account }),
-  'two scalar compares + and, made public',
-);
-{
-  const { checkSignaturesArgs } = await c.publicDecryptCheck(id);
-  await measure(
-    'finalizeMinimumCheck',
-    c.markets.write.finalizeMinimumCheck(
-      [id, checkSignaturesArgs.abiEncodedCleartexts, checkSignaturesArgs.decryptionProof],
-      {
-        account: c.keeper.account,
-      },
-    ),
-    'KMS signature check only, no FHE',
-  );
-}
+// ---------------------------------------------------------------- close (no transaction)
+// There is no minimum-check transaction: from closeTime the market waits for its outcome, and the minimum stays
+// sealed (computed in the first settleStep).
+await c.close(id);
 await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
 
 // ---------------------------------------------------------------- settlement
 const steps = await c.markets.read.settleStepsPerTx();
 let call = 0;
 const settleRows: Row[] = [];
-while ((await c.markets.read.getMarket([id])).state !== 8) {
+while ((await c.markets.read.getMarket([id])).state !== State.Settled) {
   call++;
   const before = (await c.markets.read.getMarket([id])).settleDone;
   const receipt = await c.wait(c.markets.write.settleStep([id, steps], { account: c.keeper.account }));
   const after = (await c.markets.read.getMarket([id])).settleDone;
   const m = await hcu(receipt.transactionHash);
   const what =
-    before === 0 ? `setup + ${String(after - before - 1)} division steps` : `${String(after - before)} division steps`;
+    before === 0
+      ? `setup (sealed minimum check, divisor) + ${String(after - before - 1)} division steps`
+      : `${String(after - before)} division steps`;
   const row = { op: `settleStep call ${String(call)} (maxSteps = ${String(steps)})`, ...m, note: what };
   rows.push(row);
   settleRows.push(row);
@@ -200,15 +185,30 @@ await measure(
   'same operations, pays an encrypted 0',
 );
 
-// Voided market refund.
-const voided = await c.createImported(DAY, 'A market nobody fills');
-await c.betHidden(b1, voided.id, true, 2n * ONE);
-await c.closeAndCheck(voided.id);
-await measure(
-  'claim, refund (voided market)',
-  c.markets.write.claim([voided.id], { account: b1.account }),
-  'stakeYes + stakeNo, vault credit',
-);
+// A market that misses the minimum: resolved and settled like any other, then every claim refunds.
+{
+  const unmet = await c.createImported(DAY, 'A market nobody fills');
+  await c.betHidden(b1, unmet.id, true, 2n * ONE);
+  await c.betHidden(b4, unmet.id, false, 3n * ONE);
+  await c.close(unmet.id);
+  await c.wait(c.markets.write.resolve([unmet.id, true], { account: c.oracle.account }));
+  const calls = await c.settle(unmet.id, 13);
+  rows.push({
+    op: 'settleStep call 1, minimum not met',
+    ...(await hcu(calls[0].transactionHash)),
+    note: `same operations as a met market; ${String(calls.length)} calls in all`,
+  });
+  await measure(
+    'claim, refund (minimum not met; hidden side, on the winning side)',
+    c.markets.write.claim([unmet.id], { account: b1.account }),
+    'select(met, winnings, stakeYes + stakeNo): same operations as a payout',
+  );
+  await measure(
+    'claimFor by the keeper, refund (minimum not met; hidden side, losing side)',
+    c.markets.write.claimFor([unmet.id, c.addr(b4)], { account: c.keeper.account }),
+    'same',
+  );
+}
 
 // With a fee (not used on testnet: feeBps = 0), for reference: the fee is computed once, in the setup step.
 {
@@ -217,7 +217,7 @@ await measure(
   for (const w of players) await cf.fund(w, 20n * ONE);
   const fm = await cf.createImported();
   for (const [i, w] of players.entries()) await cf.betHidden(w, fm.id, i < 3, 2n * ONE);
-  await cf.closeAndCheck(fm.id);
+  await cf.close(fm.id);
   await cf.wait(cf.markets.write.resolve([fm.id, true], { account: cf.oracle.account }));
   const settleReceipts = await cf.settle(fm.id, 13);
   const setup = await hcu(settleReceipts[0].transactionHash);
@@ -237,7 +237,7 @@ await measure(
   // H-01: settlement stuck after the fee setup; anyone voids after settlementTimeout(), the fee is taken back out.
   const stuck = await cf.createImported();
   for (const [i, w] of players.entries()) await cf.betHidden(w, stuck.id, i < 3, ONE);
-  await cf.closeAndCheck(stuck.id);
+  await cf.close(stuck.id);
   await cf.wait(cf.markets.write.resolve([stuck.id, true], { account: cf.oracle.account }));
   await cf.wait(cf.markets.write.settleStep([stuck.id, 13]));
   await cf.networkHelpers.time.increase(Number(await cf.markets.read.settlementTimeout()));
@@ -253,13 +253,14 @@ await measure(
 {
   const sm = await c.createImported();
   for (const [i, w] of [b1, b2, b3, b4, b5, b6].entries()) await c.betHidden(w, sm.id, i < 3, ONE);
-  await c.closeAndCheck(sm.id);
+  await c.close(sm.id);
   await c.wait(c.markets.write.resolve([sm.id, true], { account: c.oracle.account }));
   await c.networkHelpers.time.increase(Number(await c.markets.read.settlementTimeout()));
+  await measure('finalize: void from Resolved after settlementTimeout', c.markets.write.finalize([sm.id]), 'no FHE');
   await measure(
-    'finalize: void from Resolved after settlementTimeout',
-    c.markets.write.finalize([sm.id]),
-    'no FHE; refunds then cost a voided-market claim',
+    'claim, refund (voided by a timeout)',
+    c.markets.write.claim([sm.id], { account: b1.account }),
+    'stakeYes + stakeNo, vault credit (the void is public)',
   );
 }
 
@@ -272,7 +273,7 @@ const harness = c.markets as unknown as {
 async function probeMarket() {
   const pm = await c.createImported();
   for (const [i, w] of [b1, b2, b3, b4, b5, b6].entries()) await c.betHidden(w, pm.id, i < 3, 2n * ONE);
-  await c.closeAndCheck(pm.id);
+  await c.close(pm.id);
   await c.wait(c.markets.write.resolve([pm.id, false], { account: c.oracle.account }));
   return pm.id;
 }
@@ -402,7 +403,9 @@ lines.push(
   `Each division step (shift, compare, subtract, select, quotient bit) costs about **${fmt(Math.round(perStepHcu))} HCU** and adds about **${fmt(Math.round(perStepDepth))} HCU of depth** (the remainder chain: subtract, then select). Depth is the binding limit: ${String(steps)} steps stay under 4,250,000 (85% of 5M), 14 would not.`,
 );
 lines.push('');
-lines.push('Probe (test harness with a larger step size; "setup" = the call that also does the setup step):');
+lines.push(
+  'Probe (test harness with a larger step size; "setup" = the call that also does the setup step, which takes the place of 2 division steps, so it runs setup + (n − 2) steps):',
+);
 lines.push('');
 lines.push('| Steps in the call | Includes setup | HCU | Depth | % of 5M depth | Result on the mock |');
 lines.push('|---:|---|---:|---:|---:|---|');
@@ -413,7 +416,7 @@ for (const p of probes) {
 }
 lines.push('');
 lines.push(
-  'Why 63 quotient bits: when the minimum rule holds, the winning pool is at least 3 × 1 cUSDC = 3,000,000 ≥ 2^21, and the total pool is cUSDC, so below 2^64. Then q = total · 2^20 / winning < 2^84 / 2^21 = 2^63. Fewer bits would give a wrong multiplier for very lopsided markets; the step count is the same for every market, so it reveals nothing.',
+  'Why 63 quotient bits: when the minimum rule holds, the winning pool is at least 3 × 1 cUSDC = 3,000,000 ≥ 2^21, and the total pool is cUSDC, so below 2^64. Then q = total · 2^20 / winning < 2^84 / 2^21 = 2^63. Fewer bits would give a wrong multiplier for very lopsided markets; the step count is the same for every market, so it reveals nothing. When the minimum is not met the divisor is select(met, winning, 1) = 1: the division still runs the same 63 steps, q is never used (every claim refunds), and nothing overflows (stake × q < 2^127).',
 );
 lines.push('');
 lines.push('## Phase 2: cost of one round entry in a claim');
@@ -446,7 +449,10 @@ lines.push(
   "- The mock computes on cleartexts but emits the same FHE operations, and the plugin prices them with the same table as the on-chain HCULimit contract. Confirm on BSC testnet after deployment (the challenger's Zama integration run).",
 );
 lines.push(
-  '- Fee: testnet uses `feeBps = 0`. A non-zero fee is taken from winnings only: once per market, in the settlement setup step, fee = (total − winning pool) × feeBps / 10,000 (scalar multiply, division by a plaintext constant), and the multiplier is computed on total − fee. Claims cost the same with or without a fee. With a fee the setup step runs alone in its call, so settlement takes one more call. Fees accrue in an encrypted total nobody can decrypt; Phase 1 has no fee sweep on purpose (a readable per-market fee would reveal the losing pool).',
+  '- The minimum rule is sealed: there is no minimum-check transaction any more (no public decryption, no KMS proof). The first `settleStep` computes `met` = qualYes ≥ 3 AND qualNo ≥ 3 (two scalar compares and an `and`) and the divisor select(met, winning, 1); the setup is about one division step deep, but it is counted as 2 so the first call (setup + 11 steps) keeps a wide margin, and settlement still takes 5 calls. Every claim in a settled market runs the same operations: winnings, the refund stakeYes + stakeNo, a select on `met`, and an ACL grant of `met` to the account.',
+);
+lines.push(
+  '- Fee: testnet uses `feeBps = 0`. A non-zero fee is taken from winnings only, and only when the minimum is met: once per market, in the settlement setup step, fee = select(met, (total − winning pool) × feeBps / 10,000, 0) (scalar multiply, division by a plaintext constant), and the multiplier is computed on total − fee. Claims cost the same with or without a fee. With a fee the setup step runs alone in its call, so settlement takes one more call. Fees accrue in an encrypted total nobody can decrypt; Phase 1 has no fee sweep on purpose (a readable per-market fee would reveal the losing pool).',
 );
 lines.push('');
 

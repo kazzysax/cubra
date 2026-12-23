@@ -71,7 +71,7 @@ Per `ICubraMarkets.sol`. Encrypted state: `poolYes`, `poolNo` (euint64), qualify
 
 - **Betting:** `amt = vault.debit(sender, amount)`; hidden: `poolYes += select(isYes, amt, 0)`, `poolNo += select(isYes, 0, amt)`, same for the position. Public: only that side. `marketsOf(sender)` records the market once.
 - **Qualifying counters:** after updating a side's stake, `newly = NOT counted AND stake >= MIN_STAKE`; `qual += select(newly, 1, 0)`; `counted = counted OR newly`. `MIN_BETTORS = 3` per side, `MIN_STAKE = 1 cUSDC = 1_000_000` (6 decimals).
-- **Minimum check:** `met = (qualYes >= 3) AND (qualNo >= 3)`, made publicly decryptable; the only value ever made public. Not met → Voided (refunds).
+- **Minimum check:** `met = (qualYes >= 3) AND (qualNo >= 3)`, kept sealed (founder decision Dec 23, challenger H-02). Every market resolves and settles; payouts are `select(met, winnings, stake)`, and each claimer may decrypt `met` for their own market. Nothing is ever made publicly decryptable.
 - **Resolution:** imported by the oracle; community by creator proposal + challenge window + oracle decision. Defaults (constructor parameters, kept for testnet): creator bond 10 USDC, challenge bond 10 USDC, window 24 h, creator deadline 48 h. Bonds are plain USDCMock, public by design.
 - **Settlement:** `q = floor((poolYes + poolNo) · 2^20 / poolWinning)` by restoring long division on euint128, resumable across `settleStep` calls. Estimate ~0.66M HCU per bit, ~47 bits, ~15 bits per tx: **measure** and set the steps per call so each tx stays under both limits with margin. A winner's `stake · q ≤ total · 2^20` fits in euint128. If `poolWinning` is 0 (no winners), treat the market as Voided-for-refund; never divide by zero.
 - **Claim:** `payout = (stakeWinning · q) >> 20` (losers get an encrypted 0, same path). Voided: refund `stakeYes + stakeNo`. `FHE.allow(payout, account)`. Rounding always down; dust stays.
@@ -79,7 +79,7 @@ Per `ICubraMarkets.sol`. Encrypted state: `poolYes`, `poolNo` (euint64), qualify
 - **Roles:** admin (deployer), oracle (team multisig; a plain address on testnet). Neither, nor the keeper, gets ACL rights on any handle.
 
 ### 2.3 Compute report (first milestone)
-`contracts/HCU_REPORT.md`: HCU total and depth, measured with the plugin, for deposit hook, withdraw, betHidden, betPublic, requestMinimumCheck, one settleStep at the chosen size, claim (winner and loser), and Phase 2's per-entry round cost.
+`contracts/HCU_REPORT.md`: HCU total and depth, measured with the plugin, for deposit hook, withdraw, betHidden, betPublic, one settleStep at the chosen size, claim (winner and loser), and Phase 2's per-entry round cost.
 
 ## 3. Phase 2 (after Phase 1 is green)
 
@@ -87,10 +87,10 @@ As in the architecture doc, section 6: profiles keyed from a wallet signature; `
 
 ## 4. Services (backend agent)
 
-- `services/keeper`: Node 22 + TypeScript, viem + `@zama-fhe/sdk/node`. Loop: closed markets → `requestMinimumCheck` → public decryption → `finalizeMinimumCheck`; resolved markets → `settleStep` until Settled. Reads state from views only. Works against the local node and BSC testnet (config by chain id). Idempotent; safe to run twice.
-- `services/markets`: importer from Polymarket's public Gamma API: pick a varied, hand-reviewable list (sports, politics, crypto, culture, science, niche) of open YES/NO markets closing within the demo window; write `curated.json` (question, category, close time, source URL). Then a script that creates them as imported markets. Cubra is not affiliated with Polymarket; never use its logo or branding. Be gentle with the API (few requests, cached).
+- `services/keeper`: Node 22 + TypeScript, viem + `@zama-fhe/sdk/node`. Loop: resolved markets → `settleStep` until Settled → `claimFor` every bettor (listed with `bettorsOf`); timed-out markets → `finalize`. No public decryption. Reads state from views only. Works against the local node and BSC testnet (config by chain id). Idempotent; safe to run twice.
+- `services/markets`: importer from Predict.fun's API (founder decision Dec 23; mainnet needs an API key): pick a varied, hand-reviewable list (sports, politics, crypto, culture, science, niche) of open YES/NO markets closing within the demo window; write `curated.json` (question, category, close time, source URL). Then a script that creates them as imported markets. Cubra is not affiliated with Predict.fun; never use its logo or branding. Be gentle with the API (few requests, cached).
 - `services/dev`: one command for the full local stack: Hardhat node → deploy (contracts' Ignition modules) → local USDC + cUSDC mocks → mint test funds to the Hardhat accounts → seed markets → keeper → app dev server. Document it in `services/README.md`.
-- `services/e2e`: a script that runs a full market lifecycle on the local node through the SDK (cleartext transport): 6 bettors, hidden and public bets, minimum check with proof, resolve, settle, claims, and each bettor decrypting only their own payout. Plus a voided-market run. Prints a pass/fail table.
+- `services/e2e`: a script that runs a full market lifecycle on the local node through the SDK (cleartext transport): 6 bettors, hidden and public bets, resolve, settle, claims, and each bettor decrypting only their own payout. Plus a market below the minimum, refunded through claims. Prints a pass/fail table.
 
 ## 5. App (frontend agent)
 

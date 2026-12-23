@@ -1,9 +1,9 @@
 {
   "chainId": 31337,
   "deploymentId": "chain-31337",
-  "generatedAt": "2026-12-22T20:47:08.807Z",
+  "generatedAt": "2026-12-23T07:50:54.610Z",
   "git": {
-    "commit": "ede04ee0d6dacd7f04acae09126366657258961c",
+    "commit": "f4463795ddb92866d2b2fe27db8362c041556841",
     "dirty": true
   },
   "compiler": {
@@ -35,14 +35,14 @@
       "abi": "abi/CubraVault.json",
       "module": "CubraLocal",
       "sourceName": "contracts/CubraVault.sol",
-      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-97933c5b2b5259a70fa3e51fbbdc6f741dfaa6cd.json"
+      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-ea5c783f056889d46bb17fba71267a43977d05a1.json"
     },
     "CubraMarkets": {
       "address": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
       "abi": "abi/CubraMarkets.json",
       "module": "CubraLocal",
       "sourceName": "contracts/CubraMarkets.sol",
-      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-3ac6b749e47bdd86abde355994e30caabd342ab4.json"
+      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-441076293b88c84d2344540c1832ed4ea809281d.json"
     }
   },
   "zama": {

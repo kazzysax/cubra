@@ -8,8 +8,9 @@ started from Zama's `fhevm-hardhat-template`.
   (`cUSDC.confidentialTransferAndCall` into the vault's hook). The deploy binds it once to the single CubraMarkets
   (`bindMarkets`), which also renounces its ownership: afterwards `vault.markets()` is fixed and `vault.owner()` is
   `address(0)`, so nobody can authorize another contract over balances.
-- `contracts/CubraMarkets.sol`: markets with hidden or public bets, the minimum rule (3 bettors per side with at least
-  1 cUSDC each, only its yes/no bit is ever made public), imported and community resolution with USDC bonds, a
+- `contracts/CubraMarkets.sol`: markets with hidden or public bets, a sealed minimum rule (3 bettors per side with at
+  least 1 cUSDC each, kept encrypted: a market that misses it refunds every position through the claim, and nothing
+  is ever made public), imported and community resolution with USDC bonds, a
   resumable encrypted long division for the payout multiplier, and claims (losers get an encrypted 0; anyone, such as
   the keeper, may claim for any position with `claimFor`). A market whose settlement never finishes can be voided by
   anyone after 30 days, with exact refunds.

@@ -1,8 +1,8 @@
-// The challenger's liveness findings (review/challenge/FINDINGS.md). Fixed and turned into regression tests (they
-// PASS when the fix holds): H-01 for Resolved/Settling (anyone voids after settlementTimeout(), the admin may lower
-// settleStepsPerTx()) and L-01 (an undecided challenge costs the challenger its bond). Still OPEN, on hold for
-// the founder's decision because H-02/H-03 may change the minimum check: H-01 for CheckRequested. Its
-// proof of concept is kept as the challenger wrote it ("challenge: …") and PASSES while the problem exists.
+// The challenger's liveness findings (review/challenge/FINDINGS.md), all fixed and turned into regression tests
+// (they PASS when the fix holds): H-01 for Resolved/Settling (anyone voids after settlementTimeout(), the admin may
+// lower settleStepsPerTx()), H-01 for CheckRequested (gone with the H-02 fix: no public minimum check, so no KMS
+// proof to wait for; a closed market waits for its outcome at once and voids resolutionTimeout() after close),
+// and L-01 (an undecided challenge costs the challenger its bond).
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -63,24 +63,27 @@ void describe('challenge: liveness and stuck funds', async function () {
     }
   });
 
-  void it('challenge: a market whose minimum-check proof never arrives (KMS or relayer down) stays in CheckRequested forever with every stake locked', async function () {
-    // OPEN (on hold): H-02/H-03 may change the minimum check, so its timeout is decided with the founder first.
+  void it('regression H-01 (CheckRequested): no step waits on a KMS proof any more; a closed market nobody resolves is voided by anyone resolutionTimeout() after close, every stake refunded', async function () {
     const c = await deployCubra(connection);
     const { id, players } = await filled(c);
+    const fns = c.markets.abi.filter((x) => x.type === 'function').map((x) => x.name as string);
+    for (const gone of ['requestMinimumCheck', 'finalizeMinimumCheck']) assert.equal(fns.includes(gone), false);
     const m = await c.markets.read.getMarket([id]);
     await networkHelpers.time.increaseTo(m.closeTime);
-    await c.wait(c.markets.write.requestMinimumCheck([id], { account: c.keeper.account }));
-    // No finalizeMinimumCheck: the public decryption never comes back.
-    await networkHelpers.time.increase(Number(365n * DAY));
-    assert.equal((await c.markets.read.getMarket([id])).state, State.CheckRequested);
-    await c.viem.assertions.revertWithCustomError(c.markets.write.finalize([id]), c.markets, 'CubraWrongState');
-    await c.viem.assertions.revertWithCustomError(
-      c.markets.write.claim([id], { account: players[0].account }),
-      c.markets,
-      'CubraWrongState',
-    );
+    // Closed: waiting for its outcome at once, with a public way out.
+    assert.equal((await c.markets.read.getMarket([id])).state, State.AwaitingOutcome);
     const [, , voidableAfter] = await c.markets.read.deadlines([id]);
-    assert.equal(voidableAfter, 0n, 'deadlines() offers no void time either');
+    assert.equal(voidableAfter, m.closeTime + (await c.markets.read.resolutionTimeout()));
+    // The oracle never resolves (or a relayer, the KMS, anything else is down: nothing here needs them).
+    await networkHelpers.time.increaseTo(voidableAfter - 2n);
+    await c.viem.assertions.revertWithCustomError(c.markets.write.finalize([id]), c.markets, 'CubraTooEarly');
+    await networkHelpers.time.increaseTo(voidableAfter);
+    await c.wait(c.markets.write.finalize([id], { account: c.bettors[9].account }));
+    assert.equal((await c.markets.read.getMarket([id])).state, State.Voided);
+    for (const [i, w] of players.entries()) {
+      await c.claimFor(c.keeper, id, w);
+      assert.equal(await c.payout(w, id), 2n * ONE + BigInt(i), 'exact refund');
+    }
   });
 
   void it('regression L-01: challenging a correct proposal is not free: if the oracle never decides, the void sends the challenger’s bond to the creator', async function () {

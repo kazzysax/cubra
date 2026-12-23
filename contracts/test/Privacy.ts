@@ -1,6 +1,6 @@
-// Privacy tests (CONFIDENTIALITY.md §3, §7): who can decrypt what, what is ever made public, what events say,
-// and that hidden choices leave no trace. Runs one full lifecycle (a settled market and a voided one) and then
-// audits every ACL grant the chain recorded.
+// Privacy tests (CONFIDENTIALITY.md §3, §7): who can decrypt what, that nothing is ever made public, what events
+// say, and that hidden choices leave no trace. Runs one full lifecycle (a market that met the minimum and one that
+// did not, both resolved, settled and claimed) and then audits every ACL grant the chain recorded.
 
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
@@ -19,23 +19,26 @@ void describe('Privacy', async function () {
   let c: CubraFixture;
   let fromBlock: bigint;
   let settledId: bigint;
-  let voidedId: bigint;
+  let unmetId: bigint;
   let players: Wallet[];
-  /** Every handle an account may legitimately read: its vault balances, its stakes, its payouts. */
+  /** Every handle an account may legitimately read: its vault balances, its stakes, its payouts, and the sealed
+   * "minimum met" bit of each market it has claimed in. */
   const own = new Map<Address, Set<Hex>>();
   /** Sealed handles seen during the run: pools, counters, multiplier. */
   const sealedSeen = new Set<Hex>();
-  const minimumBits = new Set<Hex>();
+  /** The sealed "minimum met" bit of each market. */
+  const metBits = new Set<Hex>();
 
   async function record(w: Wallet, ids: bigint[]) {
     const a = getAddress(c.addr(w));
     const set = own.get(a) ?? new Set<Hex>();
     set.add(await c.vault.read.balanceOf([a]));
     for (const id of ids) {
-      const [yes, no] = await c.markets.read.positionOf([id, a]);
+      const [yes, no, claimed] = await c.markets.read.positionOf([id, a]);
       set.add(yes);
       set.add(no);
       set.add(await c.markets.read.payoutOf([id, a]));
+      if (claimed) set.add(await c.markets.read.minimumMetHandle([id]));
     }
     set.delete(zeroHash);
     own.set(a, set);
@@ -71,11 +74,10 @@ void describe('Privacy', async function () {
       await record(w, [settledId]);
       await recordSealed(settledId);
     }
-    assert.equal(await c.closeAndCheck(settledId), true);
-    minimumBits.add(await c.markets.read.minimumCheckHandle([settledId]));
-    await c.wait(c.markets.write.resolve([settledId, true], { account: c.oracle.account }));
-    await c.settle(settledId, 13);
+    assert.equal(await c.closeAndCheck(settledId), true); // test-only cleartext read
+    await c.resolveAndSettle(settledId, true);
     await recordSealed(settledId);
+    metBits.add(await c.markets.read.minimumMetHandle([settledId]));
     // Half the positions claim themselves, the keeper claims the other half (claimFor): either way the payout is
     // granted to the position's owner only.
     for (const [i, w] of players.entries()) {
@@ -83,22 +85,24 @@ void describe('Privacy', async function () {
       else await c.claimFor(c.keeper, settledId, w);
       await record(w, [settledId]);
     }
-    // Voided market: too few bettors, refunds.
-    voidedId = (await c.createImported()).id;
-    await c.betHidden(players[0], voidedId, false, 2n * ONE);
-    await record(players[0], [settledId, voidedId]);
-    await c.betPublic(players[1], voidedId, true, ONE);
-    await record(players[1], [settledId, voidedId]);
-    await recordSealed(voidedId);
-    assert.equal(await c.closeAndCheck(voidedId), false);
-    minimumBits.add(await c.markets.read.minimumCheckHandle([voidedId]));
-    for (const w of players.slice(0, 2)) {
-      await c.claim(w, voidedId);
-      await record(w, [settledId, voidedId]);
-    }
+    // Too few bettors: the minimum is not met, which nobody learns; resolved and settled like any market, then
+    // every claim (own or the keeper's) refunds.
+    unmetId = (await c.createImported()).id;
+    await c.betHidden(players[0], unmetId, false, 2n * ONE);
+    await record(players[0], [settledId, unmetId]);
+    await c.betPublic(players[1], unmetId, true, ONE);
+    await record(players[1], [settledId, unmetId]);
+    await recordSealed(unmetId);
+    assert.equal(await c.closeAndCheck(unmetId), false); // test-only cleartext read
+    await c.resolveAndSettle(unmetId, false);
+    await recordSealed(unmetId);
+    metBits.add(await c.markets.read.minimumMetHandle([unmetId]));
+    await c.claim(players[0], unmetId);
+    await c.claimFor(c.keeper, unmetId, players[1]);
+    for (const w of players.slice(0, 2)) await record(w, [settledId, unmetId]);
     // A withdrawal.
     await c.withdraw(players[0], 3n * ONE);
-    await record(players[0], [settledId, voidedId]);
+    await record(players[0], [settledId, unmetId]);
   });
 
   function team(): { name: string; address: Address }[] {
@@ -141,18 +145,11 @@ void describe('Privacy', async function () {
           );
         }
       } else {
-        // Public decryption: only ever the minimum-check bits, only by the markets contract.
-        assert.equal(getAddress(e.args.caller), markets, 'only the markets contract makes anything public');
-        for (const h of e.args.handlesList)
-          assert.ok(minimumBits.has(h), `made public: ${h} is not a minimum-check bit`);
+        assert.fail(`${e.args.caller} made ${e.args.handlesList.join(', ')} publicly decryptable`);
       }
     }
     assert.ok(checked > 100, `audited ${String(checked)} grants`);
-    assert.equal(
-      events.filter((e) => e.eventName === 'AllowedForDecryption').length,
-      2,
-      'one public bit per checked market',
-    );
+    assert.equal(events.filter((e) => e.eventName === 'AllowedForDecryption').length, 0, 'nothing is ever public');
   });
 
   void it('pools, counters and the multiplier: decryptable by nobody (no bettor, creator, oracle, keeper, admin), never public', async function () {
@@ -229,12 +226,31 @@ void describe('Privacy', async function () {
     }
   });
 
-  void it('the only public value is the minimum-check bit', async function () {
-    for (const id of [settledId, voidedId]) {
-      const bit = await c.markets.read.minimumCheckHandle([id]);
-      assert.equal(await c.isPublic(bit), true);
-      for (const who of everyone()) assert.equal(await c.isAllowed(bit, who.address), false, `${who.name} on the bit`);
+  void it('no handle is ever publicly decryptable, the "minimum met" bit included', async function () {
+    const all = new Set<Hex>([...sealedSeen, ...metBits, ...[...own.values()].flatMap((set) => [...set])]);
+    assert.ok(all.size > 60, `checked ${String(all.size)} handles`);
+    for (const h of all) assert.equal(await c.isPublic(h), false, `${h} is publicly decryptable`);
+  });
+
+  void it('"minimum met" is allowed only to the markets contract and to each account that claimed in that market', async function () {
+    for (const id of [settledId, unmetId]) {
+      const bit = await c.markets.read.minimumMetHandle([id]);
+      assert.ok(metBits.has(bit));
+      assert.equal(await c.isAllowed(bit, c.markets.address), true);
+      for (const who of everyone()) {
+        const claimed = (await c.markets.read.positionOf([id, who.address]))[2];
+        assert.equal(
+          await c.isAllowed(bit, who.address),
+          claimed,
+          `${who.name} on the minimum bit of market ${String(id)}`,
+        );
+      }
     }
+    // The keeper claimed for players[1] in the unmet market: players[1] may read the bit, the keeper may not.
+    assert.equal(await c.metAs(players[1], unmetId), false);
+    assert.equal(await c.metAs(players[0], settledId), true);
+    await assert.rejects(c.metAs(c.keeper, unmetId));
+    await assert.rejects(c.metAs(players[2], unmetId), 'never bet there');
   });
 
   void it('events never carry amounts (ABI and emitted events)', async function () {
@@ -244,8 +260,6 @@ void describe('Privacy', async function () {
       'kind',
       'creator',
       'isYes',
-      'handle',
-      'met',
       'outcome',
       'challenger',
       'done',
@@ -257,9 +271,6 @@ void describe('Privacy', async function () {
       'newOwner',
       'markets',
       'steps',
-      // FHE.checkSignatures' event: carries only the minimum-check bit (already public).
-      'handlesList',
-      'abiEncodedCleartexts',
     ]);
     for (const abi of [c.markets.abi, c.vault.abi]) {
       for (const item of abi) {
@@ -269,7 +280,12 @@ void describe('Privacy', async function () {
         }
       }
     }
-    // SettleProgress's done/total are step counts; the handle in MinimumCheckRequested is the public bit.
+    // SettleProgress's done/total are step counts. Nothing is ever decrypted in public, so no
+    // PublicDecryptionVerified either.
+    assert.equal(
+      c.markets.abi.some((x) => x.type === 'event' && x.name === ('PublicDecryptionVerified' as string)),
+      false,
+    );
     const logs = await c.publicClient.getLogs({
       address: [c.markets.address, c.vault.address],
       fromBlock,
@@ -282,9 +298,6 @@ void describe('Privacy', async function () {
           'MarketCreated',
           'Bet',
           'BetWithSide',
-          'MinimumCheckRequested',
-          'MinimumCheckFinalized',
-          'PublicDecryptionVerified',
           'Resolved',
           'SettleProgress',
           'Claimed',
@@ -296,11 +309,6 @@ void describe('Privacy', async function () {
         ].includes(n),
         `unexpected event ${n}`,
       );
-    }
-    const verified = parseEventLogs({ abi: c.markets.abi, logs, eventName: 'PublicDecryptionVerified' });
-    for (const e of verified) {
-      assert.equal(e.args.handlesList.length, 1);
-      assert.ok(minimumBits.has(e.args.handlesList[0]));
     }
   });
 

@@ -40,7 +40,7 @@
 | Your payout | ✅ computed on encrypted data | **You** | After you claim |
 | YES and NO pool sizes | ✅ | **Nobody, ever** | Settlement divides on encrypted data, so they never need decrypting |
 | The payout multiplier (all money ÷ winning side's money) | ✅ | **Nobody** | Stays encrypted; it is only used to compute each winner's encrypted payout |
-| How many bettors are on each side | ✅ counted on encrypted data | **Nobody** | Only "minimum met" or "not met" is made public, at close |
+| How many bettors are on each side | ✅ counted on encrypted data | **Nobody** | Not even whether the market reached its minimum. Each bettor learns that privately when they claim |
 | That your wallet bet in a market | ❌ public in Phase 1 | Everyone | Phase 2 replaces your wallet with an unlinked profile |
 | That your wallet deposited into or withdrew from Cubra | ❌ public | Everyone | The amounts are encrypted |
 | Shield and unshield amounts (USDC ↔ cUSDC) | ❌ public | Everyone | Normal USDC is always public |
@@ -67,7 +67,7 @@
 |---|---|---|
 | Your wallet's participation is visible | Anyone can see that your wallet bet in a market (not your side unless you show it, never your size) | Phase 2: bets come from a profile that can't be linked to your wallet |
 | Showing your side | Everyone sees it | Your choice on each bet. Hidden is the default |
-| Very few bettors | A winner can learn more from their own payout. For example, a sole winner learns the whole pool, and if there is only one bettor on the losing side, that bettor's stake | **Minimum rule:** at least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data (each bettor once). If not met at close, the market is cancelled and everyone is refunded their encrypted stake. Only "met / not met" is made public |
+| Very few bettors | A winner can learn more from their own payout. For example, a sole winner learns the whole pool, and if there is only one bettor on the losing side, that bettor's stake | **Minimum rule:** at least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data (each bettor once). If not met, every bettor's sealed payout is simply their exact stake back. Nothing is made public, not even whether the minimum was met; each bettor can decrypt that for their own market after claiming |
 | Puppet accounts | Accounts are free, so one person can run many. Someone holding every other stake in a market could work out yours from their own payouts | The 1 cUSDC minimum makes this cost money. It can't rule it out: large markets are the real protection, and the ticket shows a note while a market has fewer than 10 bettors |
 | Timing between shield, deposit and bet | Can link amounts | Shield ahead of time (the app suggests it). Phase 2 adds deposit rounds |
 | Failed bets or deposits could reveal "not enough balance" | Would leak balance info | Contracts **never revert on encrypted conditions**: a failed amount becomes 0, with the same operations and the same events (equal gas still to be measured on testnet) |
@@ -136,12 +136,12 @@ You decide what becomes public, item by item. Off by default.
 1. Every new handle gets `FHE.allowThis` and, only if it is the user's own data, `FHE.allow(handle, owner)`. **Never allow pools, multipliers, counters, round entries or other users' data to anyone.**
 2. Never branch or revert on an encrypted condition. Use `FHE.select`.
 3. Events carry **no amounts**. A bet event carries the market ID, the account and the side **only if the bettor chose to show it**.
-4. In Phases 1 and 2, the only value ever made publicly decryptable is each market's "minimum met" bit, at close. Pool sizes, the multiplier and the counts are never made publicly decryptable. Phase 3 adds reveals the user starts, of their own bet sizes and record, never balances.
+4. In Phases 1 and 2, no value is ever made publicly decryptable. The "minimum met" bit stays sealed: only the markets contract and each claiming bettor (for their own market) can decrypt it. Pool sizes, the multiplier and the counts are never decryptable by anyone. Phase 3 adds reveals the user starts, of their own bet sizes and record, never balances.
 5. Every public decryption used on-chain is verified with `FHE.checkSignatures`.
 6. The oracle, admin, keeper and (Phase 2) relayer roles have **no** ACL rights on any handle.
 7. Encrypted inputs are bound to the Cubra contract and the submitting address (`FHE.fromExternal`). For relayed Phase 2 actions, the profile's signature also covers the input handles and a nonce, so nobody can replay or reuse them.
 8. Payouts round down; the sum of payouts never exceeds the pool. Tests check settlement against a plaintext reference model.
-9. Tests assert the ACL: a bettor can decrypt their own data; other bettors, the creator, the oracle and the keeper cannot; pools, the multiplier and the counts are never decryptable; a market below the minimum cancels without any reveal.
+9. Tests assert the ACL: a bettor can decrypt their own data; other bettors, the creator, the oracle and the keeper cannot; pools, the multiplier and the counts are never decryptable; a market below the minimum refunds every stake through the normal claim, with the same operations and events as a payout, and reveals nothing.
 
 ## 8. How we show this to judges
 
