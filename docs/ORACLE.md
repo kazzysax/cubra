@@ -29,7 +29,7 @@ Goal: markets resolve themselves from verified sources, by a published algorithm
 | Economy | The official release (BLS, ONS, Federal Reserve, national statistics offices), cross-checked against a second publisher of the same figure |
 | Awards, culture, politics | The official announcement page, plus a wire service or Wikipedia, both after a settling delay |
 | Weather | The national weather service record (NWS, Met Office) |
-| Imported markets | Polymarket's own final resolution (Gamma API) as one extra source, never the only one |
+| Imported markets | Predict.fun's own final settlement on BNB Chain (the source market) as one extra source, never the only one |
 
 Free-text sources (news articles) are not used for automatic resolution. Those markets go to the team. Using an AI reader on them would be a separate, later decision.
 

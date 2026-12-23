@@ -40,6 +40,6 @@ The contracts were deliberately left unchanged for both until decided.
 - Critic: add the frontend's clamp fix to review/ui/mocks/cubra.js (noted at the top of app/STATUS.md).
 - Launch copy (launch/) still describes the old privacy model; rerun `python3 launch/check_posts.py` after editing.
 - Phase 2 (private deposits and withdrawals) not started; spec in docs/SPEC.md §3. Any new contract needing vault access means a new vault design, because the current vault is bound to one markets contract forever.
-- Founder review of the 25 curated markets (services/markets/curated.md).
+- Imported markets now come from Predict.fun (founder decision, Dec 23), replacing Polymarket. The mainnet API needs a key from Predict.fun's Discord (x-api-key); the testnet API needs none. Founder review of the curated list (services/markets/curated.md).
 - Domain and name check.
 - Automatic oracle: design proposal in docs/ORACLE.md, waiting for the founder's answers (not built).
