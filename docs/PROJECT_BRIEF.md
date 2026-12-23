@@ -23,12 +23,12 @@ Working app on BSC testnet · contract + frontend codebase · live website · do
 - Cubra keeps **stakes, balances and payouts** encrypted, and **pool sizes are never revealed**, not even after resolution: settlement divides on encrypted data. Your side is hidden by default and public only if you choose. From Phase 2, your profile can't be linked to your wallet. See `CONFIDENTIALITY.md`.
 
 ## Product
-- **Imported markets:** hand-picked by the team across a wide range of categories (sports, niche topics and more), favouring markets we expect to be popular. Questions and end dates are mirrored from Polymarket's public data; betting happens privately in Cubra's own pools; resolution follows Polymarket's final result, posted by the Cubra oracle (team multisig). Cubra is not affiliated with Polymarket.
+- **Imported markets:** hand-picked by the team across a wide range of categories (sports, niche topics and more), favouring markets we expect to be popular. Questions are drawn from Predict.fun (a BNB Chain prediction market) and reworded; betting happens privately in Cubra's own pools; the Cubra oracle (team multisig) posts the result. Cubra is not affiliated with Predict.fun. An automatic oracle is proposed in ORACLE.md.
 - **Community markets:** anyone creates a YES/NO market by posting a bond. The creator proposes the outcome after close; a challenge window follows; the Cubra team multisig decides challenged outcomes (testnet; a decentralized oracle is planned before mainnet).
-- **Small-market rule:** at least 3 bettors on each side, each with at least 1 cUSDC, or the market is cancelled and refunded with nothing revealed.
+- **Small-market rule:** at least 3 bettors on each side, each with at least 1 cUSDC, or every stake is refunded through the sealed payout, with nothing revealed, not even whether the minimum was met.
 - **Fees:** 0% on testnet. The contracts support a fee; the mainnet fee is decided later.
 - **Collateral:** Zama confidential tokens (ERC-7984). Hackathon: **cUSDCMock** on BSC testnet (official Zama test token). Later: cUSDT, and any token in Zama's Wrappers Registry. BNB is used for gas only.
-- **Wallet connect** web app (Next.js, wagmi, Zama React SDK).
+- **Wallet connect** web app (React + Vite, wagmi, Zama React SDK).
 
 ## Networks
 - Everything on **BSC testnet (chain 97)** for the hackathon.
@@ -37,7 +37,7 @@ Working app on BSC testnet · contract + frontend codebase · live website · do
 ## Official tools and where they're used
 | Tool | Use in Cubra |
 |---|---|
-| Zama Protocol (BSC testnet) | Encrypted bets, pools, positions; KMS-verified public decryption at settlement |
+| Zama Protocol (BSC testnet) | Encrypted bets, pools, positions, settlement and payouts; nothing is ever publicly decrypted |
 | Hardhat template + `@fhevm/hardhat-plugin` | Contract project and tests |
 | Zama SDK (`@zama-fhe/sdk`, `@zama-fhe/react-sdk`) | Browser encryption, user decryption with scoped permits, shield/unshield |
 | OpenZeppelin Confidential Contracts | ERC-7984 interfaces, FHESafeMath, BatcherConfidential (Phase 2), ObserverAccess (Phase 3) |

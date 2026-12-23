@@ -27,7 +27,7 @@
 | App | Vite + React + TypeScript, wagmi + viem (≥ 2.55), TanStack Query 5: Zama's tutorial stack |
 | Fonts | Figtree and Geist Mono via `@fontsource` (free, self-hosted). No paid fonts |
 
-### Zama's own rules (from Zama Skills; a copy is at `/tmp/claude-0/s/556724460679/scratchpad/zskills`, else `github.com/zama-ai/skills`)
+### Zama's own rules (from Zama Skills, `github.com/zama-ai/skills`)
 - No `if`/`require`/`revert` on an encrypted value; use `FHE.select`.
 - `FHE.allowThis` on every stored handle; `FHE.allow(h, user)` for what a user may decrypt.
 - Credit what a transfer **returns**, never the requested amount.
