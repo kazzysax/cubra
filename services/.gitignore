@@ -1,5 +1,5 @@
 node_modules/
-# Raw Polymarket API responses (contain their descriptions): local cache only
+# Raw Predict.fun API responses (contain their descriptions and images): local cache only
 markets/.cache/
 # Local dev stack state (pids, logs, generated addresses)
 dev/.run/

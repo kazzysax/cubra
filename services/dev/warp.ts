@@ -4,7 +4,8 @@
 //   npm run dev:warp -- --close-next     # just past the next open market's close time
 //   npm run dev:warp -- --close <id>     # just past market <id>'s close time
 //   npm run dev:warp -- --list           # show markets, states and close times (no warp)
-// The keeper (if running) notices on its next pass and runs the minimum check.
+// A market past its close reads as AwaitingOutcome at once (no transaction, H-02); then `npm run dev:resolve`
+// gives the outcome and the keeper settles and claims.
 import { MarketState, marketsAbi, stateName } from '../lib/abi.ts';
 import { getNetwork, loadAddresses, publicClientFor } from '../lib/network.ts';
 import { chainNow, reason } from '../lib/tx.ts';

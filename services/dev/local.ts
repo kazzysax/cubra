@@ -251,14 +251,18 @@ export async function seedCommunity(net: Network, publicClient: PublicClient, ad
   return ids;
 }
 
-/** Local close times: curated dates compressed into [now + 20 min, now + 14 days], order kept. */
+/**
+ * Local close times: the earliest curated close moves to now + 20 min and the others keep their real distance
+ * from it, compressed (never stretched) so the last closes within 14 days. Order kept.
+ */
 export function localCloseTimes(curated: { closeTime: number }[], now: bigint): bigint[] {
   if (curated.length === 0) return [];
   const min = Math.min(...curated.map((m) => m.closeTime));
   const max = Math.max(...curated.map((m) => m.closeTime));
   const first = 20 * 60;
   const span = 14 * 24 * 3600 - first;
-  return curated.map((m) => now + BigInt(first + (max === min ? 0 : Math.round(((m.closeTime - min) / (max - min)) * span))));
+  const scale = max - min > span ? span / (max - min) : 1;
+  return curated.map((m) => now + BigInt(first + Math.round((m.closeTime - min) * scale)));
 }
 
 /**

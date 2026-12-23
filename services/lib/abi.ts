@@ -1,20 +1,20 @@
 // Human-readable ABIs for what the services call, matching contracts/contracts/interfaces/*.sol
-// (and docs/interfaces/CHANGES.md as of Dec 21). If contracts/exports/ ships full ABIs, these stay valid:
+// (and docs/interfaces/CHANGES.md as of Dec 23, H-02). If contracts/exports/ ships full ABIs, these stay valid:
 // viem only needs the fragments we use. Encrypted types (euint64, ebool, externalEuint64, ...) are bytes32.
 import { parseAbi } from 'viem';
 
 export const MarketKind = { Imported: 0, Community: 1 } as const;
 
+/** Since H-02 (Dec 23): no CheckRequested; past closeTime an Open market reads as AwaitingOutcome (no transaction). */
 export const MarketState = {
   Open: 0,
-  CheckRequested: 1,
-  Voided: 2,
-  AwaitingOutcome: 3,
-  Proposed: 4,
-  Challenged: 5,
-  Resolved: 6,
-  Settling: 7,
-  Settled: 8,
+  Voided: 1,
+  AwaitingOutcome: 2,
+  Proposed: 3,
+  Challenged: 4,
+  Resolved: 5,
+  Settling: 6,
+  Settled: 7,
 } as const;
 export type MarketStateName = keyof typeof MarketState;
 export const stateName = (s: number): MarketStateName =>
@@ -25,8 +25,6 @@ export const marketsAbi = parseAbi([
   'event MarketCreated(uint256 indexed id, uint8 kind, address indexed creator)',
   'event Bet(uint256 indexed id, address indexed account)',
   'event BetWithSide(uint256 indexed id, address indexed account, bool isYes)',
-  'event MinimumCheckRequested(uint256 indexed id, bytes32 handle)',
-  'event MinimumCheckFinalized(uint256 indexed id, bool met)',
   'event Resolved(uint256 indexed id, bool outcome)',
   'event SettleProgress(uint256 indexed id, uint32 done, uint32 total)',
   'event Claimed(uint256 indexed id, address indexed account)',
@@ -35,8 +33,6 @@ export const marketsAbi = parseAbi([
   'function createCommunity(string question, string category, uint64 closeTime, string criteria) returns (uint256 id)',
   'function betHidden(uint256 id, bytes32 isYes, bytes32 amount, bytes inputProof)',
   'function betPublic(uint256 id, bool isYes, bytes32 amount, bytes inputProof)',
-  'function requestMinimumCheck(uint256 id)',
-  'function finalizeMinimumCheck(uint256 id, bytes abiEncodedCleartexts, bytes decryptionProof)',
   'function resolve(uint256 id, bool outcome)',
   'function proposeOutcome(uint256 id, bool outcome)',
   'function challenge(uint256 id)',
@@ -57,7 +53,9 @@ export const marketsAbi = parseAbi([
   'function bettorsOf(uint256 id, uint256 offset, uint256 limit) view returns (address[])',
   'function positionOf(uint256 id, address account) view returns (bytes32 stakeYes, bytes32 stakeNo, bool claimed, bool publicYes, bool publicNo)',
   'function payoutOf(uint256 id, address account) view returns (bytes32)',
-  'function minimumCheckHandle(uint256 id) view returns (bytes32)',
+  // The sealed "minimum met" bit (0 until the first settleStep). Decryptable only by each account that has claimed
+  // (user decryption, contract = markets); never public.
+  'function minimumMetHandle(uint256 id) view returns (bytes32)',
   'function deadlines(uint256 id) view returns (uint64 proposeBy, uint64 challengeUntil, uint64 voidableAfter)',
   'function sealedHandles(uint256 id) view returns (bytes32 poolYes, bytes32 poolNo, bytes32 qualYes, bytes32 qualNo, bytes32 multiplier)',
   'function oracle() view returns (address)',
@@ -93,7 +91,6 @@ export const marketsAbi = parseAbi([
   'error CubraWrongKind(uint256 id)',
   'error CubraWrongState(uint256 id, uint8 state)',
   'error CubraZeroSteps()',
-  'error InvalidKMSSignatures()',
   'error OwnableUnauthorizedAccount(address account)',
   'error SenderNotAllowedToUseHandle(bytes32 handle, address sender)',
 ]);

@@ -10,13 +10,17 @@
 //     whose caller is the markets or the vault contract and checks each one: the account must be one of our own
 //     contracts, or the account the call acted for, as named by our own event in the same transaction (Bet,
 //     Claimed, also from claimFor, Deposited, Withdrew; this holds for smart-contract wallets and relayers too).
-//     The only handles ever made public must be "minimum met" bits.
+//     The sealed "minimum met" bit is stricter: only the markets contract, or the account a Claimed event in the
+//     same transaction names. Nothing is ever made public (H-02): any AllowedForDecryption by our contracts, or
+//     on any of our handles by anyone, is a FAIL. (Public grants by other contracts on their own handles, like
+//     cUSDC unwraps, are listed as INFO.)
 //     Grants of a value can only come from someone already allowed on it, and our contracts are where every
 //     value starts, so this covers the pools, counters, multiplier, divisor, remainder and counted flags too,
 //     including those no view exposes. What a user does with their own data afterwards is their choice: a value
 //     its owner shared themselves (an ACL grant whose caller is the owner) is reported as INFO, not FAIL.
 //  3. Per handle, from views: each market's sealed handles (pools, counters, multiplier) are not public and no
-//     account but the markets contract was granted them; each bettor's stakes and payout, and each participant's
+//     account but the markets contract was granted them; its "minimum met" bit is held only by the markets
+//     contract and the accounts that have claimed, and is not public; each bettor's stakes and payout, and each participant's
 //     vault balance, are allowed to their owner and granted to nobody else. Every bettor of every market comes
 //     from the bettorCount / bettorsOf views; depositors who never bet come from Deposited events (logs).
 // Parts 1 and 3 need no logs; part 2 needs eth_getLogs (the ACL's events have no view). On an RPC without logs
@@ -141,63 +145,89 @@ async function main() {
   const allowedEvent = aclAbi.find((x: any) => x.name === 'Allowed');
   if (logsOk) {
     const allowed = await scanLogs(logs, { address: addrs.acl, event: allowedEvent, args: { caller: [markets, vault] } }, fromBlock);
-    const pub = await scanLogs(logs, { address: addrs.acl, event: aclAbi.find((x: any) => x.name === 'AllowedForDecryption'), args: { caller: [markets, vault] } }, fromBlock);
+    const pub = await scanLogs(logs, { address: addrs.acl, event: aclAbi.find((x: any) => x.name === 'AllowedForDecryption') }, fromBlock);
     // Our contracts grant a user only in _keepFor (markets: stake, payout) and _setBalance (vault), and always for
     // the account the call acts for, which our own events in the same transaction name: Bet / BetWithSide,
     // Claimed (also from claimFor), Deposited, Withdrew. So a grant is accepted when the tx names its account.
     // This holds for smart-contract wallets and relayers too, where the tx sender is someone else.
     const ourEvents = [...marketsAbi, ...vaultAbi].filter((x: any) => x.type === 'event' && ['Bet', 'BetWithSide', 'Claimed', 'Deposited', 'Withdrew'].includes(x.name));
-    const namedIn = new Map<Hex, Set<Address>>();
+    const namedIn = new Map<Hex, Map<Address, Set<string>>>(); // tx -> account -> names of our events naming it
     const named = async (hash: Hex) => {
       if (!namedIn.has(hash)) {
         const rc = await logs.getTransactionReceipt({ hash });
-        const set = new Set<Address>();
+        const map = new Map<Address, Set<string>>();
         for (const l of rc.logs) {
           if (!ours.has(getAddress(l.address))) continue;
           try {
             const ev = decodeEventLog({ abi: ourEvents as any, data: l.data, topics: l.topics }) as any;
-            if (ev.args?.account) set.add(getAddress(ev.args.account));
+            if (ev.args?.account) {
+              const a = getAddress(ev.args.account);
+              (map.get(a) ?? map.set(a, new Set()).get(a)!).add(ev.eventName);
+            }
           } catch {}
         }
-        namedIn.set(hash, set);
+        namedIn.set(hash, map);
       }
       return namedIn.get(hash)!;
     };
+    // The sealed "minimum met" bits (H-02): only to the markets contract, or to the account a Claimed event in the
+    // same transaction names.
+    const metBits = new Set<Hex>();
+    for (const id of [...Array(Number(count)).keys()].map(BigInt)) {
+      const h = await read<Hex>(markets, marketsAbi, 'minimumMetHandle', [id]);
+      if (h !== ZERO) metBits.add(h);
+    }
     const bad: string[] = [];
     let toContracts = 0;
     let toUsers = 0;
+    let metGrants = 0;
     for (const l of allowed) {
       const caller = getAddress(l.args.caller);
       const account = getAddress(l.args.account);
       const h = l.args.handle as Hex;
       (grantsOf.get(h) ?? grantsOf.set(h, new Set()).get(h)!).add(account);
+      const acts = (await named(l.transactionHash)).get(account);
+      if (metBits.has(h)) {
+        metGrants++;
+        if (account === markets || acts?.has('Claimed')) continue;
+        bad.push(`"minimum met" ${h.slice(0, 10)}… granted to ${name(account)} in tx ${l.transactionHash.slice(0, 10)}… (block ${l.blockNumber}), not a claim of that account`);
+        continue;
+      }
       if (ours.has(account)) {
         toContracts++;
         continue;
       }
-      if ((await named(l.transactionHash)).has(account)) {
+      if (acts?.size) {
         toUsers++;
         continue;
       }
-      bad.push(`${name(caller)} granted a handle to ${name(account)} in tx ${l.transactionHash.slice(0, 10)}… (block ${l.blockNumber}), which acts for ${[...(await named(l.transactionHash))].map(name).join(', ') || 'no account'}`);
+      bad.push(`${name(caller)} granted a handle to ${name(account)} in tx ${l.transactionHash.slice(0, 10)}… (block ${l.blockNumber}), which acts for ${[...(await named(l.transactionHash)).keys()].map(name).join(', ') || 'no account'}`);
     }
-    add('ACL grants', 'every grant by our contracts went to our contracts or the account the call acted for', bad.length ? 'FAIL' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${allowed.length} Allowed events scanned: ${toContracts} to our contracts, ${toUsers} to the account named by the same transaction's Bet, Claimed, Deposited or Withdrew event`);
+    add('ACL grants', 'every grant by our contracts went to our contracts or the account the call acted for', bad.length ? 'FAIL' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${allowed.length} Allowed events scanned: ${toContracts} to our contracts, ${toUsers} to the account named by the same transaction's Bet, Claimed, Deposited or Withdrew event, ${metGrants} of a "minimum met" bit, each to the markets contract or the claiming account`);
 
-    // Only minimum bits may ever be public.
-    const minimumBits = new Set<Hex>();
+    // Nothing may ever be public (H-02). Our contracts never call makePubliclyDecryptable; other contracts on the
+    // same ACL may, for their own handles (cUSDC unwraps reveal the unwrapped amount by design): INFO, unless the
+    // handle is one of ours.
+    const ourHandles = new Set<Hex>([...metBits]);
     for (const id of [...Array(Number(count)).keys()].map(BigInt)) {
-      const h = await read<Hex>(markets, marketsAbi, 'minimumCheckHandle', [id]);
-      if (h !== ZERO) minimumBits.add(h);
+      for (const h of await read<readonly Hex[]>(markets, marketsAbi, 'sealedHandles', [id])) if (h !== ZERO) ourHandles.add(h);
+      for (const b of await listBettors(publicClient, markets, id)) {
+        const [sy, sn] = await read<readonly [Hex, Hex, boolean, boolean, boolean]>(markets, marketsAbi, 'positionOf', [id, b]);
+        for (const h of [sy, sn, await read<Hex>(markets, marketsAbi, 'payoutOf', [id, b])]) if (h !== ZERO) ourHandles.add(h);
+      }
     }
-    const notMin: string[] = [];
-    let pubCount = 0;
+    const leaked: string[] = [];
+    let elsewhere = 0;
     for (const l of pub)
       for (const h of l.args.handlesList as Hex[]) {
-        pubCount++;
-        publicHandles.set(h, getAddress(l.args.caller));
-        if (getAddress(l.args.caller) !== markets || !minimumBits.has(h)) notMin.push(`${name(getAddress(l.args.caller))} made ${h.slice(0, 10)}… public (block ${l.blockNumber})`);
+        const caller = getAddress(l.args.caller);
+        if (ours.has(caller) || ourHandles.has(h) || grantsOf.has(h)) {
+          publicHandles.set(h, caller);
+          leaked.push(`${name(caller)} made ${h.slice(0, 10)}… public (block ${l.blockNumber})`);
+        } else elsewhere++;
       }
-    add('ACL grants', 'the only public values are "minimum met" bits', notMin.length ? 'FAIL' : 'OK', notMin.length ? notMin.slice(0, 5).join('; ') : `${pubCount} public grant(s), each a market's minimum bit`);
+    add('ACL grants', 'nothing is ever public: no AllowedForDecryption by our contracts or on any of our handles', leaked.length ? 'FAIL' : 'OK', leaked.length ? leaked.slice(0, 5).join('; ') + (leaked.length > 5 ? `; and ${leaked.length - 5} more` : '') : `${pub.length} AllowedForDecryption event(s) on the ACL, none by our contracts or on a handle of ours`);
+    if (elsewhere) add('ACL grants', 'public grants by other contracts on their own handles', 'INFO', `${elsewhere} handle(s), e.g. cUSDC unwrap amounts; none is a Cubra handle`);
 
     // Grants participants made themselves (sharing what they hold): reported per handle below as INFO.
     const parts = [...participants];
@@ -220,7 +250,8 @@ async function main() {
   // roles and the market's own bettors are cross-checked for anything passed on by someone else (`shared`: by
   // the value's own owner, their choice). Without logs, the address list is all there is.
   // Without logs, a user-owned value held by someone else may be the owner's own share or not: `unknown`.
-  const holders = async (h: Hex, allowedOwners: Address[], near: Address[], owner?: Address): Promise<{ others: string[]; shared: string[]; unknown: string[]; complete: boolean }> => {
+  const holders = async (h: Hex, allowedOwners: Address[], near: Address[], owner?: Address | Address[]): Promise<{ others: string[]; shared: string[]; unknown: string[]; complete: boolean }> => {
+    const owners = owner === undefined ? [] : Array.isArray(owner) ? owner : [owner];
     const others: string[] = [];
     const shared: string[] = [];
     const unknown: string[] = [];
@@ -228,8 +259,9 @@ async function main() {
     const classify = (a: Address) => {
       if (allowedOwners.includes(a) || seen.has(a)) return;
       seen.add(a);
-      if (owner && !logsOk) unknown.push(name(a));
-      else if (owner && sharedBy.get(h)?.get(a) === owner && !grantsOf.get(h)?.has(a)) shared.push(name(a));
+      const by = sharedBy.get(h)?.get(a);
+      if (owners.length && !logsOk) unknown.push(name(a));
+      else if (by && owners.includes(by) && !grantsOf.get(h)?.has(a)) shared.push(name(a));
       else others.push(name(a));
     };
     if (logsOk) for (const a of grantsOf.get(h) ?? []) classify(a);
@@ -239,8 +271,8 @@ async function main() {
     return { others, shared, unknown, complete: logsOk };
   };
   const scopeNote = (complete: boolean) => (complete ? 'nobody else (all grants scanned)' : `none of these ${everyone.length} addresses`);
-  const sharedNote = (shared: string[], unknown: string[] = []) =>
-    (shared.length ? `; shared by its owner with ${shared.join(', ')} (their choice)` : '') +
+  const sharedNote = (shared: string[], unknown: string[] = [], who = 'its owner') =>
+    (shared.length ? `; shared by ${who} with ${shared.join(', ')} (their choice)` : '') +
     (unknown.length ? `; also held by ${unknown.join(', ')}: without logs it can't be told whether the owner shared it (rerun with CUBRA_LOGS_RPC_URL)` : '');
   const userLevel = (own: boolean, r: { others: string[]; shared: string[]; unknown: string[] }): Level =>
     !own || r.others.length ? 'FAIL' : r.unknown.length ? 'WARN' : r.shared.length ? 'INFO' : 'OK';
@@ -254,9 +286,11 @@ async function main() {
     const sealed = await read<readonly Hex[]>(markets, marketsAbi, 'sealedHandles', [id]);
     const bettors = [...bettorsOf(id)];
     const stakeOf = new Map<Address, Hex[]>();
+    const claimers: Address[] = [];
     for (const b of bettors) {
-      const [sy, sn] = await read<readonly [Hex, Hex, boolean, boolean, boolean]>(markets, marketsAbi, 'positionOf', [id, b]);
+      const [sy, sn, claimed] = await read<readonly [Hex, Hex, boolean, boolean, boolean]>(markets, marketsAbi, 'positionOf', [id, b]);
       stakeOf.set(b, [sy, sn]);
+      if (claimed) claimers.push(b);
     }
     for (const [k, h] of sealed.entries()) {
       if (h === ZERO) continue;
@@ -266,10 +300,25 @@ async function main() {
       const sameAsOwnStake = others.length > 0 && others.every((o) => bettors.some((b) => name(b) === o && stakeOf.get(b)!.includes(h)));
       add(scope, sealedNames[k], others.length === 0 ? 'OK' : sameAsOwnStake ? 'WARN' : 'FAIL', others.length === 0 ? `decryptable by nobody: ${scopeNote(complete)}` : sameAsOwnStake ? `equals ${others.join(', ')}'s own stake handle (same-block edge case, L-02: reveals only their own stake)` : `granted to ${others.join(', ')}`);
     }
-    const minH = await read<Hex>(markets, marketsAbi, 'minimumCheckHandle', [id]);
-    if (state === MarketState.Open) add(scope, '"minimum met" bit', minH === ZERO ? 'OK' : 'FAIL', minH === ZERO ? 'not requested yet' : 'exists while betting is open');
-    else if (minH === ZERO) add(scope, '"minimum met" bit', 'FAIL', `missing in state ${stateName(state)}`);
-    else add(scope, '"minimum met" bit', (await isPublic(minH)) ? 'OK' : 'FAIL', (await isPublic(minH)) ? 'public, by design (the only public value)' : 'requested but not public');
+    // The sealed "minimum met" bit (H-02): computed by the first settleStep; then only the markets contract and
+    // each account that has claimed may decrypt it, and it is never public.
+    const minH = await read<Hex>(markets, marketsAbi, 'minimumMetHandle', [id]);
+    if (minH === ZERO)
+      add(scope, '"minimum met" bit', state === MarketState.Settling || state === MarketState.Settled ? 'FAIL' : 'OK', state === MarketState.Settling || state === MarketState.Settled ? `missing in state ${stateName(state)}` : 'not computed yet (the first settleStep does it)');
+    else {
+      // A claimer may pass the bit on themselves (their choice, like sharing their own stake): INFO, not FAIL.
+      const r = await holders(minH, [markets, ...claimers], bettors, claimers);
+      const cannot = [];
+      for (const b of claimers) if (!(await isAllowed(minH, b))) cannot.push(short(b));
+      add(
+        scope,
+        '"minimum met" bit',
+        r.others.length ? 'FAIL' : r.unknown.length || cannot.length ? 'WARN' : r.shared.length ? 'INFO' : 'OK',
+        r.others.length
+          ? `also held by ${r.others.join(', ')}`
+          : `sealed: the markets contract and ${claimers.length} claimer(s) only, never public${r.complete ? ' (all grants scanned)' : ''}${cannot.length ? `; claimers who can't read it: ${cannot.join(', ')}` : ''}${sharedNote(r.shared, r.unknown, 'a claimer')}`,
+      );
+    }
     for (const b of bettors) {
       const [sy, sn] = stakeOf.get(b)!;
       const payout = await read<Hex>(markets, marketsAbi, 'payoutOf', [id, b]);

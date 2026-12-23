@@ -5,15 +5,16 @@
 //   npm run keeper:once                     # one pass, then exit (exit code 1 if any step failed)
 //
 // Options: --interval <seconds>, --no-housekeeping, --verbose, and per-pass limits (challenger L-04):
-//   --max-tx <n> (default 100 local, 25 testnet), --max-decrypts <n> (20 / 5), --max-empty <n> (2 / 1: minimum
-//   checks of markets with no bets).
-// Order of work in a pass: settlement and claimFor for every position, finishing checks, housekeeping, then
-// checks of closed markets with bets (imported before community, more bettors first), then a few markets with no
-// bets. Views only (bettorCount / bettorsOf for who bet where): no eth_getLogs needed. See core.ts.
+//   --max-tx <n> (default 100 local, 25 testnet), --max-empty <n> (2 / 1: settlements of resolved markets with
+//   no bets).
+// Order of work in a pass: settlement of resolved markets with bets (imported first, more bettors first) and
+// claimFor for every position, housekeeping, then a few markets with no bets. Nothing is ever publicly decrypted
+// (H-02), so the keeper needs no relayer. Views only (bettorCount / bettorsOf for who bet where): no eth_getLogs
+// needed. See core.ts.
 //
 // Several keepers at once are HARMLESS by design: every step is guarded by the contract's state machine
-// (requestMinimumCheck only while Open, finalizeMinimumCheck only once for the stored handle, settleStep
-// advances a counter, finalize moves the state on), and each transaction is simulated before it is sent.
+// (settleStep advances a counter and stops at Settled, finalize moves the state on, claimFor does nothing on a
+// claimed position), and each transaction is simulated before it is sent.
 // A keeper that loses a race sees the new state, logs it at debug level and carries on; the worst case is
 // one reverted transaction's gas. What would NOT be harmless is two keepers sharing ONE key (nonce clashes),
 // so that is made IMPOSSIBLE on one machine: a lock file per chain and keeper address
@@ -25,7 +26,7 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatEther } from 'viem';
-import { getNetwork, loadAddresses, publicClientFor, roleAccount, sdkFor, walletClientFor, LOCAL_ROLES, runDirFor } from '../lib/network.ts';
+import { getNetwork, loadAddresses, publicClientFor, roleAccount, walletClientFor, LOCAL_ROLES, runDirFor } from '../lib/network.ts';
 import { makeLogger, reason, setLogLevel, sleep } from '../lib/tx.ts';
 import { Keeper } from './core.ts';
 
@@ -68,7 +69,6 @@ async function main() {
   const chainId = await publicClient.getChainId();
   if (chainId !== net.chainId) throw new Error(`RPC ${net.rpcUrl} is chain ${chainId}, expected ${net.chainId}`);
   takeLock(runDirFor(net), chainId, account.address); // per local port, or per real chain
-  const sdk = await sdkFor(net, publicClient, walletClient);
   const local = net.name === 'local';
   const num = (f: string, d: number) => {
     const v = Number(opt(f) ?? d);
@@ -78,12 +78,10 @@ async function main() {
   const keeper = new Keeper({
     markets: addrs.markets,
     sender: { publicClient, walletClient, account },
-    sdk,
     log,
     housekeeping: !flag('--no-housekeeping'),
     maxTxPerPass: num('--max-tx', local ? 100 : 25),
-    maxDecryptsPerPass: num('--max-decrypts', local ? 20 : 5),
-    maxEmptyChecksPerPass: num('--max-empty', local ? 2 : 1),
+    maxEmptySettlesPerPass: num('--max-empty', local ? 2 : 1),
   });
 
   const bal = await publicClient.getBalance({ address: account.address });
@@ -94,7 +92,6 @@ async function main() {
   if (flag('--once')) {
     const r = await keeper.pass();
     log.info(`pass done: ${r.markets} market(s), ${r.actions.length} action(s), ${r.errors.length} error(s)`);
-    sdk.terminate();
     process.exit(r.errors.length ? 1 : 0);
   }
 
@@ -106,10 +103,7 @@ async function main() {
     if (stopping) process.exit(0);
     stopping = true;
     log.info('stopping (at the end of this pass, or in 5 s at the latest)');
-    setTimeout(() => {
-      sdk.terminate();
-      process.exit(0);
-    }, 5000).unref();
+    setTimeout(() => process.exit(0), 5000).unref();
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
@@ -124,7 +118,6 @@ async function main() {
     }
     for (let t = 0; t < interval && !stopping; t += 250) await sleep(250);
   }
-  sdk.terminate();
   process.exit(0);
 }
 

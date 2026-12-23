@@ -30,9 +30,11 @@ It runs, in order:
    `contracts/exports/deployments.31337.json` (the stack warns if not), which is what the app reads.
 3. **Money**: USDCMock minted, shielded to cUSDC through the SDK, and deposited into the vault with one
    `confidentialTransferAndCall` (accounts below).
-4. **Markets**: the 25 curated imported markets (`markets/curated.json`, close times squeezed into the next
-   20 min to 14 days, order kept), 3 community markets, and 30 private demo bets on the first four imported
-   markets and the first community market (3 bettors per side, so the minimum is met; one public bet each).
+4. **Markets**: the curated imported markets (`markets/curated.json`, from Predict.fun; for now 4 from its
+   testnet, see [Market importer](#market-importer)): the earliest close moves to 20 min after start and the
+   others keep their real spacing, compressed so the last closes within 14 days. Then 3 community markets, and
+   30 private demo bets on the first four imported markets and the first community market (3 bettors per side,
+   so the minimum is met; one public bet each). Community ids follow the imported ones (`dev:warp -- --list`).
 5. **Keeper** (Hardhat #9), logging to `dev/.run/<port>/keeper.log`.
 6. **App** dev server on `127.0.0.1:5173` in its `local-node` mode, if `app/node_modules` exists. It uses the
    app's own `vite.config.ts` through `dev/vite.stack.config.mjs`, which only gives it a cache directory of its
@@ -64,13 +66,19 @@ a browser wallet with RPC `http://127.0.0.1:8545`, chain id 31337. They are wort
 
 ```bash
 npm run dev:warp -- --list               # markets, states, close times, chain time
-npm run dev:warp -- --close 0            # just past market 0's close; the keeper runs the minimum check
+npm run dev:warp -- --close 0            # just past market 0's close: it reads AwaitingOutcome at once (no transaction)
 npm run dev:warp -- --close-next         # just past the next open market's close
 npm run dev:warp -- 2h                   # any duration: 90, 15m, 2h, 3d
 npm run dev:resolve -- 0 yes             # imported: the oracle (#1) resolves; the keeper settles (5 calls) and claims
-npm run dev:resolve -- 25 no             # community: the creator (#8) proposes; after the window
+npm run dev:resolve -- 4 no              # community (first id after the imported ones): the creator (#8) proposes; after the window
 npm run dev:warp -- 16m                  #   (15 min locally) the keeper finalizes and settles
+npm run dev:resolve -- --all-closed yes  # every closed market still waiting, those without bets too
 ```
+
+Since H-02 every market is resolved and settled, whether or not the minimum (3 qualifying bettors per side) was
+met: nothing about it is public. If it wasn't met, the claims refund each exact stake. A market without bets
+also needs an outcome (`--all-closed`), or it voids 30 days after close. Past a community creator's deadline
+(`creatorDeadline()` after close), `dev:resolve` has the oracle decide it with `resolveOverdue`.
 
 The keeper then claims for every position (`claimFor`, winners and losers alike, challenger M-02; what this does
 and doesn't hide is in STATUS.md, "Known gaps"): payouts and refunds land in the bettors' vault balances without
@@ -85,17 +93,21 @@ npm run e2e     # on the dev:stack node if it's running (state restored afterwar
 ```
 
 Through the SDK's cleartext transport, the way the app does it: 6 bettors shield and deposit; hidden and public
-bets on both sides (one bettor on both sides, one over-balance bet that must move 0); close; minimum check with
-the KMS proof; oracle resolves; **two keepers race** for the check, the settlement and the claims (`claimFor` for
+bets on both sides (one bettor on both sides, one over-balance bet that must move 0); close by time alone (no
+transaction); oracle resolves; **two keepers race** for the settlement and the claims (`claimFor` for
 all 6 positions, exactly once each, crediting the owner, never the caller); every
 payout is checked against a BigInt reference (`q = ⌊(total − fee)·2²⁰ / winning⌋`, `payout = ⌊stake·q / 2²⁰⌋`,
 fee from `feeBps()`, 0 locally and on testnet); each
 bettor decrypts their own stake and payout and **fails** to decrypt anyone else's; ACL checks on every sealed
-handle. Plus a voided run (too few bettors; the keeper refunds everyone, each refund readable by its owner only), a
-community run (creator proposes, window passes, keeper finalizes, settles and claims, bond returned), the keeper's
-priorities and per-pass limits (a market with bets checked before 4 without; at most 4 tx and 1 no-bet check per
-pass), a bet in the creation block (reverts, L-02), withdrawals (including over-balance → 0, no revert) and
-reverts for every role violation. 100 checks; prints a pass/fail table; exit code 1 on any failure.
+handle; the sealed "minimum met" bit decrypts for each claimer and only for them (not the keeper, not the
+oracle). Plus a run where the minimum is **not met** (resolved and settled like any market; the claims refund each
+exact stake, with the same settlement transactions and the same claim events as the met run's payouts and
+losses), a community run (creator proposes, window passes, keeper finalizes, settles and claims, bond returned),
+the keeper's priorities and per-pass limits (a resolved market with bets settled before 4 without; at most 4 tx
+and 1 market without bets per pass), a keeper behind a proxy that refuses `eth_getLogs`, a bet in the creation
+block (reverts, L-02), withdrawals (including over-balance → 0, no revert), reverts for every role violation,
+and at the end **no AllowedForDecryption event on the ACL since block 0** (nothing was ever made public).
+116 checks; prints a pass/fail table; exit code 1 on any failure.
 
 - `--keep`: leave the run's markets and time on the dev:stack node (default: rolled back with `evm_revert`).
 - `--reuse`: run on a node dev:stack didn't start. Refused by default, so nobody else's node is touched
@@ -119,11 +131,15 @@ No key needed, no trust in us: it reads Zama's ACL contract and our contracts di
    account, handle)` event and each public grant an `AllowedForDecryption` event. The tool reads all of them
    whose caller is the markets or vault contract: each account must be one of our contracts or the account named
    by the same transaction's Bet, Claimed, Deposited or Withdrew event (so smart-contract wallets and relayers
-   pass too); the only public values must be minimum bits. This is independent of any address list and covers
+   pass too). A "minimum met" bit (`minimumMetHandle`) may go only to the markets contract or to the account a
+   Claimed event in the same transaction names. **Nothing may ever be public** (H-02): any `AllowedForDecryption`
+   by our contracts, or on any Cubra handle by anyone, is a FAIL (other contracts' public grants on their own
+   handles, such as cUSDC unwraps, are listed as INFO). This is independent of any address list and covers
    values no view exposes (divisor, remainder, counted flags).
-3. **Per market, from views.** Pools, bettor counters and multiplier: decryptable by nobody. Each bettor's stakes
-   and payout, each participant's vault balance: their owner, and nobody else. A value its owner shared
-   themselves is reported as INFO (their choice).
+3. **Per market, from views.** Pools, bettor counters and multiplier: decryptable by nobody. The "minimum met"
+   bit: the markets contract and the accounts that have claimed, nobody else, never public (0 until the first
+   settleStep). Each bettor's stakes and payout, each participant's vault balance: their owner, and nobody else. A
+   value its owner (or, for the minimum bit, a claimer) shared themselves is reported as INFO (their choice).
 
 Bettors come from the views `bettorCount` / `bettorsOf` (every market, no logs needed); depositors who never bet
 from Deposited events. **Without logs** (the public BSC testnet RPC refuses `eth_getLogs`) parts 1 and 3 still run
@@ -143,25 +159,26 @@ npm run keeper:once                       # one pass; exit code 1 if a step fail
 npm run keeper -- --network bscTestnet    # BSC testnet, every 15 s
 ```
 
-Per market, by state (chain time): Open past close → `requestMinimumCheck`; CheckRequested → public decryption of
-`minimumCheckHandle` with Zama's KMS proof → `finalizeMinimumCheck`; Resolved/Settling → `settleStep(id,
-settleStepsPerTx())` until Settled (13 steps per call now, re-read every pass; 5 calls, 6 with a fee); Settled
-or Voided → `claimFor(id, account)` for every position not yet claimed, in the same pass (M-02); housekeeping:
-an unchallenged community proposal past its window, or any market past `deadlines().voidableAfter` (resolution
-or settlement timeout) → `finalize`. It holds no decryption rights and never reads anything in clear except the
-public minimum bit.
+Per market, by state (chain time): Resolved/Settling → `settleStep(id, settleStepsPerTx())` until Settled (13
+steps per call now, re-read every pass; 5 calls, 6 with a fee), for **every** resolved market, minimum met or not;
+Settled or Voided → `claimFor(id, account)` for every position not yet claimed, in the same pass (M-02; an unmet
+market's claims are its refunds); housekeeping: an unchallenged community proposal past its window, or any market
+past `deadlines().voidableAfter` (resolution or settlement timeout) → `finalize`. Closing needs no transaction and
+the outcome is the oracle's or the creator's, so Open and AwaitingOutcome markets need nothing from the keeper.
+Nothing is ever publicly decrypted (H-02): the keeper uses no relayer, holds no decryption rights and never reads
+anything in clear.
 
-**Priorities and budget** (L-04: anyone can create markets, so spam must not crowd out real work): settlement and
-claims first, then finishing checks, housekeeping, checks of closed markets with bets (imported before community,
-more bettors first), and last the markets with no bets, a few per pass (their check voids them and returns a
-community creator's bond). Per pass at most `--max-tx` transactions (100 locally, 25 on testnet),
-`--max-decrypts` public decryptions (20 / 5) and `--max-empty` no-bet checks (2 / 1); the rest waits for the next
-pass. Who bet where comes from the views `bettorCount(id)` and `bettorsOf(id, offset, limit)` (paged), so the
+**Priorities and budget** (L-04: anyone can create markets, so spam must not crowd out real work): settlement of
+resolved markets with bets and their claims first (imported before community, more bettors first), then
+housekeeping, and last the resolved markets with no bets, a few per pass (nobody is owed anything there). Per
+pass at most `--max-tx` transactions (100 locally, 25 on testnet) and `--max-empty` markets without bets (2 / 1);
+the rest waits for the next pass. Who bet where comes from the views `bettorCount(id)` and `bettorsOf(id, offset, limit)` (paged), so the
 keeper reads **no logs at all** and runs as is on the public BSC testnet RPC (the e2e proves it through a proxy
 that refuses `eth_getLogs`). Other options: `--interval <s>`, `--no-housekeeping`, `--verbose`.
 
 **Several keepers at once are harmless** (any number, different keys): every step is guarded by the contract's
-state machine and simulated before sending, so a keeper that loses a race sees the new state, logs it at debug
+state machine (`settleStep` moves a counter and stops at Settled, `finalize` moves the state, `claimFor` does
+nothing on a claimed position) and simulated before sending, so a keeper that loses a race sees the new state, logs it at debug
 level and moves on. The worst case is one reverted transaction's gas. **Two keepers with the same key are
 impossible on one machine**: a lock file (`dev/.run/<port>/keeper-<address>.lock`, on testnet
 `dev/.run/chain-97/`) makes the second one
@@ -172,19 +189,47 @@ key; the file path is checked) or `CUBRA_KEEPER_PRIVATE_KEY`. Keys are never log
 
 ## Market importer
 
+Imported markets mirror public [Predict.fun](https://dev.predict.fun) markets (BNB Chain). Cubra is not affiliated
+with Predict.fun.
+
 ```bash
-npm run markets:fetch                     # 19 cached GETs to Polymarket's public Gamma API (markets/.cache/)
+npm run markets:fetch                     # Predict.fun API → markets/.cache/predict-<env>/ (raw responses, git-ignored)
+npm run markets:candidates [-- --draft]   # live Yes/No markets ending in the window, by category (from the cache)
 npm run markets:curate                    # markets/selection.json + cache → curated.json + curated.md
 npm run markets:create                    # create them on the local node (admin #0); skips existing ones
 npm run markets:create -- --network bscTestnet --dry-run
 ```
 
-`markets/selection.json` is the hand-picked list (question in Cubra's words, category, close time, what decides
-it). Close times are set **before** the event that decides the outcome (sealed pari-mutuel pools); markets
-decided "any moment" are flagged ⚠ in `curated.md`. Each market's resolution text is
-`"<what decides it>. Source: <polymarket url>"`. Cubra is not affiliated with Polymarket: no logos, no branding,
-no copied descriptions. Creating on a real network needs `--yes`, an admin key (`CUBRA_ADMIN_KEY_FILE`, outside
-the repo) and the coordinator's go-ahead.
+**Which API.** Mainnet (`https://api.predict.fun`) needs an API key in every request; testnet
+(`https://api-testnet.predict.fun`) needs none. The key is read from `PREDICT_API_KEY` in the environment only
+(never from a file in the repo) and sent only as the `x-api-key` header: it never goes into a URL, the cache or a
+log. Choose with `--api mainnet|testnet|<https origin>` or `PREDICT_API_URL`; the default is mainnet when a key is
+set, else testnet. Behind the sandbox proxy, add `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
+
+**Requests.** `markets:fetch` pages through `GET /v1/categories?status=OPEN` (`first`/`after`/`cursor`, 100 per
+page, up to `--max-pages`, default 60) for discovery, then for each id in `selection.json` reads
+`GET /v1/markets/{id}` (status and outcomes) and `GET /v1/categories/{slug}` (its dates: a market has none of its
+own; its event has `startsAt` and `endsAt`). Cached responses are reused unless `--refresh`; requests are spaced
+300 ms apart (documented limit 240 to 250 a minute), and a 429 waits out `RateLimit-Reset`.
+
+**Curation.** `markets/selection.json` is the hand-picked list: `api` (whose ids they are), and per market the
+Predict.fun market id, Cubra category, the question in Cubra's words, the close time and what decides it.
+`markets:curate` keeps a market only if it is a plain Yes/No market (first outcome "Yes", second "No"), live on
+Predict.fun, not test data, and Cubra's close is in the future, inside the demo window, no later than the event's
+end and before its scheduled start (kick-off). Close times are set **before** the event that decides the outcome
+(sealed pari-mutuel pools); markets that can be decided on any day are flagged ⚠ in `curated.md`. Each market's
+resolution text is `"<what decides it>. Source: <link>"`, where the link is the public market page on mainnet
+(`https://predict.fun/market/<event slug>`, override with `PREDICT_WEB_MARKET_URL`; not checkable from the build
+workspace) and the market's API URL on testnet. `curated.json` also keeps `sourceApi`, the API URL where the result
+can be read. No logos, images, prices or copied descriptions.
+
+**Today's list** comes from the testnet, which has almost nothing real in the window (`curated.md` says what it
+had): 4 A-League markets, far short of the 20 to 30 we want. With the mainnet key: `markets:fetch`, then
+`markets:candidates -- --draft` (writes `.cache/predict-mainnet/selection.draft.json`), reword and pick into
+`selection.json` with `"api": "mainnet"`, `markets:fetch` again for the picked ids, then `markets:curate`.
+
+Creating on a real network needs `--yes`, an admin key (`CUBRA_ADMIN_KEY_FILE`, outside the repo) and the
+coordinator's go-ahead.
 
 ## Configuration
 
@@ -199,7 +244,10 @@ the repo) and the coordinator's go-ahead.
 | `CUBRA_LOGS_RPC_URL` | verify:acl | RPC for `eth_getLogs` only (the public BSC testnet RPC refuses them) |
 | `CUBRA_FROM_BLOCK` | verify:acl | first block to read events from (the deployment block); or `--from-block` |
 | `CUBRA_LOG_LEVEL` | all | `debug`, `info` (default), `warn`, `error` |
-| `NODE_USE_ENV_PROXY=1` | testnet, Gamma API | let Node's fetch use the sandbox proxy (with `NODE_EXTRA_CA_CERTS`) |
+| `PREDICT_API_KEY` | markets:fetch | Predict.fun mainnet API key (`x-api-key`); environment only, never a file in the repo |
+| `PREDICT_API_URL` | markets:* | `mainnet`, `testnet` or an https origin; or `--api` (default: mainnet with a key, else testnet) |
+| `PREDICT_WEB_MARKET_URL` | markets:curate | public market link template (default `https://predict.fun/market/{slug}`; `{id}` also works) |
+| `NODE_USE_ENV_PROXY=1` | testnet RPC, Predict.fun API | let Node's fetch use the sandbox proxy (with `NODE_EXTRA_CA_CERTS`) |
 
 Addresses come from one file: locally `dev/.run/<port>/deployments.31337.json`, then
 `contracts/exports/deployments.31337.json`; on testnet `contracts/exports/deployments.97.json` (not there yet).

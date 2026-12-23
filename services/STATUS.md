@@ -1,9 +1,10 @@
 # Services status
 
 > Kept up to date by the backend agent. Other agents: read this to run the local stack.
-> Last update: Dec 22, 2026, 20:55 UTC. Phase 1 services done and checked on the local node, against the
-> contracts with the challenger fixes (one-time vault binding, claimFor, settlement timeout, L-02 betting rule,
-> bettorCount / bettorsOf views). The keeper needs no eth_getLogs any more.
+> Last update: Dec 23, 2026, 08:20 UTC. **Wired to the H-02 contracts** (exports of Dec 23 07:50): the minimum
+> rule is sealed, nothing is ever public, every market is resolved and settled, and unmet markets refund through
+> the claims. Imported markets now come from **Predict.fun** (today 4 from its testnet, see "Imported markets").
+> Checked on the local node against those exports: typecheck, check:abi, e2e 116/116, verify:acl VERIFIED.
 > Testnet: config ready, nothing deployed or run there (no contracts on chain 97 yet, no keys).
 
 ## Run it (frontend and UI critic: this is all you need)
@@ -11,7 +12,7 @@
 ```bash
 cd contracts && npm install           # once
 cd ../services && npm install         # once
-npm run dev:stack -- --detach         # node 8545 + deploy + funds + 28 markets + demo bets + keeper + app 5173
+npm run dev:stack -- --detach         # node 8545 + deploy + funds + 7 markets + demo bets + keeper + app 5173
 npm run dev:stop                      # stops app, keeper, node (SIGTERM, then SIGKILL after 6 s); checks the port is free
 # 8545 taken by someone else? add `-- --port 8547` to every npm command (npm run dev:stack -- --port 8547 --detach)
 # npm run dev:stop -- --port 8547 stops that one; npm run dev:stop -- --all stops every stack recorded here
@@ -26,45 +27,61 @@ Run state is per port (challenger L-07): logs, the deployment record, `stack.jso
 cache of the stack on port N are in `services/dev/.run/<N>/`, so stacks on 8545 and 8547 run side by side
 without touching each other's files (tested).
 
-Moving a market along for a demo: `npm run dev:warp -- --close 0` → keeper checks the minimum within 2 s →
-`npm run dev:resolve -- 0 yes` → keeper settles (5 calls) and **claims for every bettor in the same pass**
-(`claimFor`, M-02): payouts are in the bettors' vault balances, nobody needs to press "claim". Community:
-`npm run dev:resolve -- 25 no`, then `npm run dev:warp -- 16m`. Full reference: [`README.md`](README.md).
+Moving a market along for a demo: `npm run dev:warp -- --close 0` (it reads AwaitingOutcome at once, no
+transaction) → `npm run dev:resolve -- 0 yes` → keeper settles (5 calls) and **claims for every bettor in the same
+pass** (`claimFor`, M-02): payouts, or refunds if the minimum wasn't met, are in the bettors' vault balances,
+nobody needs to press "claim". Community: `npm run dev:resolve -- 4 no`, then `npm run dev:warp -- 16m`.
+Everything closed at once: `npm run dev:warp -- 2d && npm run dev:resolve -- --all-closed yes` (markets without
+bets need an outcome too; a community market past its creator's deadline is decided by the oracle with
+`resolveOverdue`). Full reference: [`README.md`](README.md).
 
-What the seeded chain looks like: markets #0–#24 imported (curated list; #0–#3 close 20 min after start,
-the rest spread over 14 days), #25–#27 community (creator #8). #0–#3 and #25 have 6 demo bets each (3 per side,
-hidden except one public). Bettors #2–#7: 1,000 cUSDC in the vault, 4,000 cUSDC and 5,000 USDC in the wallet.
-#10: cUSDC but no deposit yet (first-deposit flow).
+What the seeded chain looks like (Dec 23 list): markets #0–#3 imported (Predict.fun testnet, 4 A-League markets;
+#0 closes 20 min after start, #1–#3 23 hours later, as in real life), #4–#6 community (creator #8; close in
+2 h, 26 h, 3 days). #0–#4 have 6 demo bets each (3 per side, hidden except one public, so the minimum is met).
+The ids move with the length of the imported list: `npm run dev:warp -- --list` shows them. Bettors #2–#7: 1,000
+cUSDC in the vault, 4,000 cUSDC and 5,000 USDC in the wallet. #10: cUSDC but no deposit yet (first-deposit flow).
 
-**For the app:** after settlement or a void, `positionOf(id, me).claimed` is already true (the keeper claimed);
-show "paid to your vault balance", not a claim button, and read the amount with `payoutOf`. A bet in the block a
-market was created in reverts `CubraTooEarly` (L-02); a simulation (`eth_call` on `latest`) right after creating
-a market sees that block too, so wait for the next block before a creator's first bet.
+**For the app (H-02):**
+- State numbers changed: Open 0, Voided 1, AwaitingOutcome 2, Proposed 3, Challenged 4, Resolved 5, Settling 6,
+  Settled 7. A market past `closeTime` reads AwaitingOutcome from `getMarket` with no transaction.
+- There is no "minimum not met" or "checking" state any more. Voided now means a timeout only.
+- After settlement, `positionOf(id, me).claimed` is already true (the keeper claimed). Show "paid to your vault
+  balance", not a claim button, and read the amount with `payoutOf`. If the minimum wasn't met, that amount is
+  the exact stake: decrypt `minimumMetHandle(id)` (user decryption, contract = markets; only claimers can) to
+  say "refunded: the minimum wasn't met". Before the claim nobody can know, the bettor included.
+- A bet in the block a market was created in reverts `CubraTooEarly` (L-02). A simulation (`eth_call` on
+  `latest`) right after creating a market sees that block too, so wait for the next block before a creator's
+  first bet.
 
 ## What works (run, with results)
 
-| Piece | Command | Checked (Dec 22, local node, final contracts) |
+| Piece | Command | Checked (Dec 23, local node, H-02 contracts) |
 |---|---|---|
-| Local stack | `npm run dev:stack [-- --detach]` | Node, deploy (vault bound to CubraMarkets by the Ignition module's `bindMarkets`), 9 accounts funded, 25 + 3 markets, 30 demo bets, keeper, app 200 on 5173 (index and `/zama/encrypt.worker.js`). A second stack on 8547 (`--no-app`) ran at the same time with its own run dir and keeper lock. `dev:stop --all` stopped both; ports free, no lock or record left |
-| Demo drive | `dev:warp`, `dev:resolve` | 2-day warp closed 14 markets: the 5 with bets (#0–#3, #25) were checked first, then the 9 without bets 2 per pass (voided). #0 and #1 resolved → settled (5 calls each) → 6 `claimFor` each in the same pass, bettors listed with `bettorsOf` |
-| E2E lifecycle | `npm run e2e` | **106/106 checks pass**: on a node of its own (25 s, cold start included) and on the running dev:stack node with its keeper racing (14 s, state restored afterwards). Includes a keeper that reaches the chain only through a proxy refusing `eth_getLogs`: it checked, settled and made all 6 claimFor, and asked for logs 0 times |
-| ACL check | `npm run verify:acl` | **VERIFIED, 221 OK** across 28 markets after the demo drive: vault bound to CubraMarkets, owner and pendingOwner 0x0, one MarketsBound; 543 ACL grants by our contracts scanned, all to our contracts or the account the transaction acted for; 14 public values, each a minimum bit. Without logs (a proxy that refuses `eth_getLogs`, like the public BSC RPC): 218 OK and 1 PARTIAL (the ACL-grant scan), every bettor still found through `bettorsOf`; exit 2 |
-| Keeper | `npm run keeper`, `keeper:once` | Minimum check with proof, settlement, claimFor for every position of settled and voided markets, community finalize, timeout voids; priorities and per-pass limits (e2e group "keeper budget"); views only (e2e group "no-logs keeper"; `keeper:once` through the no-logs proxy: no warning, 0 errors); same-key lock refuses a second keeper on the same port; stops within 5 s of a signal |
-| ABI drift | `npm run check:abi` | All 107 fragments in `lib/abi.ts` match `contracts/exports/abi` (exports of 20:47; no setMarket or MarketAuthorized left) |
-| Importer | `markets:fetch`, `markets:curate`, `markets:create` | 25 markets (`markets/curated.md`), created locally by the stack; reruns skip existing ones |
+| Local stack | `npm run dev:stack [-- --detach]` | Node, deploy (vault bound by the Ignition module's `bindMarkets`), 9 accounts funded, **4 imported (Predict.fun testnet list) + 3 community markets, 30 demo bets on #0–#4**, keeper, app 200 on 5173; `dev:stop` left the ports free, no lock or record. (Dec 22: two stacks on 8545 and 8547 side by side, `dev:stop --all` stopped both) |
+| Demo drive | `dev:warp`, `dev:resolve` | 2-day warp closed 6 markets; `dev:resolve -- --all-closed yes` resolved #0–#3 (oracle) and #4–#5 (creator deadline passed: oracle `resolveOverdue`, #5 has no bets); within seconds the keeper settled all 6 and made 30 `claimFor` (6 per market with bets) |
+| E2E lifecycle | `npm run e2e` | **116/116 checks pass**: on a node of its own on 8547 (26 s, cold start included) and on the running dev:stack node with its keeper racing (14 s, state restored afterwards). See below |
+| ACL check | `npm run verify:acl` | **VERIFIED, 138 OK, 0 FAIL** across the 7 stack markets after the drive: 597 ACL grants by our contracts scanned (410 to our contracts, 151 to the account the transaction acted for, the rest "minimum met" bits each to the contract or the claiming account); **0 AllowedForDecryption events**; each settled market's minimum bit held by the contract and its claimers only. Negative tests: a claimer sharing the bit with another account → INFO (their choice); a claimer making it public → FAILED, exit 1 (with logs: 2 FAIL; without logs, through a proxy refusing `eth_getLogs`: still caught, 1 FAIL + 1 PARTIAL) |
+| Keeper | `npm run keeper`, `keeper:once` | Settlement of every resolved market, claimFor for every position of settled and voided markets, community finalize, timeout voids; no relayer or SDK any more; priorities and per-pass limits (e2e group "keeper budget"); views only (e2e group "no-logs keeper"; `keeper:once` through the no-logs proxy: 0 errors); same-key lock; stops within 5 s of a signal |
+| ABI drift | `npm run check:abi` | All 102 fragments in `lib/abi.ts` match `contracts/exports/abi` (exports of Dec 23 07:50; `minimumMetHandle`, `resolveOverdue` in, the minimum-check functions and events out) |
+| Importer | `markets:fetch`, `markets:candidates`, `markets:curate`, `markets:create` | Predict.fun testnet: 48 pages of `/v1/categories` (4,800 open events) + 4 `/v1/markets/{id}` + 2 `/v1/categories/{slug}`, cached; candidates lists 6 real live Yes/No markets in the window (+39 test fixtures); curate keeps the 4 picked; the stack created them and bet on them. Mainnet: refuses to start without `PREDICT_API_KEY`; with a wrong key, a clear 401 |
 | Typecheck | `npm run typecheck` | clean |
 
 What the e2e proves, in short: deposits through one `confidentialTransferAndCall`; hidden and public bets; a bet
 in the creation block reverts (L-02); an over-balance bet moves 0 with the same FHE operations and events as a
-funded one; the minimum bit is the only public value; pools, counters and multiplier are decryptable by nobody
-(ACL, 13 addresses, at each stage); two racing keepers settle and **claim for all 6 positions, winners and losers
-alike, exactly once each** (6 Claimed events), crediting the owner and never the caller; in a voided market the
-keeper refunds all 5 positions; each bettor decrypts their own stake, payout and refund and fails on anyone
-else's (and so does the keeper); payouts equal the BigInt reference to the micro-cUSDC and never exceed the pool;
-community bonds come back; a market with bets is checked before 4 older markets without bets, and per-pass limits
-hold (4 tx, 1 no-bet check); `bettorsOf` lists a market's 6 bettors once each in first-bet order, and a keeper
-without logs claims all of them; a bettor's own claim after the keeper's, claimFor without a position, non-oracle
-resolution, betting after close and foreign encrypted inputs revert.
+funded one; a market closes by time alone and keepers have nothing to do until the outcome; pools, counters and
+multiplier are decryptable by nobody (ACL, 13 addresses, at each stage); two racing keepers settle and **claim for
+all 6 positions, winners and losers alike, exactly once each**, crediting the owner and never the caller; payouts
+equal the BigInt reference to the micro-cUSDC and never exceed the pool. **H-02:** the "minimum met" bit is 0
+before settlement, then each claimer decrypts it (true / false) and nobody else can (not the keeper, not the
+oracle; ACL: the markets contract and the claimers only, never public). A market that misses the minimum is
+resolved and settled like any other, and the claims refund each exact stake (0.5 cUSDC below the minimum
+included), with **the same 5 settlement transactions and the same events** as the met market, and refund claims
+with the same events as a winner's payout and a loser's 0. Community bonds come back; the oracle can't take over
+a community market before the creator's deadline; a resolved market with bets is settled before 4 without, and
+per-pass limits hold (4 tx, 1 market without bets); a keeper without logs settles and claims through `bettorsOf`
+and can't decrypt the payouts or the minimum bit; own claims after the keeper's, claimFor without a position,
+non-oracle resolution, resolving twice, betting after close and foreign encrypted inputs revert; and **the ACL
+emitted no AllowedForDecryption event since block 0**.
 
 ## verify:acl: what it proves now (challenger M-04)
 
@@ -74,15 +91,20 @@ vault contract, and checks each one: the account must be one of our contracts, o
 transaction's Bet, Claimed (also from claimFor), Deposited or Withdrew event names (which also holds for
 smart-contract wallets and relayers). Since only an allowed account can grant a value, and our contracts are where
 every value starts, this covers the pools, counters, multiplier, divisor, remainder and counted flags too,
-including values no view exposes. The only public values must be minimum bits. Per market and participant it then
-checks the sealed handles, the stakes, payouts and vault balances from views; every bettor of every market comes
-from `bettorCount` / `bettorsOf` (no logs needed), depositors who never bet from Deposited events. A value its owner shared themselves
-is INFO (their choice). The vault check reads `vault.markets()` (must be the deployed CubraMarkets), `owner()` and
+including values no view exposes. The sealed "minimum met" bit is held to a stricter rule: only the markets
+contract, or the account a Claimed event in the same transaction names. **Nothing may ever be public (H-02):** any
+`AllowedForDecryption` by our contracts, or on any Cubra handle by anyone, is a FAIL (other contracts' public
+grants on their own handles, such as cUSDC unwraps on the shared testnet ACL, are listed as INFO). Per market and
+participant it then checks the sealed handles, the "minimum met" bit (the contract and the accounts that have
+claimed, nobody else, never public), the stakes, payouts and vault balances from views; every bettor of every market comes
+from `bettorCount` / `bettorsOf` (no logs needed), depositors who never bet from Deposited events. A value its
+owner shared themselves (or, for the minimum bit, a claimer) is INFO (their choice). The vault check reads `vault.markets()` (must be the deployed CubraMarkets), `owner()` and
 `pendingOwner()` (must be 0x0), the absence of a setter, and with logs the single MarketsBound event; no logs
 needed for the binding itself.
 
 Without logs (the public BSC testnet RPC refuses `eth_getLogs`): the binding is still fully checked; every bettor's
-stakes, payouts and balance are still checked (bettors come from the views); only the scan of the ACL's own events
+stakes, payouts, balance and every market's minimum bit are still checked, public or not through
+`isAllowedForDecryption` (bettors come from the views); only the scan of the ACL's own events
 is PARTIAL (they have no view), so other holders are looked for among the roles, all bettors and `--accounts`, and
 the tool lists those addresses; exit code 2. `CUBRA_LOGS_RPC_URL=<any RPC that serves logs>` makes it complete again
 (tested through the no-logs proxy). `--from-block <deployment block>` keeps the scan short on testnet.
@@ -90,27 +112,29 @@ the tool lists those addresses; exit code 2. `CUBRA_LOGS_RPC_URL=<any RPC that s
 ## Keeper: priorities and budget (challenger L-04)
 
 Anyone can create community markets, so a pass does what moves money first, within limits:
-1. settlement (well inside the 30-day settlement timeout), then claimFor for every position of settled and voided
-   markets, in the same pass; 2. finishing requested checks; 3. housekeeping (finalize unchallenged proposals,
-   timeout voids once `deadlines().voidableAfter` has passed, including Resolved/Settling); 4. minimum checks of
-   closed markets with bets (imported before community, more bettors first); 5. closed markets with no bets, at
-   most 2 per pass locally, 1 on testnet.
+1. settlement of resolved markets with bets (well inside the 30-day settlement timeout; imported before community,
+   more bettors first), then claimFor for every position of settled and voided markets, in the same pass;
+2. housekeeping (finalize unchallenged proposals, timeout voids once `deadlines().voidableAfter` has passed,
+   including Resolved/Settling); 3. resolved markets with no bets, at most 2 per pass locally, 1 on testnet.
 
-Per pass: at most 100 tx and 20 public decryptions locally, 25 and 5 on testnet (`--max-tx`, `--max-decrypts`,
-`--max-empty`). Deferred work is logged and done in later passes. Bet counts and the positions to claim come from
-the views `bettorCount(id)` and `bettorsOf(id, offset, limit)` (paged, 200 at a time), so the keeper reads no
-logs at all and runs as is on the public BSC testnet RPC (tested through a proxy that refuses `eth_getLogs`);
-`settleStepsPerTx()` is re-read every pass.
+There is no minimum-check step any more (H-02): closing needs no transaction, every resolved market is settled,
+met or not, and nothing is publicly decrypted, so the keeper has no relayer, no SDK and no `--max-decrypts`.
+Markets without bets still need an outcome from the oracle or their creator; otherwise they void 30 days after
+close (housekeeping). Per pass: at most 100 tx locally, 25 on testnet (`--max-tx`, `--max-empty`). Deferred work
+is logged and done in later passes. Bet counts and the positions to claim come from the views `bettorCount(id)` and
+`bettorsOf(id, offset, limit)` (paged, 200 at a time), so the keeper reads no logs at all and runs as is on the
+public BSC testnet RPC (tested through a proxy that refuses `eth_getLogs`); `settleStepsPerTx()` is re-read every
+pass.
 
 ## Keeper races: harmless by design, same-key clashes impossible
 
 - **Any number of keepers with different keys: harmless.** The contract's state machine guards every step
-  (`requestMinimumCheck` only while Open, `finalizeMinimumCheck` once for the stored handle, `settleStep` moves
-  a counter, `finalize` moves the state, `claimFor` does nothing on a claimed position), and the keeper
+  (`settleStep` moves a counter and stops at Settled, `finalize` moves the state, `claimFor` does nothing on a
+  claimed position), and the keeper
   simulates before sending. A keeper that loses a race re-reads the state, logs at debug level and carries on:
   no error, no double effect; at worst one reverted transaction's gas. **Tested**: the e2e runs two keepers
-  concurrently on purpose (check: done once, 0 errors; settlement: 64/64, 0 errors; claims: 6 Claimed events for
-  6 positions), while the dev:stack keeper races both.
+  concurrently on purpose (settlement: 64/64, 0 errors; claims: 6 Claimed events for 6 positions), while the
+  dev:stack keeper races both.
 - **Two keepers with the same key: impossible on one machine.** They would clash on nonces, so the keeper takes
   a lock file `services/dev/.run/<port>/keeper-<address>.lock` (testnet: `dev/.run/chain-97/`) and a second one
   refuses to start (tested). The e2e's keepers use their own accounts (#12, #13), never the stack's #9.
@@ -126,11 +150,32 @@ never deployed to or rolled back without `--reuse`. If 8545 is taken, `npm run d
 same `--port` on dev:warp, dev:resolve, dev:stop, e2e, verify:acl, keeper) runs everything on another port;
 deploys go there through `CUBRA_LOCAL_RPC_URL`.
 
+## Imported markets (Predict.fun)
+
+Source: Predict.fun's REST API (`markets/predict.ts`). Mainnet needs an API key (`PREDICT_API_KEY`, environment
+only, sent as `x-api-key`, never written anywhere); testnet needs none. Without a key the importer uses testnet.
+
+**The testnet is not usable for the demo list.** On Dec 23 it listed 4,800 open events, but they are mostly short
+sports fixtures, recurring up/down rounds and QA fixtures, and many general events still show as open after
+their end date (stale). In the window (Dec 27 to Mar 1) it had 6 live Yes/No markets from real events, all
+A-League matches on Dec 27 and 28, plus 39 that are test data (a "Fed Chair (v2)" copy with placeholder
+candidates, QA fixtures). Today's `markets/curated.md` therefore has **4 markets, all Sports**, far short of the 20
+to 30 across niches. Note: #0 closes Dec 27 08:00 UTC in real time, so on BSC testnet it is useful only if we
+deploy before then; `markets:create` skips markets that close too soon.
+
+**Ready for the mainnet key:** `PREDICT_API_KEY=... npm run markets:fetch`, `npm run markets:candidates -- --draft`,
+reword and pick into `selection.json` with `"api": "mainnet"`, `markets:fetch` again, `markets:curate`. The public
+link format `https://predict.fun/market/<event slug>` could not be checked (predict.fun is not reachable from this
+workspace): open one link before going live, or set `PREDICT_WEB_MARKET_URL`. Each market also stores
+`sourceApi` (`/v1/markets/{id}`), where the result can be read (`status`, `resolution`, each outcome's `WON`/`LOST`):
+the natural input for an automatic resolver.
+
 ## Known gaps
 
 - **Nothing run on BSC testnet.** The keeper, importer and ACL check have a `bscTestnet` config (SDK `bscTestnet`
   preset, `node()` relayer), but there's no `contracts/exports/deployments.97.json` and no keys yet; they stop
-  with a clear message. Public decryption with a real KMS proof is untested until our contracts are on testnet.
+  with a clear message. The keeper needs no relayer any more; user decryption through the real relayer (the
+  app's stakes, payouts and minimum bit) is untested here until our contracts are on testnet.
 - **verify:acl's grant scan needs logs** (the ACL's events have no view): on the public BSC testnet RPC it reports
   PARTIAL until `CUBRA_LOGS_RPC_URL` points at an RPC that serves logs.
 - **Claim timing:** the keeper claims in the pass that settles, but a winner can still claim before the keeper
@@ -138,9 +183,14 @@ deploys go there through `CUBRA_LOCAL_RPC_URL`.
   Settling and claiming in one keeper pass keeps the window to seconds.
 - **Gas equality of failed amounts is only shown locally as far as the mock allows.** The cleartext mock stores
   each result's plaintext, so locally a zero result costs 19,900 gas less; the e2e checks the gap is exactly
-  that (and the event sequence identical). Equal gas on testnet is for the challenger to measure.
+  that (and the event sequence identical). The same goes for met and unmet markets (H-02): the e2e shows equal
+  settlement and claim event shapes; equal gas on testnet is for the challenger to measure.
+- **Markets without bets cost a settlement** (5 transactions) once someone resolves them; the keeper does at most
+  2 per pass locally, 1 on testnet. Unresolved, they void by themselves 30 days after close; nobody is owed
+  anything either way.
 - **"Any moment" imported markets** (⚠ in `markets/curated.md`) can be bet after the fact while betting is still
-  open. Mitigation is a contract or policy decision.
+  open. Mitigation is a contract or policy decision. (Today's 4 testnet markets are scheduled matches, none ⚠.)
+- **Imported list is a placeholder** until the Predict.fun mainnet key is in (see "Imported markets").
 - **Same-key lock per port:** a keeper reaching the same local chain through a different URL (a proxy on another
   port) isn't stopped by the lock; it then only risks nonce errors, retried next pass.
 - Phase 2 relayer: not in this run.

@@ -1,189 +1,35 @@
 {
-  "about": "Hand-picked imported markets for Cubra (reviewed Dec 21, 2026 from Polymarket's public Gamma API). `npm run markets:curate` checks each id against the local cache and writes curated.json and curated.md. Cubra closes betting BEFORE the moment that decides the outcome (pools are pari-mutuel: betting after the answer is known would be free money), so `close` is usually earlier than Polymarket's own end date. Edit this file, not curated.json.",
+  "about": "Hand-picked imported markets for Cubra, from Predict.fun. `api` says which Predict.fun API the ids belong to (ids differ between testnet and mainnet). `npm run markets:fetch` caches each market and its event; `npm run markets:curate` checks them and writes curated.json and curated.md. Cubra closes betting BEFORE the moment that decides the outcome (pools are pari-mutuel: betting after the answer is known would be free money), so `close` is usually earlier than Predict.fun's own end date. Reviewed Dec 23, 2026 against the testnet API, which had only two real events (A-League matches) with live Yes/No markets in the demo window (see curated.md). Replace with a mainnet selection once the API key is in. Edit this file, not curated.json.",
+  "api": "testnet",
+  "reviewed": "2026-12-23",
   "markets": [
     {
-      "id": "7729422",
-      "category": "Crypto",
-      "question": "Will Bitcoin reach $50,000 in December 2026?",
-      "close": "2026-12-29T12:00:00Z",
-      "decidedBy": "Binance BTC/USDT one-minute highs through Dec 31 (ET)",
-      "risk": "Can be decided on any day in December; closes early to limit betting after the fact"
-    },
-    {
-      "id": "690683",
-      "category": "Crypto",
-      "question": "Will Variational launch a token by December 31, 2026?",
-      "close": "2026-12-29T12:00:00Z",
-      "decidedBy": "A tradable Variational governance token by Dec 31 (ET)",
-      "risk": "Can be decided on any day; closes early"
-    },
-    {
-      "id": "1115419",
-      "category": "Crypto",
-      "question": "Will a coin launched in 2026 end the year above $20B FDV?",
-      "close": "2026-12-30T12:00:00Z",
-      "decidedBy": "CoinGecko closing prices for Dec 31, 2026"
-    },
-    {
-      "id": "1105744",
-      "category": "Politics",
-      "question": "Will Nicolás Maduro be the leader of Venezuela at the end of 2026?",
-      "close": "2026-12-30T12:00:00Z",
-      "decidedBy": "The official head of state on Dec 31, 2026 at noon ET",
-      "risk": "A change of leader can happen on any day; closes a day early"
-    },
-    {
-      "id": "7488576",
-      "category": "Politics",
-      "question": "Will the US hold off from striking Iran through January 31, 2027?",
-      "close": "2027-01-03T12:00:00Z",
-      "decidedBy": "No US air or missile strike on Iran through Jan 31, 2027",
-      "risk": "Can be decided on any day; closes four weeks early"
-    },
-    {
-      "id": "7592004",
-      "category": "Politics",
-      "question": "Will Brandon Johnson advance to the runoff in the 2027 Chicago mayoral election?",
-      "close": "2027-02-22T12:00:00Z",
-      "decidedBy": "First-round results on Feb 23, 2027 (winning outright also counts as Yes)"
-    },
-    {
-      "id": "3215013",
-      "category": "Economy",
-      "question": "Will the Fed raise interest rates by 25 bps at its January 2027 meeting?",
-      "close": "2027-01-26T12:00:00Z",
-      "decidedBy": "The FOMC statement after the Jan 26 to 27 meeting"
-    },
-    {
-      "id": "7918202",
-      "category": "Economy",
-      "question": "Will US producer price inflation (PPI, year on year) for December 2026 be 5.2% or less?",
-      "close": "2027-01-13T12:00:00Z",
-      "decidedBy": "The BLS PPI release for December, due Jan 14, 2027"
-    },
-    {
-      "id": "1123358",
-      "category": "Economy",
-      "question": "Will UK inflation for the 12 months to December 2026 be between 3.0% and 3.4%?",
-      "close": "2027-01-19T12:00:00Z",
-      "decidedBy": "The ONS CPI release for December, due Jan 20, 2027"
-    },
-    {
-      "id": "7359757",
-      "category": "Economy",
-      "question": "Will Japan's Q4 2026 GDP growth (annualized) be between 0.0% and 0.8%?",
-      "close": "2027-02-14T12:00:00Z",
-      "decidedBy": "Japan's first preliminary Q4 GDP estimate, due Feb 15, 2027"
-    },
-    {
-      "id": "2431414",
-      "category": "Tech",
-      "question": "Will OpenAI have the best AI model at the end of December 2026?",
-      "close": "2026-12-30T12:00:00Z",
-      "decidedBy": "The LMArena text leaderboard on Dec 31, 2026 at noon ET"
-    },
-    {
-      "id": "7346358",
-      "category": "Tech",
-      "question": "Will Google be the best AI lab at the end of January 2027?",
-      "close": "2027-01-30T12:00:00Z",
-      "decidedBy": "The Arena text leaderboard lab ranking on Jan 31, 2027 at noon ET"
-    },
-    {
-      "id": "7360794",
-      "category": "Tech",
-      "question": "Will Anthropic's revenue for Q4 2026 be above $21B?",
-      "close": "2027-01-31T12:00:00Z",
-      "decidedBy": "Anthropic's earnings materials for the quarter ended Dec 31, 2026"
-    },
-    {
-      "id": "7278006",
-      "category": "Tech",
-      "question": "Will the average H100 GPU rental price (Ornn index) in January 2027 be above $2.80?",
-      "close": "2027-01-08T12:00:00Z",
-      "decidedBy": "The mean of daily Ornn OCPI-H100 values in January 2027"
-    },
-    {
-      "id": "1919741",
+      "id": 5309770,
       "category": "Sports",
-      "question": "Will Georgia win the 2027 College Football Playoff national championship?",
-      "close": "2026-12-30T12:00:00Z",
-      "decidedBy": "The CFP final; closes before the quarterfinals (Dec 31 to Jan 1)",
-      "risk": "Resolves No as soon as Georgia is eliminated"
+      "question": "Will Adelaide United beat Central Coast Mariners in their A-League match on Dec 27?",
+      "close": "2026-12-27T08:00:00Z",
+      "decidedBy": "Official result of the A-League match kicking off Dec 27, 09:00 UTC (No if it is cancelled or not played by the end of Dec 29 ET)"
     },
     {
-      "id": "7288138",
+      "id": 5328818,
       "category": "Sports",
-      "question": "Will Carlos Alcaraz win the 2027 Australian Open?",
-      "close": "2027-01-09T12:00:00Z",
-      "decidedBy": "The men's singles final; closes before the tournament starts (Jan 10)",
-      "risk": "Resolves No as soon as Alcaraz is out"
+      "question": "Will Sydney FC beat Macarthur FC in their A-League match on Dec 28?",
+      "close": "2026-12-28T07:00:00Z",
+      "decidedBy": "Official result of the A-League match kicking off Dec 28, 08:00 UTC (No if it is cancelled or not played by the end of Dec 30 ET)"
     },
     {
-      "id": "4566262",
+      "id": 5328822,
       "category": "Sports",
-      "question": "Will Liverpool finish in the top 8 of the Champions League league phase?",
-      "close": "2027-01-18T12:00:00Z",
-      "decidedBy": "Final league phase standings; closes before matchday 7",
-      "risk": "Resolves No as soon as top 8 is out of reach"
+      "question": "Will Sydney FC and Macarthur FC draw on Dec 28?",
+      "close": "2026-12-28T07:00:00Z",
+      "decidedBy": "Official result of the A-League match kicking off Dec 28, 08:00 UTC (Yes if it is cancelled or not played by the end of Dec 30 ET)"
     },
     {
-      "id": "6920591",
+      "id": 5328825,
       "category": "Sports",
-      "question": "Will the Gatorade shower at Super Bowl LXI be orange?",
-      "close": "2027-02-13T12:00:00Z",
-      "decidedBy": "The winning coach's celebration at Super Bowl LXI (Feb 14, 2027)"
-    },
-    {
-      "id": "7002349",
-      "category": "Culture",
-      "question": "Will The Odyssey win Best Motion Picture (Drama) at the 84th Golden Globes?",
-      "close": "2027-01-09T12:00:00Z",
-      "decidedBy": "The Golden Globes ceremony on Jan 10, 2027"
-    },
-    {
-      "id": "7300032",
-      "category": "Culture",
-      "question": "Will \"You Can See Everything\" win Best Picture at the 32nd Critics Choice Awards?",
-      "close": "2027-01-02T12:00:00Z",
-      "decidedBy": "The Critics Choice Awards ceremony on Jan 3, 2027"
-    },
-    {
-      "id": "7575433",
-      "category": "Culture",
-      "question": "Will December 2026 be the highest-grossing December ever at the US box office?",
-      "close": "2026-12-30T12:00:00Z",
-      "decidedBy": "Box Office Mojo's final December 2026 total, unadjusted"
-    },
-    {
-      "id": "6920440",
-      "category": "Culture",
-      "question": "Will \"Encore\" be the last song of the Super Bowl LXI halftime show?",
-      "close": "2027-02-13T12:00:00Z",
-      "decidedBy": "The Super Bowl LXI halftime show on Feb 14, 2027"
-    },
-    {
-      "id": "7746098",
-      "category": "Science",
-      "question": "Will the US record at least 10,500 measles cases in 2026?",
-      "close": "2026-12-29T12:00:00Z",
-      "decidedBy": "The CDC's 2026 measles case counter",
-      "risk": "The count can cross the line in any weekly update; closes before the last update of the year"
-    },
-    {
-      "id": "676812",
-      "category": "Science",
-      "question": "Will SpaceX announce that Starship is fully reusable before 2027?",
-      "close": "2026-12-29T12:00:00Z",
-      "decidedBy": "An announcement by SpaceX or Elon Musk by Dec 31, 2026 (upper stage only)",
-      "risk": "Can be decided on any day; closes early"
-    },
-    {
-      "id": "7592447",
-      "category": "Science",
-      "question": "Will it snow in Chicago on New Year's Eve 2026?",
-      "close": "2026-12-30T12:00:00Z",
-      "decidedBy": "0.1 in or more of snow at O'Hare on Dec 31 (NWS daily climate report)"
+      "question": "Will Macarthur FC beat Sydney FC in their A-League match on Dec 28?",
+      "close": "2026-12-28T07:00:00Z",
+      "decidedBy": "Official result of the A-League match kicking off Dec 28, 08:00 UTC (No if it is cancelled or not played by the end of Dec 30 ET)"
     }
   ]
 }

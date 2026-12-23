@@ -6,16 +6,18 @@
 //   did not start; refused by default so nobody else's node is touched)
 //
 // Run A (settled): 6 bettors shield and deposit (confidentialTransferAndCall into the vault), bet hidden and
-// public on both sides (one bettor on both sides, one failed over-balance bet), close, minimum check with KMS
-// proof, oracle resolves, two racing keepers settle and claimFor every position in the same pass (M-02: winners
-// and losers alike); each bettor decrypts only their own payout and fails to
-// decrypt anyone else's. Payouts are checked against a BigInt reference. ACL checks: pools, counters and the
-// multiplier are decryptable by nobody; the minimum bit is the only public value.
-// Run B (voided): too few qualifying bettors -> minimum not met -> the keeper refunds everyone, nothing revealed.
+// public on both sides (one bettor on both sides, one failed over-balance bet), close (by time alone, no
+// transaction), oracle resolves, two racing keepers settle and claimFor every position in the same pass (M-02:
+// winners and losers alike); each bettor decrypts only their own payout and fails to decrypt anyone else's.
+// Payouts are checked against a BigInt reference. ACL checks: pools, counters and the multiplier are decryptable
+// by nobody; the sealed "minimum met" bit only by the markets contract and each claimer (H-02).
+// Run B (minimum not met): too few qualifying bettors, yet the market is resolved and settled like any other; the
+// claims refund each exact stake with the same transactions and events as run A's payouts. Nothing is revealed.
 // Run C (community): creator proposes, window passes, keeper finalizes, settles and claims; creator bond returned.
-// Keeper budget (L-04): markets with bets are checked before markets without; per-pass limits hold.
-// No-logs keeper: through a proxy that refuses eth_getLogs (like the public BSC RPC), a keeper still checks,
-// settles and claims every position, listing them with bettorCount / bettorsOf; it never asks for logs.
+// Keeper budget (L-04): resolved markets with bets are settled before markets without; per-pass limits hold.
+// No-logs keeper: through a proxy that refuses eth_getLogs (like the public BSC RPC), a keeper still settles
+// and claims every position, listing them with bettorCount / bettorsOf; it never asks for logs.
+// No public value, ever: the ACL never emitted AllowedForDecryption during the whole run.
 // Also: a withdrawal, an over-balance withdrawal (sends 0), own claims after the keeper, claimFor without a
 // position, bets in the creation block and non-oracle resolution revert.
 //
@@ -181,10 +183,10 @@ async function main() {
     // A keeper account of its own, so a dev:stack keeper (#9) running beside us never shares a nonce.
     const keeperActor = await actor(publicClient, 'keeper', LOCAL_ROLES.e2eKeepers[0]);
     const bettors = await Promise.all(LOCAL_ROLES.bettors.map((i, k) => actor(publicClient, `B${k + 1}`, i)));
-    const keeper = new Keeper({ markets: addrs.markets, sender: keeperActor.s, sdk: keeperActor.sdk, log: makeLogger('keeper') });
+    const keeper = new Keeper({ markets: addrs.markets, sender: keeperActor.s, log: makeLogger('keeper') });
     // A second, independent keeper (own key) to race the first one on purpose in run A.
     const keeperActor2 = await actor(publicClient, 'keeper2', LOCAL_ROLES.e2eKeepers[1]);
-    const keeper2 = new Keeper({ markets: addrs.markets, sender: keeperActor2.s, sdk: keeperActor2.sdk, log: makeLogger('keeper2') });
+    const keeper2 = new Keeper({ markets: addrs.markets, sender: keeperActor2.s, log: makeLogger('keeper2') });
     // M-02: the keepers claimFor every position as they settle or void a market; bettors never need to claim.
     const claimedEvents = async (id: bigint) =>
       (await publicClient.getLogs({ address: addrs.markets, event: marketsAbi.find((x: any) => x.name === 'Claimed') as any, args: { id } as any, fromBlock: 0n })).length;
@@ -194,6 +196,38 @@ async function main() {
     };
     const everyone = [admin, oracle, outsider, creator, keeperActor, keeperActor2, ...bettors];
     const nonOwners = (b: Actor) => everyone.filter((x) => x !== b);
+    // Shape of a transaction's events (emitter, topic0, topic count, data size): equal shapes mean the same FHE
+    // operations and the same events, whatever the encrypted values were.
+    const shape = async (hash: Hex) =>
+      (await publicClient.getTransactionReceipt({ hash })).logs.map((l) => `${l.address.toLowerCase()}:${l.topics[0]}:${l.topics.length}:${(l.data.length - 2) / 2}`).join('|');
+    const claimTxOf = async (id: bigint) =>
+      new Map(
+        (await publicClient.getLogs({ address: addrs.markets, event: marketsAbi.find((x: any) => x.name === 'Claimed') as any, args: { id } as any, fromBlock: 0n })).map((l: any) => [
+          String(l.args.account).toLowerCase(),
+          l.transactionHash as Hex,
+        ]),
+      );
+    const settleTxsOf = async (id: bigint) => [
+      ...new Set((await publicClient.getLogs({ address: addrs.markets, event: marketsAbi.find((x: any) => x.name === 'SettleProgress') as any, args: { id } as any, fromBlock: 0n })).map((l) => l.transactionHash as Hex)),
+    ];
+    const metHandle = (id: bigint) => c.read<Hex>(addrs.markets, marketsAbi, 'minimumMetHandle', [id]);
+    /** H-02: "minimum met" is decryptable by the markets contract and each claimer only, never public. */
+    const metCheck = async (group: string, id: bigint, claimers: Actor[], want: boolean) => {
+      const h = await metHandle(id);
+      const seen = await Promise.all(claimers.map((b) => decryptOwn(b, h, addrs.markets).then((v) => String(v === 1n), (e) => `error ${reason(e).slice(0, 40)}`)));
+      check(group, `each claimer decrypts "minimum met" = ${want}`, h !== ZERO && seen.every((v) => v === String(want)), `${claimers.map((b, k) => `${b.name} ${seen[k]}`).join(', ')}`);
+      const rk = await tryDecrypt(keeperActor, h, addrs.markets);
+      const ro = await tryDecrypt(oracle, h, addrs.markets);
+      check(group, 'the keeper and the oracle cannot decrypt "minimum met"', !rk.ok && !ro.ok, `${rk.why} | ${ro.why}`);
+      const others = everyone.filter((x) => !claimers.includes(x));
+      const leaks = [
+        ...(await Promise.all(others.map(async (x) => ((await c.isAllowed(h, x.account.address)) ? x.name : '')))),
+        (await c.isAllowed(h, addrs.vault)) ? 'vault' : '',
+        (await c.isPublic(h)) ? 'public' : '',
+      ].filter(Boolean);
+      const mine = (await c.isAllowed(h, addrs.markets)) && (await Promise.all(claimers.map((b) => c.isAllowed(h, b.account.address)))).every(Boolean);
+      check(group, 'ACL: "minimum met" allowed only to the markets contract and the claimers, never public', mine && leaks.length === 0, leaks.join(', ') || `${claimers.length} claimers + markets; ${others.length + 1} other accounts and the public checked`);
+    };
 
     // ---- 1. money in: mint, shield, deposit (the app's Money flow)
     const G1 = '1 deposit';
@@ -323,20 +357,18 @@ async function main() {
     await sealedCheck(GA, idA, 'while open');
     await expectRevert(GA, 'cannot resolve while open', () => send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idA, true] }));
 
-    // close + minimum check (keeper)
+    // close: no transaction (H-02); past closeTime the market reads as AwaitingOutcome
     const mA = await c.market(idA);
     await warpTo(net.rpcUrl, publicClient, mA.closeTime + 1n);
+    check(GA, 'closed by time alone: AwaitingOutcome, no transaction', Number((await c.market(idA)).state) === MarketState.AwaitingOutcome, stateName(Number((await c.market(idA)).state)));
     await expectRevert(GA, 'no bets after close', async () => {
       const enc = await bettors[0].sdk.encrypt({ values: [{ type: 'euint64', value: usdc(1) }], contractAddress: addrs.markets, userAddress: bettors[0].account.address });
       await send(bettors[0].s, { address: addrs.markets, abi: marketsAbi, functionName: 'betPublic', args: [idA, true, enc.encryptedValues[0], enc.inputProof] });
     });
-    const raceCheck = await racePass(idA);
-    const afterCheck = await c.market(idA);
-    check(GA, 'minimum met -> AwaitingOutcome', Number(afterCheck.state) === MarketState.AwaitingOutcome, stateName(Number(afterCheck.state)));
-    check(GA, 'two keepers racing on the check: no errors, done once', raceCheck.errors.length === 0 && raceCheck.actions.filter((a) => a.action === 'finalizeMinimumCheck').length === 1, `${raceCheck.actions.map((a) => a.action).join(', ')}${raceCheck.errors.length ? `; errors: ${raceCheck.errors.map((e) => e.reason).join('; ')}` : ''}`);
-    const minH = await c.read<Hex>(addrs.markets, marketsAbi, 'minimumCheckHandle', [idA]);
-    check(GA, 'minimum bit is publicly decryptable (the only public value)', await c.isPublic(minH));
-    await sealedCheck(GA, idA, 'after the check');
+    const raceIdle = await racePass(idA);
+    check(GA, 'keepers have nothing to do until the outcome', raceIdle.errors.length === 0 && raceIdle.actions.length === 0, `${raceIdle.actions.map((a) => a.action).join(', ') || 'no action'}${raceIdle.errors.length ? `; errors: ${raceIdle.errors.map((e) => e.reason).join('; ')}` : ''}`);
+    check(GA, '"minimum met" is not computed before settlement', (await metHandle(idA)) === ZERO, 'minimumMetHandle is 0');
+    await sealedCheck(GA, idA, 'after close');
 
     // resolve
     await expectRevert(GA, 'non-oracle cannot resolve', () => send(outsider.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idA, true] }));
@@ -391,11 +423,12 @@ async function main() {
       check(GA, `ACL: ${b.name}'s payout allowed for ${b.name} only`, (await Promise.all(nonOwners(b).map((x) => c.isAllowed(h, x.account.address)))).every((x) => !x) && (await c.isAllowed(h, b.account.address)));
     }
     check(GA, 'payouts never exceed the pool', paid <= total, `paid ${fmtUsdc(paid)} of ${fmtUsdc(total)}; dust ${total - paid} micro-cUSDC`);
+    await metCheck(GA, idA, bettors, true);
     await expectRevert(GA, 'own claim after the keeper claimed reverts', () => send(bettors[0].s, { address: addrs.markets, abi: marketsAbi, functionName: 'claim', args: [idA] }));
     await expectRevert(GA, 'outsider with no position cannot claim', () => send(outsider.s, { address: addrs.markets, abi: marketsAbi, functionName: 'claim', args: [idA] }));
 
-    // ---- 3. Run B: too few bettors -> voided, refunds
-    const GB = 'B voided';
+    // ---- 3. Run B: too few qualifying bettors -> resolved and settled like any market, claims refund (H-02)
+    const GB = 'B not met';
     const nowB = await chainNow(publicClient);
     await send(admin.s, { address: addrs.markets, abi: marketsAbi, functionName: 'createImported', args: ['E2E: will the voided run refund?', 'Tech', nowB + 3600n, 'e2e'] });
     await rpc(net.rpcUrl, 'evm_mine', []); // bets open from the block after creation (CubraTooEarly)
@@ -421,22 +454,42 @@ async function main() {
     }
     await warpTo(net.rpcUrl, publicClient, (await c.market(idB)).closeTime + 1n);
     await keeper.pass();
+    check(GB, 'after close it looks like any market: AwaitingOutcome', Number((await c.market(idB)).state) === MarketState.AwaitingOutcome, `${stateName(Number((await c.market(idB)).state))} (the Yes side has 1 qualifying bettor; nobody can tell)`);
+    await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idB, true] });
+    for (let k = 0; k < 10 && Number((await c.market(idB)).state) !== MarketState.Settled; k++) await keeper.pass();
     const mB = await c.market(idB);
-    check(GB, 'minimum not met -> Voided', Number(mB.state) === MarketState.Voided, `${stateName(Number(mB.state))} (Yes side has 1 qualifying bettor)`);
-    await sealedCheck(GB, idB, 'after voiding');
-    check(GB, 'keeper claimed every refund in the voiding pass', (await claimedEvents(idB)) === stakeB.size, `${await claimedEvents(idB)} Claimed events for ${stakeB.size} positions`);
+    check(GB, 'minimum not met: resolved and settled, never voided for it', Number(mB.state) === MarketState.Settled && mB.settleDone === mB.settleTotal, `${stateName(Number(mB.state))} ${mB.settleDone}/${mB.settleTotal}`);
+    await sealedCheck(GB, idB, 'after settlement');
+    check(GB, 'keeper claimed every refund while settling', (await claimedEvents(idB)) === stakeB.size, `${await claimedEvents(idB)} Claimed events for ${stakeB.size} positions`);
     for (const [i, amount] of stakeB) {
       const b = bettors[i];
       const h = await c.payout(idB, b.account.address);
       const got = await decryptOwn(b, h, addrs.markets);
       const vAfter = await decryptOwn(b, await c.vaultHandle(b.account.address), addrs.vault);
-      check(GB, `${b.name} refunded in full`, got === amount && vAfter === vaultPreB.get(i)!, `refund ${fmtUsdc(got)} of ${fmtUsdc(amount)}; vault back to ${fmtUsdc(vAfter)}`);
+      check(GB, `${b.name} refunded the exact stake`, got === amount && vAfter === vaultPreB.get(i)!, `refund ${fmtUsdc(got)} of ${fmtUsdc(amount)}; vault back to ${fmtUsdc(vAfter)}`);
       const other = bettors[(i + 1) % bettors.length];
       const r1 = await tryDecrypt(other, h, addrs.markets);
       const r2 = await tryDecrypt(keeperActor, h, addrs.markets);
       check(GB, `${other.name} and the keeper cannot decrypt ${b.name}'s refund`, !r1.ok && !r2.ok, `${r1.why} | ${r2.why}`);
     }
-    await expectRevert(GB, 'oracle cannot resolve a voided market', () => send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idB, true] }));
+    await metCheck(GB, idB, [...stakeB.keys()].map((i) => bettors[i]), false);
+    {
+      // Same public footprint as run A: settlement transactions, and claims of positions with the same shape
+      // (A: B1 hidden Yes only, a winner; B4 hidden No only, a loser. B: B1 hidden Yes only and B2 hidden No only, refunds).
+      const [sA, sB] = [await settleTxsOf(idA), await settleTxsOf(idB)];
+      const [shA, shB] = [await Promise.all(sA.map(shape)), await Promise.all(sB.map(shape))];
+      check(GB, 'settlement: same transactions and events as the met market', sA.length === sB.length && shA.every((x, k) => x === shB[k]), `${sB.length} vs ${sA.length} settleStep tx, ${shB.map((x) => x.split('|').length).join('/')} vs ${shA.map((x) => x.split('|').length).join('/')} events`);
+      const [cA, cB] = [await claimTxOf(idA), await claimTxOf(idB)];
+      const addr = (k: number) => bettors[k].account.address.toLowerCase();
+      const pairs: [string, Hex | undefined, Hex | undefined][] = [
+        ['B1 refund vs B1 payout', cB.get(addr(0)), cA.get(addr(0))],
+        ['B2 refund vs B4 loss', cB.get(addr(1)), cA.get(addr(3))],
+      ];
+      const diffs: string[] = [];
+      for (const [label, x, y] of pairs) if (!x || !y || (await shape(x)) !== (await shape(y))) diffs.push(label);
+      check(GB, 'refund claims: same events as a payout and a loss', diffs.length === 0, diffs.join(', ') || `${pairs.map((p) => p[0]).join('; ')}: identical event shapes`);
+    }
+    await expectRevert(GB, 'the oracle cannot resolve it again', () => send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idB, true] }));
 
     // ---- 3b. Run C: community market, creator proposes, nobody challenges, keeper finalizes and settles
     const GC = 'C community';
@@ -464,7 +517,8 @@ async function main() {
       }
       await warpTo(net.rpcUrl, publicClient, (await c.market(idC)).closeTime + 1n);
       await keeper.pass();
-      check(GC, 'minimum met -> AwaitingOutcome', Number((await c.market(idC)).state) === MarketState.AwaitingOutcome, stateName(Number((await c.market(idC)).state)));
+      check(GC, 'closed -> AwaitingOutcome, no transaction', Number((await c.market(idC)).state) === MarketState.AwaitingOutcome, stateName(Number((await c.market(idC)).state)));
+      await expectRevert(GC, 'the oracle cannot take over before the creator deadline', () => send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolveOverdue', args: [idC, false] }));
       await expectRevert(GC, 'only the creator can propose', () => send(outsider.s, { address: addrs.markets, abi: marketsAbi, functionName: 'proposeOutcome', args: [idC, false] }));
       await expectRevert(GC, 'oracle cannot resolve a community market directly', () => send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idC, false] }));
       await send(creator.s, { address: addrs.markets, abi: marketsAbi, functionName: 'proposeOutcome', args: [idC, false] });
@@ -513,26 +567,31 @@ async function main() {
         await send(b.s, { address: addrs.markets, abi: marketsAbi, functionName: 'betPublic', args: [idK, k % 2 === 0, enc.encryptedValues[0], enc.inputProof] });
       }
       await warpTo(net.rpcUrl, publicClient, nowK + 3601n);
+      // Every market needs an outcome, those without bets too (else they void 30 days after close).
+      for (const id of [...empty, idK]) await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [id, true] });
       const mine = new Set([...empty, idK]);
-      const kb = new Keeper({ markets: addrs.markets, sender: keeperActor.s, sdk: keeperActor.sdk, log: makeLogger('keeper-budget'), maxTxPerPass: 4, maxDecryptsPerPass: 5, maxEmptyChecksPerPass: 1 });
-      const order = (await kb.plan(await kb.listMarkets())).filter((t) => mine.has(t.m.id));
-      check(GK, 'the market with bets comes first, the 4 without bets last', order[0]?.m.id === idK && order[0]?.kind === 'check' && order.slice(1).every((t) => t.kind === 'emptyCheck'), order.map((t) => `#${t.m.id} ${t.kind}${t.bettors >= 0 ? ` (${t.bettors} bettors)` : ''}`).join(', '));
+      const kb = new Keeper({ markets: addrs.markets, sender: keeperActor.s, log: makeLogger('keeper-budget'), maxTxPerPass: 4, maxEmptySettlesPerPass: 1 });
+      const order = (await kb.plan(await kb.listMarkets())).filter((t) => mine.has(t.m.id) && t.kind !== 'housekeeping');
+      check(GK, 'the market with bets is settled first, the 4 without bets last', order[0]?.m.id === idK && order[0]?.kind === 'settle' && order.length === 5 && order.slice(1).every((t) => t.kind === 'emptySettle'), order.map((t) => `#${t.m.id} ${t.kind}${t.bettors >= 0 ? ` (${t.bettors} bettors)` : ''}`).join(', '));
+      const emptyTouched = (r: { actions: { id: bigint; tx?: Hex }[] }) => new Set(r.actions.filter((a) => a.tx && empty.includes(a.id)).map((a) => a.id)).size;
       const r1 = await kb.pass();
       const tx1 = r1.actions.filter((a) => a.tx).length;
-      const emptyChecks1 = r1.actions.filter((a) => a.action === 'requestMinimumCheck' && empty.includes(a.id)).length;
-      check(GK, 'pass 1: the market with bets is checked', Number((await c.market(idK)).state) === MarketState.AwaitingOutcome, stateName(Number((await c.market(idK)).state)));
-      check(GK, 'pass 1: at most 4 transactions and 1 no-bet check, the rest deferred', tx1 <= 4 && emptyChecks1 <= 1 && r1.deferred >= (node ? 3 : 0), `${tx1} tx, ${emptyChecks1} no-bet check(s), ${r1.deferred} task(s) deferred`);
+      // On a cold node only this keeper runs; next to a dev:stack keeper, it may have done some of the work already.
+      check(GK, 'pass 1: at most 4 transactions, all on the market with bets', tx1 <= 4 && (node ? emptyTouched(r1) === 0 && r1.actions.every((a) => a.id === idK) && r1.deferred >= 1 : true), `${tx1} tx (${r1.actions.map((a) => `#${a.id} ${a.action}`).join(', ')}), ${r1.deferred} task(s) deferred`);
+      const allDone = async () =>
+        Number((await c.market(idK)).state) === MarketState.Settled &&
+        (await claimedEvents(idK)) === bettors.length &&
+        (await Promise.all(empty.map(async (id) => Number((await c.market(id)).state)))).every((st) => st === MarketState.Settled);
       let passes = 1;
       let maxTx = tx1;
-      let maxEmpty = emptyChecks1;
-      while (passes < 10 && (await Promise.all(empty.map(async (id) => Number((await c.market(id)).state)))).some((st) => st !== MarketState.Voided)) {
+      let maxEmpty = emptyTouched(r1);
+      while (passes < 25 && !(await allDone())) {
         passes++;
         const r = await kb.pass();
         maxTx = Math.max(maxTx, r.actions.filter((a) => a.tx).length);
-        maxEmpty = Math.max(maxEmpty, r.actions.filter((a) => a.action === 'requestMinimumCheck' && empty.includes(a.id)).length);
+        maxEmpty = Math.max(maxEmpty, emptyTouched(r));
       }
-      const voided = (await Promise.all(empty.map(async (id) => Number((await c.market(id)).state)))).filter((st) => st === MarketState.Voided).length;
-      check(GK, 'markets without bets are still voided, a few per pass', voided === empty.length && maxTx <= 4 && maxEmpty <= 1, `${voided}/${empty.length} voided after ${passes} passes; per pass at most ${maxTx} tx, ${maxEmpty} no-bet check(s)`);
+      check(GK, 'all done within the limits: bets market settled and claimed, empty ones settled one per pass', (await allDone()) && maxTx <= 4 && maxEmpty <= 1, `${passes} passes; per pass at most ${maxTx} tx and ${maxEmpty} market(s) without bets`);
     }
 
     // ---- 3d. a keeper that can't read logs (like on the public BSC testnet RPC) still checks, settles and claims
@@ -546,7 +605,7 @@ async function main() {
         const refused = await pClient.getLogs({ address: addrs.markets, fromBlock: 0n }).then(() => false, () => true);
         check(GN, 'the proxy refuses eth_getLogs', refused, `${proxy.url} answers eth_getLogs with an error, everything else is forwarded`);
         const nk = await actor(pClient, 'nologs-keeper', LOCAL_ROLES.e2eKeepers[1], pnet);
-        const keeperN = new Keeper({ markets: addrs.markets, sender: nk.s, sdk: nk.sdk, log: makeLogger('keeper-nologs') });
+        const keeperN = new Keeper({ markets: addrs.markets, sender: nk.s, log: makeLogger('keeper-nologs') });
         const nowN = await chainNow(publicClient);
         await send(admin.s, { address: addrs.markets, abi: marketsAbi, functionName: 'createImported', args: ['E2E: settled by a keeper without logs?', 'Tech', nowN + 3600n, 'e2e'] });
         await rpc(net.rpcUrl, 'evm_mine', []); // bets open from the block after creation
@@ -558,8 +617,7 @@ async function main() {
         const listed = await c.read<readonly Address[]>(addrs.markets, marketsAbi, 'bettorsOf', [idN, 0n, 100n]);
         check(GN, 'bettorsOf lists the 6 bettors, once each, in first-bet order', listed.length === 6 && listed.every((a, k) => a.toLowerCase() === bettors[k].account.address.toLowerCase()), `bettorCount ${await c.read<bigint>(addrs.markets, marketsAbi, 'bettorCount', [idN])}; ${listed.map((a) => a.slice(0, 6)).join(', ')}`);
         await warpTo(net.rpcUrl, publicClient, nowN + 3601n);
-        await keeperN.pass();
-        check(GN, 'minimum check done through the proxy', Number((await c.market(idN)).state) === MarketState.AwaitingOutcome, stateName(Number((await c.market(idN)).state)));
+        check(GN, 'closed through the proxy view: AwaitingOutcome, no keeper step', Number((await c.market(idN)).state) === MarketState.AwaitingOutcome, stateName(Number((await c.market(idN)).state)));
         await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idN, true] });
         let claimsByIt = 0;
         const errs: string[] = [];
@@ -580,7 +638,8 @@ async function main() {
         check(GN, 'the keeper never asked for logs', proxy.getLogsAttempts() === 1, `${proxy.getLogsAttempts() - 1} eth_getLogs from the keeper (the 1 refused above was this script's own test)`);
         const b0 = bettors[0];
         const r1 = await tryDecrypt(nk, await c.payout(idN, b0.account.address), addrs.markets);
-        check(GN, `the keeper that claimed cannot decrypt ${b0.name}'s payout`, !r1.ok, r1.why);
+        const r2 = await tryDecrypt(nk, await metHandle(idN), addrs.markets);
+        check(GN, `the keeper that claimed cannot decrypt ${b0.name}'s payout or "minimum met"`, !r1.ok && !r2.ok, `${r1.why} | ${r2.why}`);
       } finally {
         await proxy.close();
       }
@@ -606,6 +665,12 @@ async function main() {
       await expectRevert(GW, "an input encrypted for B2 can't be used by B1", () =>
         send(b.s, { address: addrs.vault, abi: vaultAbi, functionName: 'withdraw', args: [wrongUser.encryptedValues[0], wrongUser.inputProof] }),
       );
+    }
+
+    // ---- 5. nothing is ever public (H-02): no handle was made publicly decryptable, by anyone, since block 0
+    {
+      const pub = await publicClient.getLogs({ address: addrs.acl, event: aclAbi.find((x: any) => x.name === 'AllowedForDecryption') as any, fromBlock: 0n });
+      check('public', 'no publicly decryptable handle, ever (no AllowedForDecryption event)', pub.length === 0, `${pub.length} AllowedForDecryption event(s) on the ACL since block 0`);
     }
 
     for (const a of everyone) a.sdk.terminate();
