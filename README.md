@@ -20,7 +20,7 @@ Built for the BNB Chain Privacy Hackathon · Zama track · Team @kazzysax · Lic
 
 ## Results
 
-All numbers below are from runs on a local chain with Zama's FHEVM mock (Dec 23, 2026). BSC testnet results come after the deploy.
+All numbers below are from runs on a local chain with Zama's FHEVM mock (Dec 23, 2026), and CI reruns the contract tests on every push. BSC testnet results come after the deploy.
 
 | Scenario | On a public prediction market | On Cubra | Evidence |
 |---|---|---|---|
@@ -30,7 +30,7 @@ All numbers below are from runs on a local chain with Zama's FHEVM mock (Dec 23,
 | Pool sizes after settlement | Public | Never revealed: settlement divides on encrypted data | `contracts/test/Privacy.ts`: "decryptable by nobody … never public" |
 | A market below the minimum (3 bettors per side) | Bettor counts are public | Looks identical, in public, to a market that met it; each bettor privately gets their stake back | `contracts/test/Privacy.ts`; app e2e screen `04b` |
 | Values our contracts ever made publicly decryptable | n/a | **0** | `npm run verify:acl`; the app's Verify page ([screenshot](docs/screenshots/verify-nothing-public.png)) |
-| Contract tests | | **173 passing** | `cd contracts && npm test` |
+| Contract tests | | **188 passing** | `cd contracts && npm test` |
 | Full lifecycle checks | | **116 / 116** | `cd services && npm run e2e` |
 | Browser end-to-end run | | Passes, no console errors | [app/STATUS.md](app/STATUS.md) |
 | Heaviest transaction vs Zama's compute limit | | **83.2%** of the depth limit (settlement step) | [contracts/HCU_REPORT.md](contracts/HCU_REPORT.md) |
@@ -146,7 +146,7 @@ No value is ever made publicly decryptable. The full model, including what can s
 | Confidentiality design: what stays encrypted, and who can decrypt it | [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md), the tables above, `contracts/test/Privacy.ts`, `verify:acl` |
 | Functionality: the full app works on BSC testnet | Works end to end on a local chain today. Testnet deploy pending: [review/challenge/TESTNET_PLAN.md](review/challenge/TESTNET_PLAN.md) |
 | User experience: encrypted state is easy to use | One-transaction deposit, hidden side by default, "Reveal" for your own values, keeper claims for you. Screens: [docs/screenshots](docs/screenshots), quality bar: [review/ui/QUALITY_BAR.md](review/ui/QUALITY_BAR.md) |
-| Mainnet readiness: clean, tested, documented code | 173 contract tests, 116 e2e checks, adversarial review [review/challenge/FINDINGS.md](review/challenge/FINDINGS.md) with every fix as a regression test, HCU report, reproducible build check |
+| Mainnet readiness: clean, tested, documented code | 188 contract tests, 116 e2e checks, adversarial review [review/challenge/FINDINGS.md](review/challenge/FINDINGS.md) with every fix as a regression test, HCU report, reproducible build check |
 
 ## What's real and what isn't yet
 
@@ -167,7 +167,7 @@ No value is ever made publicly decryptable. The full model, including what can s
 Node 22 or later. Each part has its own lockfile.
 
 ```bash
-# Contracts: 173 tests, including the privacy audits
+# Contracts: 188 tests, including the privacy audits
 cd contracts && npm ci && npm test
 
 # Full lifecycle through Zama's SDK on a local chain: 116 checks
