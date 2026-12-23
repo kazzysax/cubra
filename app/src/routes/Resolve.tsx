@@ -63,7 +63,7 @@ export default function ResolvePage() {
             </Link>
           }
         >
-          Markets show here after they close and the minimum is met.
+          Markets show here once they close.
         </Empty>
       ) : (
         <>
@@ -117,8 +117,8 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
   if (timedOut) {
     line =
       phase === 'challenged'
-        ? `The challenge wasn’t decided within ${limit} of the minimum check. Anyone can cancel the market: everyone gets their exact stake back, and the creator gets both bonds.`
-        : `No outcome came within ${limit} of the minimum check. Anyone can cancel the market: everyone gets their exact stake back.`;
+        ? `The challenge wasn’t decided within ${limit} of close. Anyone can cancel the market: everyone gets their exact stake back, and the creator gets both bonds.`
+        : `No outcome came within ${limit} of close. Anyone can cancel the market: everyone gets their exact stake back.`;
     acts.push({ label: 'Cancel with refunds', f: (on) => actions.finalize(m.id, on) });
   } else if (phase === 'awaiting') {
     if (community) {

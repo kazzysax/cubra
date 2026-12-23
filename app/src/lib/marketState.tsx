@@ -13,9 +13,6 @@ export function stateLine(
 ): { left: ReactNode; right?: ReactNode; icon?: 'clock' | 'scale' | 'check'; fog?: boolean } {
   const community = m.kind === MarketKind.Community;
   switch (phase) {
-    case 'closed':
-    case 'checking':
-      return { left: 'Closed. Checking the minimum privately.', icon: 'clock' };
     case 'awaiting':
       return { left: community ? 'Closed. Waiting for the creator.' : 'Closed. Waiting for the oracle.', icon: 'clock' };
     case 'proposed':
@@ -35,12 +32,7 @@ export function stateLine(
       return { left: <>Resolved {outcome(m.outcome)}</>, right: 'Payouts open' };
     case 'voided':
       return {
-        left:
-          opts.voidReason === 'minimum'
-            ? 'Cancelled. Minimum not met, refunds open.'
-            : opts.voidReason
-              ? 'Cancelled. No outcome in time, refunds open.'
-              : 'Cancelled. Refunds open.',
+        left: opts.voidReason ? 'Cancelled. No outcome in time, refunds open.' : 'Cancelled. Refunds open.',
         fog: true,
       };
     default:
@@ -55,9 +47,6 @@ export function stateText(m: Market, phase: Phase, voidReason?: VoidReason | nul
     case 'open':
     case 'closing':
       return 'Open';
-    case 'closed':
-    case 'checking':
-      return 'Closed, minimum check';
     case 'awaiting':
       return 'Waiting for the outcome';
     case 'proposed':
@@ -71,6 +60,6 @@ export function stateText(m: Market, phase: Phase, voidReason?: VoidReason | nul
     case 'settled':
       return `Resolved ${o}, payouts open`;
     case 'voided':
-      return voidReason === 'minimum' ? 'Minimum not met, refunds' : voidReason ? 'No outcome in time, refunds' : 'Cancelled, refunds open';
+      return voidReason ? 'No outcome in time, refunds' : 'Cancelled, refunds open';
   }
 }

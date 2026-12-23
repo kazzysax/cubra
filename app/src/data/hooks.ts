@@ -142,6 +142,19 @@ export function usePayout(id: bigint | undefined, enabled = true) {
   });
 }
 
+/**
+ * The sealed "minimum met" bit of a market (H-02), as a handle to reveal. Enable it only for a settled market the
+ * connected account has claimed in: the claim allows that account, and only it, to decrypt the bit. Never public.
+ */
+export function useMinimumMet(id: bigint | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['cubra', 'minimumMet', id?.toString()],
+    queryFn: async (): Promise<Sealed> => ({ handle: await reads.minimumMetHandle(id as bigint), contract: MARKETS_ADDRESS as Address }),
+    enabled: READS_READY && enabled && id !== undefined && Boolean(MARKETS_ADDRESS),
+    staleTime: Infinity,
+  });
+}
+
 export function useBalances() {
   const { address } = useMe();
   const q = useQuery({
@@ -331,12 +344,22 @@ export function valueOf(revealed: Record<Hex, Clear>, handle: Hex | undefined): 
   return typeof v === 'bigint' ? v : undefined;
 }
 
+/** Has this browser decrypted `handle` (any type)? The zero handle counts as known. */
+export function isRevealed(revealed: Record<Hex, Clear>, handle: Hex): boolean {
+  return handle === zeroHash || handle in revealed;
+}
+
+/** A revealed encrypted bool (ebool), if this browser has decrypted it. */
+export function bitOf(revealed: Record<Hex, Clear>, handle: Hex | undefined): boolean | undefined {
+  if (!handle || handle === zeroHash) return undefined;
+  const v = revealed[handle];
+  return typeof v === 'boolean' ? v : typeof v === 'bigint' ? v !== 0n : undefined;
+}
+
 /** Display phase of a market, combining its state with the clock. */
 export type Phase =
   | 'open'
   | 'closing'
-  | 'closed'
-  | 'checking'
   | 'voided'
   | 'awaiting'
   | 'proposed'
@@ -348,10 +371,9 @@ export type Phase =
 export function phaseOf(m: Market, now = chainNow()): Phase {
   switch (m.state) {
     case MarketState.Open:
-      if (now >= m.closeTime) return 'closed';
+      // Close needs no transaction (H-02): from closeTime the contract itself reports AwaitingOutcome.
+      if (now >= m.closeTime) return 'awaiting';
       return m.closeTime - now < 86400 ? 'closing' : 'open';
-    case MarketState.CheckRequested:
-      return 'checking';
     case MarketState.Voided:
       return 'voided';
     case MarketState.AwaitingOutcome:

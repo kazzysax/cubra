@@ -218,13 +218,6 @@ export function useChainActions(): CubraActions {
       decideChallenge: (id, outcome, on) => call(on, 'decideChallenge', [id, outcome]),
       resolve: (id, outcome, on) => call(on, 'resolve', [id, outcome]),
       resolveOverdue: (id, outcome, on) => call(on, 'resolveOverdue', [id, outcome]),
-      requestMinimumCheck: (id, on) => call(on, 'requestMinimumCheck', [id]),
-      async finalizeMinimumCheck(id, on) {
-        const handle = await chainReads.minimumCheck(id);
-        on('proof');
-        const res = await sdk.decryption.decryptPublicValuesWithProof([handle]);
-        await call(on, 'finalizeMinimumCheck', [id, res.abiEncodedClearValues, res.decryptionProof]);
-      },
       settleStep: (id, maxSteps, on) => call(on, 'settleStep', [id, maxSteps]),
       async resetPrivate() {
         me();

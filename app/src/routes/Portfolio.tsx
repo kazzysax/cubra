@@ -11,11 +11,14 @@ import { PERMIT_NOTE_FOR } from '../lib/privacy';
 import { useActions } from '../data/actionsContext';
 import {
   MARKETS_ADDRESS,
+  bitOf,
+  isRevealed,
   phaseOf,
   useBalances,
   useMarkets,
   useMe,
   useMine,
+  useMinimumMet,
   usePayout,
   usePosition,
   usePositions,
@@ -313,6 +316,8 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
   const pos = usePosition(m.id);
   const p = pos.data;
   const payout = usePayout(m.id, Boolean(p?.claimed));
+  // H-02: after a claim in a settled market, only this account may decrypt the sealed "minimum met" bit.
+  const metQ = useMinimumMet(m.id, Boolean(p?.claimed) && m.state === MarketState.Settled);
   const rev = useReveal();
   const { ready } = useActions();
   const why = useVoidReason(m).data;
@@ -322,10 +327,14 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
   const contract = MARKETS_ADDRESS;
   const items: Sealed[] = p && contract ? [p.stakeYes, p.stakeNo].filter((h) => h !== zeroHash).map((handle) => ({ handle, contract })) : [];
   if (p?.claimed && payout.data && payout.data.handle !== zeroHash) items.push(payout.data);
+  const met = metQ.data && metQ.data.handle !== zeroHash ? metQ.data : undefined;
+  if (p?.claimed && met) items.push(met);
+  // Shown only on this account's own screen, from its own decryption.
+  const belowMinimum = Boolean(p?.claimed) && m.state === MarketState.Settled && bitOf(rev.revealed, met?.handle) === false;
   const yes = p ? valueOf(rev.revealed, p.stakeYes) : undefined;
   const no = p ? valueOf(rev.revealed, p.stakeNo) : undefined;
   const pay = payout.data ? valueOf(rev.revealed, payout.data.handle) : undefined;
-  const open = items.length > 0 && items.every((i) => valueOf(rev.revealed, i.handle) !== undefined);
+  const open = items.length > 0 && items.every((i) => isRevealed(rev.revealed, i.handle));
   const publicSide = p && (p.publicYes || p.publicNo);
 
   let side;
@@ -353,7 +362,15 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
       </>
     ) : (
       // CRITIQUE-01 m14: once claimed (by you, or by the keeper's claimFor), the row says so instead of "payouts open".
-      <span className="fog">{p?.claimed && final ? (m.state === MarketState.Voided ? 'Refunded to your balance' : 'Paid to your balance') : stateText(m, phase, why)}</span>
+      <span className="fog">
+        {p?.claimed && final
+          ? m.state === MarketState.Voided
+            ? 'Refunded to your balance'
+            : belowMinimum
+              ? 'Refunded: minimum not met'
+              : 'Paid to your balance'
+          : stateText(m, phase, why)}
+      </span>
     );
 
   return (
@@ -411,7 +428,7 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
               Hide
             </button>
           ) : (
-            <button type="button" className="txtbtn" disabled={rev.busy || !ready} onClick={() => void rev.reveal(items)}>
+            <button type="button" className="txtbtn" disabled={rev.busy || !ready || metQ.isLoading} onClick={() => void rev.reveal(items)}>
               {rev.busy ? 'Opening…' : 'Reveal'}
             </button>
           ))}

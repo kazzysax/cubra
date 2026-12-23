@@ -75,6 +75,7 @@ export const cusdcAbi = parseAbi([
 export const aclAbi = parseAbi([
   'function isAllowed(bytes32 handle, address account) view returns (bool)',
   'function isAllowedForDecryption(bytes32 handle) view returns (bool)',
+  'event AllowedForDecryption(address indexed caller, bytes32[] handlesList)',
 ]);
 
 /** Runtime ABIs: exported ones when the contracts agent has published them. Types come from the lists above. */

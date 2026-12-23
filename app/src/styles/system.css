@@ -278,7 +278,7 @@ kbd{font:500 11px/1 var(--m);color:var(--steel);border:1px solid var(--line-3);b
 @media(max-width:639px){.vault p.minrule{display:none}.vault{min-height:236px}.vault-top{padding:16px 16px 0}.vault h2{font-size:19px}.vault p{font-size:13px}.pools{padding:0 16px 16px;gap:8px}.pool{min-width:0;flex:1}.pool .dots{font-size:19px}}
 
 /* timeline */
-.tl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:18px 20px 16px;margin:0}
+.tl{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:0;padding:18px 20px 16px;margin:0}
 .tl li{list-style:none;position:relative;padding-top:20px;padding-right:10px}
 .tl li::before{content:"";position:absolute;top:4px;left:12px;right:-0px;height:1px;background:var(--line-3)}
 .tl li:last-child::before{display:none}

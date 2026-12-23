@@ -82,20 +82,54 @@ writeFileSync(
 console.log('wrote app/.env.local-node.local');
 
 if (seed) {
+  // Like the services' local stack: the four curated Predict.fun markets (#0-#3, all Sports, read from
+  // services/markets/curated.json, read-only) and three community markets (#4-#6). Local close times: the e2e
+  // bets on #1-#3, so those close in 2 h; #0 keeps a few days.
+  const curated = JSON.parse(readFileSync(new URL('../../services/markets/curated.json', import.meta.url), 'utf8')).markets.slice(0, 4);
   const now = Number((await pub.getBlock()).timestamp);
   const H = 3600;
   const D = 86400;
-  const rows = [
-    ['Will BNB close above $900 at the end of this month?', 'Crypto', 'BNB/USDT daily close on a major exchange (UTC)', now + 9 * D],
-    ['Will the Fed cut rates at its next meeting?', 'Economy', 'The FOMC statement published after the meeting', now + 30 * D],
-    ['Will BTC trade above $120,000 this quarter?', 'Crypto', 'Spot price on a major exchange, any time before close (UTC)', now + 40 * D],
-    ['Will it rain in London tomorrow?', 'Weather', 'Met Office daily summary', now + 2 * H],
-    // The e2e resolves this one and never settles it, then lets the settlement timeout cancel it (H-01).
-    ['Will the city marathon record fall this weekend?', 'Sports', 'Official race results', now + 2 * H],
-  ];
-  for (const [q, cat, src, close] of rows) {
-    const hash = await wallet.writeContract({ address: markets.address, abi: markets.abi, functionName: 'createImported', args: [q, cat, BigInt(close), src] });
+  const closeIn = [4 * D, 2 * H, 2 * H, 2 * H];
+  for (const [k, m] of curated.entries()) {
+    const args = [m.question, m.category, BigInt(now + closeIn[k]), m.sourceRef];
+    const hash = await wallet.writeContract({ address: markets.address, abi: markets.abi, functionName: 'createImported', args });
     await pub.waitForTransactionReceipt({ hash });
   }
-  console.log(`seeded ${rows.length} imported markets`);
+  console.log(`seeded ${curated.length} imported markets from Predict.fun (#0-#${curated.length - 1})`);
+
+  // Community markets from Hardhat account #9 (not used by the e2e), bond in USDCMock. Same seeds as services/dev.
+  const creator = mnemonicToAccount(MNEMONIC, { addressIndex: 9 });
+  const cw = createWalletClient({ chain, transport: http(rpc), account: creator });
+  const community = [
+    [
+      'Will it rain in Lagos on January 1, 2027?',
+      'Science',
+      'Yes if a national or major weather service reports measurable rain (0.1 mm or more) at Lagos airport on Jan 1, 2027, local time.',
+      2 * H,
+    ],
+    [
+      'Will BNB trade above $1,000 at 12:00 UTC on January 15, 2027?',
+      'Crypto',
+      'Yes if the Binance BNB/USDT one-minute candle that closes at 12:00 UTC on Jan 15, 2027 closes above $1,000.',
+      26 * H,
+    ],
+    [
+      'Will Apple announce a foldable iPhone before April 1, 2027?',
+      'Tech',
+      'Yes if Apple officially announces a foldable iPhone (press release or Apple event) before Apr 1, 2027, 00:00 UTC.',
+      72 * H,
+    ],
+  ];
+  const bond = await pub.readContract({ address: markets.address, abi: markets.abi, functionName: 'creatorBond' });
+  for (const [q, cat, criteria, close] of community) {
+    for (const req of [
+      { address: usdc.address, abi: usdc.abi, functionName: 'mint', args: [creator.address, bond] },
+      { address: usdc.address, abi: usdc.abi, functionName: 'approve', args: [markets.address, bond] },
+      { address: markets.address, abi: markets.abi, functionName: 'createCommunity', args: [q, cat, BigInt(now + close), criteria] },
+    ]) {
+      const r = await pub.waitForTransactionReceipt({ hash: await cw.writeContract(req) });
+      if (r.status !== 'success') throw new Error(`${req.functionName} reverted`);
+    }
+  }
+  console.log(`seeded ${community.length} community markets (#${curated.length}-#${curated.length + community.length - 1}) from account #9`);
 }

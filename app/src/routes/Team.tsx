@@ -42,7 +42,7 @@ export default function TeamPage() {
             </Link>
           }
         >
-          Connect the admin or oracle wallet to use these tools. The public steps (minimum check, settlement) run from each market page, for anyone.
+          Connect the admin or oracle wallet to use these tools. The public steps (settlement, cancelling a timed-out market) run from each market page, for anyone.
         </Empty>
       </div>
     );
@@ -53,7 +53,7 @@ export default function TeamPage() {
   const importedAwaiting = by(['awaiting']).filter((m) => m.kind === MarketKind.Imported);
   const communityAwaiting = by(['awaiting']).filter((m) => m.kind === MarketKind.Community);
   const challenged = by(['challenged']);
-  const keeper = by(['closed', 'checking', 'resolved', 'settling']);
+  const keeper = by(['resolved', 'settling']);
 
   return (
     <div className="wrap pb team">
@@ -69,7 +69,7 @@ export default function TeamPage() {
       {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
 
       {isOracle && (
-        <Panel title="Post imported outcomes" sub="Oracle. After the minimum is met.">
+        <Panel title="Post imported outcomes" sub="Oracle. After close; no transaction is needed to close a market.">
           {importedAwaiting.length ? (
             importedAwaiting.map((m) => (
               <Row key={String(m.id)} m={m} sub={`Closed ${formatClose(m.closeTime)}`}>
@@ -121,7 +121,7 @@ export default function TeamPage() {
 
       {isAdmin && <CreateImported />}
 
-      <Panel title="Keeper steps" sub="Public. Anyone can run these; they reveal nothing but the minimum-met bit.">
+      <Panel title="Keeper steps" sub="Public. Anyone can run these; they reveal nothing.">
         {keeper.length ? (
           keeper.map((m) => <KeeperRow key={String(m.id)} m={m} now={now} steps={p?.settleStepsPerTx || 16} />)
         ) : (
@@ -202,23 +202,12 @@ function KeeperRow({ m, now, steps }: { m: Market; now: number; steps: number })
   const dl = useDeadlines(m.id, settling);
   // H-01: past the settlement timeout, finalize cancels the market with exact refunds (the keeper service does this too).
   const timedOut = settling && Boolean(dl.data && dl.data.voidableAfter > 0 && now > dl.data.voidableAfter);
-  const label =
-    phase === 'closed'
-      ? 'Start the minimum check'
-      : phase === 'checking'
-        ? 'Finish the minimum check'
-        : timedOut
-          ? 'Cancel with refunds'
-          : `Run settlement steps (${m.settleDone} of ${m.settleTotal})`;
+  const label = timedOut ? 'Cancel with refunds' : `Run settlement steps (${m.settleDone} of ${m.settleTotal})`;
   return (
     <Row
       m={m}
       sub={
-        phase === 'closed' || phase === 'checking'
-          ? 'Closed. Minimum check.'
-          : timedOut
-            ? `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement didn’t finish in time.`
-            : `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement.`
+        timedOut ? `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement didn’t finish in time.` : `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement.`
       }
     >
       {(go, a) => (
@@ -226,15 +215,7 @@ function KeeperRow({ m, now, steps }: { m: Market; now: number; steps: number })
           type="button"
           className="btn btn-ghost sm"
           onClick={() =>
-            go((on) =>
-              phase === 'closed'
-                ? a.requestMinimumCheck(m.id, on)
-                : phase === 'checking'
-                  ? a.finalizeMinimumCheck(m.id, on)
-                  : timedOut
-                    ? a.finalize(m.id, on)
-                    : a.settleStep(m.id, steps, on),
-            )
+            go((on) => (timedOut ? a.finalize(m.id, on) : a.settleStep(m.id, steps, on)))
           }
         >
           {label}

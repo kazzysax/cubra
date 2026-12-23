@@ -1,13 +1,13 @@
 /**
- * Reads from contract views. The one exception is `voidReason`, which reads public events (MinimumCheckFinalized,
- * Resolved) where the RPC serves logs (local node, or a configured start block on testnet: the public BNB testnet
+ * Reads from contract views. The exceptions are `voidReason`, which reads the public Resolved event, and
+ * `publicGrants`, which reads Zama's ACL AllowedForDecryption events, both only where the RPC serves logs (local node, or a configured start block on testnet: the public BNB testnet
  * RPC refuses eth_getLogs) and otherwise falls back to what the views can tell.
  */
 import { zeroAddress, zeroHash, type Address, type Hex } from 'viem';
 import { getBlock, readContract } from 'wagmi/actions';
 import { ADDRESSES, LOGS_FROM_BLOCK } from '../config/mode';
 import { aclAbi, runtimeAbi } from '../lib/abi';
-import { MarketKind as Kind, type CubraReads, type Deadlines, type Market, type MarketKind, type MarketState, type Params, type Position, type SealedHandles } from '../data/types';
+import { type CubraReads, type Deadlines, type Market, type MarketKind, type MarketState, type Params, type Position, type SealedHandles } from '../data/types';
 import { wagmiConfig } from './wagmi';
 
 const PAGE = 50n;
@@ -145,8 +145,8 @@ export const chainReads: CubraReads = {
       settlementTimeout: Number(settleTimeout),
     };
   },
-  async minimumCheck(id) {
-    return readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'minimumCheckHandle', args: [id] });
+  async minimumMetHandle(id) {
+    return readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'minimumMetHandle', args: [id] });
   },
   async deadlines(id): Promise<Deadlines> {
     const r = await opt(
@@ -180,17 +180,20 @@ export const chainReads: CubraReads = {
   async voidReason(m) {
     // Settlement steps ran, so the outcome was set: the settlement timeout cancelled it.
     if (m.settleDone > 0) return 'settlement';
+    // Only the two public timeouts cancel a market (H-02). A Resolved event before the cancellation means the
+    // settlement timeout; none means nobody resolved in time.
     if (LOGS_FROM_BLOCK !== undefined) {
-      const { voidFacts } = await import('./logs');
-      const f = await voidFacts(markets(), m.id, LOGS_FROM_BLOCK);
-      if (f) return !f.met ? 'minimum' : f.resolved ? 'settlement' : 'resolution';
+      const { wasResolved } = await import('./logs');
+      const r = await wasResolved(markets(), m.id, LOGS_FROM_BLOCK);
+      if (r !== null) return r ? 'settlement' : 'resolution';
     }
-    // Views only: a community market's creator deadline exists only once the minimum was met.
-    if (m.kind === Kind.Community) {
-      const d = await this.deadlines(m.id);
-      return d.proposeBy > 0 ? 'timeout' : 'minimum';
-    }
-    return null;
+    return 'timeout';
+  },
+  async publicGrants() {
+    if (LOGS_FROM_BLOCK === undefined) return null;
+    const { publicGrantCount } = await import('./logs');
+    const count = await publicGrantCount(ADDRESSES.acl, [markets(), vault()], LOGS_FROM_BLOCK);
+    return count === null ? null : { count, fromBlock: LOGS_FROM_BLOCK };
   },
   async vaultBinding() {
     const v = vault();

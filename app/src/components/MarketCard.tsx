@@ -14,7 +14,6 @@ export function MarketCard({ m, now, mine }: { m: Market; now: number; mine: boo
   const why = useVoidReason(m).data;
   const challengeUntil = m.proposedAt && params.data ? m.proposedAt + params.data.challengeWindow : undefined;
   const line = open ? null : stateLine(m, phase, { challengeUntil, voidReason: why });
-  const metPublic = ['awaiting', 'proposed', 'challenged', 'resolved', 'settling', 'settled'].includes(phase) || (phase === 'voided' && Boolean(why) && why !== 'minimum');
   const final = phase === 'settled' || phase === 'voided';
   return (
     <article className="mcard">
@@ -53,13 +52,11 @@ export function MarketCard({ m, now, mine }: { m: Market; now: number; mine: boo
               Yours
             </span>
           )}
-          {open ? (
+          {open && (
             <span className={phase === 'closing' ? 'tl2 soon' : 'tl2'}>
               <Icon name="clock" />
               {timeLeft(m.closeTime, now)}
             </span>
-          ) : (
-            metPublic && !mine && <span>Minimum met</span>
           )}
         </span>
       </div>

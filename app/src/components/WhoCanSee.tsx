@@ -49,7 +49,7 @@ export function WhoCanSeePanel({ hide, open, onToggle }: { hide: boolean; open: 
         <WhoRows hide={hide} />
       </div>
       <div className="wcs-note">
-        <span>The Cubra team, the oracle and the keeper can’t decrypt any of it. At close, only “minimum met” or “not met” is made public.</span>
+        <span>The Cubra team, the oracle and the keeper can’t decrypt any of it. Nothing about bets is ever made public, not even whether the market reached its minimum.</span>
         <Link className="link" to="/verify">
           Check it on-chain
         </Link>

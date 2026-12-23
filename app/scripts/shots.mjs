@@ -26,7 +26,17 @@ const SCREENS = [
   { name: 'market-settled', path: '/market/10', connect: true },
   { name: 'market-proposed', path: '/market/15', connect: true },
   { name: 'market-disconnected', path: '/market/2' },
-  { name: 'market-voided', path: '/market/11', connect: true },
+  // Settled below the minimum (H-02); the setup reveals the position, so the private refund line shows.
+  {
+    name: 'market-refund-minimum',
+    path: '/market/11',
+    connect: true,
+    setup: async (page) => {
+      await page.locator('.pos').getByRole('button', { name: 'Reveal' }).click();
+      await page.locator('.pos-refund').waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(1300);
+    },
+  },
   { name: 'market-voided-timeout', path: '/market/17', connect: true },
   { name: 'market-challenged', path: '/market/16', connect: true },
   { name: 'portfolio', path: '/portfolio', connect: true },
@@ -60,6 +70,7 @@ for (const width of [1440, 400]) {
     );
     await page.goto(base + s.path, { waitUntil: 'networkidle' });
     await page.waitForTimeout(700);
+    if (s.setup) await s.setup(page);
     const file = join(out, `${prefix}${s.name}-${width}.png`);
     await page.screenshot({ path: file, fullPage: true });
     console.log(file);

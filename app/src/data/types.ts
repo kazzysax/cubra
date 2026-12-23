@@ -4,17 +4,19 @@ import type { Address, Hex } from 'viem';
 export const MarketKind = { Imported: 0, Community: 1 } as const;
 export type MarketKind = (typeof MarketKind)[keyof typeof MarketKind];
 
-/** Mirrors ICubraMarkets.MarketState. */
+/**
+ * Mirrors ICubraMarkets.MarketState (renumbered by H-02, docs/interfaces/CHANGES.md 2026-12-23). Close needs no
+ * transaction: from closeTime the contract reports an Open market as AwaitingOutcome.
+ */
 export const MarketState = {
   Open: 0,
-  CheckRequested: 1,
-  Voided: 2,
-  AwaitingOutcome: 3,
-  Proposed: 4,
-  Challenged: 5,
-  Resolved: 6,
-  Settling: 7,
-  Settled: 8,
+  Voided: 1,
+  AwaitingOutcome: 2,
+  Proposed: 3,
+  Challenged: 4,
+  Resolved: 5,
+  Settling: 6,
+  Settled: 7,
 } as const;
 export type MarketState = (typeof MarketState)[keyof typeof MarketState];
 
@@ -56,7 +58,7 @@ export interface Params {
   minBettors: number;
   minStake: bigint;
   settleStepsPerTx: number;
-  /** Seconds after the minimum check: a market still without a final outcome can then be cancelled (refunds). */
+  /** Seconds after close: a market still without a final outcome can then be cancelled (refunds). */
   resolutionTimeout: number;
   /** Seconds after the outcome: a market whose settlement didn't finish can then be cancelled (refunds). */
   settlementTimeout: number;
@@ -65,7 +67,7 @@ export interface Params {
 /**
  * Deadlines, unix seconds; 0 when not applicable. `voidableAfter` follows the state: the resolution timeout in
  * AwaitingOutcome and Challenged, the settlement timeout in Resolved and Settling, 0 in every other state
- * (Proposed included). `proposeBy` is set only for community markets whose minimum was met.
+ * (Proposed included). `proposeBy` is closeTime + creatorDeadline for community markets, 0 for imported ones.
  */
 export interface Deadlines {
   proposeBy: number;
@@ -74,13 +76,13 @@ export interface Deadlines {
 }
 
 /**
- * Why a market was cancelled. All refunds are exact stakes.
- * - minimum: the minimum rule wasn't met at close.
- * - resolution: no final outcome within the resolution timeout of the minimum check.
+ * Why a market was cancelled: only the public timeouts cancel a market (H-02). The minimum rule never does; a
+ * market below it settles, and every claim pays back the exact stake, sealed. All refunds are exact stakes.
+ * - resolution: no final outcome within the resolution timeout of close.
  * - settlement: the outcome was set, but settlement didn't finish within the settlement timeout.
- * - timeout: one of the two timeouts, and this RPC can't tell which.
+ * - timeout: one of the two, and this RPC can't tell which.
  */
-export type VoidReason = 'minimum' | 'resolution' | 'settlement' | 'timeout';
+export type VoidReason = 'resolution' | 'settlement' | 'timeout';
 
 /** The vault's binding to its one markets contract (challenger C-01), read live for the Verify page. */
 export interface VaultBinding {
@@ -140,7 +142,11 @@ export interface CubraReads {
   cusdcBalance(account: Address): Promise<Sealed>;
   usdcBalance(account: Address): Promise<bigint>;
   params(): Promise<Params>;
-  minimumCheck(id: bigint): Promise<Hex>;
+  /**
+   * The sealed "minimum met" bit (ebool handle; zero hash before the first settleStep). Never public: only the
+   * markets contract and each account that has claimed may decrypt it.
+   */
+  minimumMetHandle(id: bigint): Promise<Hex>;
   deadlines(id: bigint): Promise<Deadlines>;
   sealedHandles(id: bigint): Promise<SealedHandles>;
   /** Zama ACL: may `account` decrypt `handle`? (Verify page) */
@@ -154,6 +160,11 @@ export interface CubraReads {
   /** Why a cancelled market was cancelled, from public data; null when this RPC can't tell. */
   voidReason(m: Market): Promise<VoidReason | null>;
   vaultBinding(): Promise<VaultBinding>;
+  /**
+   * Public-decryption grants ever made by CubraMarkets or CubraVault (Zama ACL AllowedForDecryption events; H-02:
+   * there should be none). null where the RPC doesn't serve logs.
+   */
+  publicGrants(): Promise<{ count: number; fromBlock: bigint } | null>;
 }
 
 export interface CubraActions {
@@ -177,8 +188,6 @@ export interface CubraActions {
   decideChallenge(id: bigint, outcome: boolean, on: OnStage): Promise<void>;
   resolve(id: bigint, outcome: boolean, on: OnStage): Promise<void>;
   resolveOverdue(id: bigint, outcome: boolean, on: OnStage): Promise<void>;
-  requestMinimumCheck(id: bigint, on: OnStage): Promise<void>;
-  finalizeMinimumCheck(id: bigint, on: OnStage): Promise<void>;
   settleStep(id: bigint, maxSteps: number, on: OnStage): Promise<void>;
   /** User decryption of the connected account's own values. Asks for a permit signature when needed. */
   decrypt(items: Sealed[], on: OnStage): Promise<Record<Hex, Clear>>;

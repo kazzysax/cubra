@@ -7,7 +7,7 @@
 > - **Sides:** each bettor chooses per bet. A side is **encrypted by default**; the bettor can choose to show it.
 > - **Pool sizes are never revealed**, not even after resolution. Settlement does its division on encrypted data.
 > - **Stakes, balances and payouts are always encrypted.** A shielded balance is never made public, by anyone, in any phase.
-> - **Small markets:** at least **3 bettors on each side, each with at least 1 cUSDC**, or the market is cancelled and everyone is refunded, with nothing revealed.
+> - **Small markets:** at least **3 bettors on each side, each with at least 1 cUSDC**, or everyone gets their exact stake back through the normal sealed payout, with nothing revealed, not even whether the minimum was met.
 > - **Phases:** 1 private markets · 2 private deposits and withdrawals (your profile unlinked from your wallet) · 3 choose what to reveal. Phases 1 and 2 must work on BSC testnet by Jan 15. Phase 3 will be built too, but only after the founder and the team agree exactly what can and can't be decrypted (§6).
 
 ## 1. How decryption works on Zama (the ground rules)

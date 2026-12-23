@@ -21,9 +21,11 @@ export const CHAIN_ID = MODE === 'testnet' ? 97 : 31337;
 export const LOCAL_RPC = String(import.meta.env.VITE_LOCAL_RPC ?? 'http://127.0.0.1:8545');
 export const BSC_RPC = String(import.meta.env.VITE_BSC_RPC ?? 'https://bsc-testnet.bnbchain.org');
 /**
- * Where to start reading public events, used only to tell why a market was cancelled (chain/reads.ts voidReason).
+ * Where to start reading public events, used only to tell which timeout cancelled a market (chain/reads.ts
+ * voidReason) and to count public-decryption grants on the Verify page (publicGrants; there should be none).
  * The local node has every block; on testnet set VITE_LOGS_FROM_BLOCK to the markets contract's deploy block and use
- * an RPC that serves eth_getLogs. Unset on testnet: the app tells what the views can, otherwise "Cancelled".
+ * an RPC that serves eth_getLogs. Unset on testnet: the app says "No outcome in time", and the Verify page points to
+ * the command-line check for the grants.
  * (The few-bettors note no longer needs logs: it reads the contract's bettorCount(id) view.)
  */
 const logsFrom = import.meta.env.VITE_LOGS_FROM_BLOCK as string | undefined;

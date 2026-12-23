@@ -2,29 +2,29 @@
 
 Phase 1 (private markets) is built and tested on a local chain. Nothing is deployed to BSC testnet yet.
 
-## Verified (rerun by the coordinator, Dec 22)
+## Verified (rerun by the coordinator, Dec 23)
 
 | Part | Command | Result |
 |---|---|---|
-| Contracts | `cd contracts && npm test` | 168 passing; lint clean |
-| Services | `cd services && npm run e2e -- --port <free port>` | 106/106 checks; typecheck and ABI check clean |
+| Contracts | `cd contracts && npm test` | 173 passing; lint clean |
+| Services | `cd services && npm run e2e -- --port <free port>` | 116/116 checks; typecheck clean |
 | App | `cd app && npm run check && npm run build:testnet` | clean |
-| App UI e2e | see app/STATUS.md (node, `scripts/local-deploy.mjs`, Vite `--mode local-node`, `scripts/e2e-local.mjs`) | passes, no console errors |
+| App UI e2e | see app/STATUS.md (node, `scripts/local-deploy.mjs --seed`, Vite `--mode local-node`, `scripts/e2e-local.mjs`) | passes (116 s), no console errors |
 
 Each folder's STATUS.md says how to run it and what is open. The interface log is docs/interfaces/CHANGES.md.
 
 ## Reviews
 
 - UI critique: review/ui/CRITIQUE-01.md. All findings fixed (app/STATUS.md lists each).
-- Challenger: review/challenge/FINDINGS.md. Fixed: C-01, H-01 (Resolved and Settling), M-02, M-03, M-04, M-05, M-01 (warning), L-01 to L-05, L-07.
+- Challenger: review/challenge/FINDINGS.md. Fixed: C-01, H-01, H-02 (minimum result sealed, Dec 23), M-02, M-03, M-04, M-05, M-01 (warning), L-01 to L-05, L-07. Open: H-03. The review files still describe the old public minimum check.
 - Testnet test plan: review/challenge/TESTNET_PLAN.md. Verification guide for outsiders: review/challenge/VERIFY.md.
 
 ## Open: founder decisions
 
-1. **H-03, betting after the answer is known.** Recommended: an oracle-only "close now" function. Alternative: drop the 10 curated markets marked ⚠ in services/markets/curated.md.
-2. **H-02, hidden sides deducible near the minimum.** Recommended: keep the minimum result sealed, so refunds happen inside each sealed payout (`select(met, payout, stake)`); this also removes the public decryption step and the stuck `CheckRequested` state (the rest of H-01). Alternative: count only hidden bets toward the minimum.
+1. **H-03, betting after the answer is known.** Options: an oracle-only "close now" function, the automatic oracle closing markets itself (docs/ORACLE.md), or dropping markets that can be decided on any day.
+2. **Automatic oracle** (docs/ORACLE.md): timing and the open questions there.
 
-The contracts were deliberately left unchanged for both until decided.
+Decided Dec 23: the minimum result stays sealed (built); imported markets come from Predict.fun (built; needs the mainnet API key for a real list).
 
 ## Open: before testnet
 

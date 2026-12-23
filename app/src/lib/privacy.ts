@@ -39,7 +39,7 @@ export const MARKET_ROWS: SeeRow[] = [
     what: 'How many bettors are on each side',
     who: 'nobody',
     whoLabel: 'Nobody',
-    note: 'Counted on encrypted data. Only “minimum met” or “not met” is made public, at close.',
+    note: 'Counted on encrypted data. Nothing is made public, not even whether the market reached its minimum. Each bettor learns that privately when they claim.',
   },
   {
     what: 'That your wallet bet in this market',
@@ -78,9 +78,21 @@ export const SETTLEMENT = [
 export const WINNER_MATH =
   'From your own stake and payout you can work out that market’s multiplier: the ratio between the pools, not their size.';
 
-/** CONFIDENTIALITY §4, minimum rule. */
+/** CONFIDENTIALITY §4, minimum rule (sealed since H-02, docs/interfaces/CHANGES.md 2026-12-23). */
 export const MINIMUM_RULE =
-  'At least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data. If not met at close, the market is cancelled and everyone is refunded, with nothing revealed.';
+  'At least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data. If not met, every bettor’s sealed payout is simply their exact stake back. Nothing is made public, not even whether the minimum was met; each bettor can decrypt that for their own market after claiming.';
+/** The same rule, short, for the market page while betting is open. */
+export const MINIMUM_SHORT = (n: number, stake: string) =>
+  `Needs ${n} or more bettors on each side, each with at least ${stake} cUSDC. If not, every claim pays back the exact stake, sealed. Nothing is made public: each bettor learns which, privately, after claiming.`;
+/** After close: the result of the minimum rule stays sealed. */
+export const MINIMUM_SEALED =
+  'Whether this market reached its minimum stays sealed too. Nothing is made public; each bettor learns it privately after claiming.';
+/**
+ * CONFIDENTIALITY §4 and §7 rule 4: shown only to the claimant, after their claim, from their own decryption of
+ * minimumMetHandle. Never shown to anyone else.
+ */
+export const REFUNDED_MINIMUM = (n: number) => `Refunded: this market didn’t reach ${n} bettors on each side.`;
+export const REFUNDED_MINIMUM_NOTE = 'Only you see this here. It’s never made public: a bettor learns it only by claiming.';
 export const NEAR_MINIMUM =
   'Small markets are the weak spot: someone holding every other stake could work out yours from their own payouts. Large markets are the real protection.';
 /**
@@ -142,5 +154,6 @@ export const VAULT_BINDING_INTRO =
 export const VAULT_BINDING_WHY =
   'Why it matters: binding works once, and it gave up the vault’s ownership in the same transaction. So no one, the Cubra team included, can add another contract with access to balances. Besides your own deposits and withdrawals, only CubraMarkets can debit or credit a Cubra balance, for bets, payouts and refunds.';
 
-/** CONFIDENTIALITY §7 rule 4. */
-export const ONLY_PUBLIC_VALUE = 'The only value ever made public is each market’s “minimum met” bit, at close.';
+/** CONFIDENTIALITY §7 rule 4 (H-02). */
+export const ONLY_PUBLIC_VALUE =
+  'Cubra never makes a value publicly decryptable. Nothing about a market’s bets is ever made public, not even whether it reached its minimum: only the markets contract and each bettor who has claimed can decrypt that bit, for their own market. Unshielding to USDC is public, as normal USDC always is.';

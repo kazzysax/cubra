@@ -50,14 +50,18 @@ interface State {
   positions: Record<string, DemoPosition>;
   mine: string[];
   permit: boolean;
-  minCheck: Record<string, Hex>;
-  /** Why a cancelled market was cancelled (the chain tells this from public events and views). */
+  /**
+   * The sealed "minimum met" bit per market, made at the first settlement step (H-02). Decryptable only by an
+   * account that has claimed in that market; never public.
+   */
+  met: Record<string, Hex>;
+  /** Which timeout cancelled a market (the chain tells this from public events and views). */
   voids: Record<string, VoidReason>;
   /** When the outcome became final, for the settlement timeout (the contract keeps resolvedAt). */
   resolvedAt: Record<string, number>;
 }
 
-const KEY = 'cubra.demo.v5';
+const KEY = 'cubra.demo.v6';
 
 function newHandle(s: State, value: Clear): Hex {
   s.seq += 1;
@@ -77,7 +81,7 @@ function clearOf(s: State, h: Hex): Clear {
 function seed(): State {
   const now = Math.floor(Date.now() / 1000);
   const s: State = {
-    version: 5,
+    version: 6,
     seq: 0,
     markets: [],
     kms: {},
@@ -87,7 +91,7 @@ function seed(): State {
     positions: {},
     mine: [],
     permit: false,
-    minCheck: {},
+    met: {},
     voids: {},
     resolvedAt: {},
   };
@@ -124,7 +128,9 @@ function seed(): State {
     [MarketKind.Imported, MarketState.AwaitingOutcome, `Will ETH close above $4,000 on ${d(t.eth)}?`, 'Crypto', `ETH/USDT daily close on a major exchange, ${d(t.eth)} (UTC)`, t.eth],
     [MarketKind.Imported, MarketState.Settling, 'Will the latest jobs report beat expectations?', 'Economy', 'Official release vs consensus estimate', t.jobs, { outcome: true, settleDone: 41, settleTotal: 64 }],
     [MarketKind.Imported, MarketState.Settled, `Will the Lakers beat the Celtics on ${d(t.game)}?`, 'Sports', 'Final score, official league site', t.game, { outcome: true, settleDone: 64, settleTotal: 64 }],
-    [MarketKind.Imported, MarketState.Voided, 'Will a new chess world champion be crowned this year?', 'Culture', 'FIDE announcement', t.chess],
+    // Settled below the minimum (H-02): it looks like any settled market; each claim pays back the exact stake, and
+    // only a bettor who has claimed can decrypt that it was a refund.
+    [MarketKind.Imported, MarketState.Settled, 'Will a new chess world champion be crowned this year?', 'Culture', 'FIDE announcement', t.chess, { outcome: false, settleDone: 64, settleTotal: 64 }],
     [MarketKind.Community, MarketState.Open, 'Will the BNB privacy hackathon get over 200 submissions?', 'Tech', 'Count shown on the hackathon page at the deadline, 15 Jan 23:59 UTC', now + 25 * DAY, { creator: creatorA }],
     [MarketKind.Community, MarketState.Open, 'Will it snow in London on New Year’s Day?', 'Weather', 'Met Office daily summary for 1 Jan', now + 10 * DAY + 2 * H, { creator: creatorB }],
     [MarketKind.Community, MarketState.Open, 'Will a Zama-powered app pass 10,000 users by March?', 'Tech', 'Public user count from the app’s own dashboard, 1 Mar', now + 70 * DAY, { creator: creatorA }],
@@ -133,6 +139,9 @@ function seed(): State {
     // Settlement stalled after the outcome and the settlement timeout passed: cancelled, exact refunds.
     [MarketKind.Imported, MarketState.Voided, 'Will the comet be visible to the naked eye this month?', 'Science', 'Observatory bulletin at month end', now - 45 * DAY, { createdAt: now - 60 * DAY, outcome: true, settleDone: 27, settleTotal: 64 }],
   ];
+  // Imported markets mirror public Predict.fun markets. These demo ones are illustrative, so their source link goes
+  // to predict.fun itself rather than to a market page that may not exist.
+  const PREDICT = 'https://predict.fun';
   seeds.forEach(([kind, state, question, category, resolution, closeTime, extra], i) => {
     s.markets.push({
       id: BigInt(i),
@@ -140,7 +149,7 @@ function seed(): State {
       state,
       question,
       category,
-      resolution,
+      resolution: kind === MarketKind.Imported ? `${resolution}. Source: ${PREDICT}` : resolution,
       creator: kind === MarketKind.Imported ? DEMO_ORACLE : creatorA,
       createdAt: Math.min(now - 9 * DAY, closeTime - DAY),
       closeTime,
@@ -168,11 +177,16 @@ function seed(): State {
   pos(2, 0n, 80n * U, { publicNo: true });
   pos(9, 120n * U, 0n);
   pos(10, 300n * U, 0n);
-  pos(11, 0n, 45n * U);
+  // Below the minimum: the keeper already claimed for the demo wallet (claimFor), paying back the exact stake.
+  pos(11, 0n, 45n * U, { claimed: true, payout: newHandle(s, 45n * U) });
   // The keeper already claimed this refund for the demo wallet (claimFor): ready to reveal, nothing to do.
   pos(17, 60n * U, 0n, { claimed: true, payout: newHandle(s, 60n * U) });
-  s.voids['11'] = 'minimum';
+  s.met['9'] = newHandle(s, true);
+  s.met['10'] = newHandle(s, true);
+  s.met['11'] = newHandle(s, false);
+  s.met['17'] = newHandle(s, true);
   s.voids['17'] = 'settlement';
+  s.resolvedAt['11'] = t.chess + 2 * H;
   s.resolvedAt['9'] = t.jobs + 2 * H;
   s.resolvedAt['10'] = t.game + 2 * H;
   s.resolvedAt['17'] = now - 44 * DAY + 2 * H;
@@ -187,7 +201,7 @@ function load(): State {
     const raw = sessionStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw, (_k, v) => (typeof v === 'string' && /^__big:/.test(v) ? BigInt(v.slice(6)) : v)) as State;
-      if (parsed.version === 5) return parsed;
+      if (parsed.version === 6) return parsed;
     }
   } catch {
     /* fresh seed */
@@ -231,6 +245,24 @@ function market(id: bigint): Market {
   return m;
 }
 
+const nowS = () => Math.floor(Date.now() / 1000);
+
+/** Like the contract (H-02): close needs no transaction; from closeTime an Open market reports AwaitingOutcome. */
+function view(m: Market): Market {
+  return m.state === MarketState.Open && nowS() >= m.closeTime ? { ...m, state: MarketState.AwaitingOutcome } : { ...m };
+}
+
+/** Like the contract: resolve and propose revert CubraBettingStillOpen before close. */
+function afterClose(id: bigint) {
+  if (nowS() < market(id).closeTime) throw new Error('The contract refused it: betting is still open. Nothing was taken.');
+}
+
+/** The demo account may decrypt a market's "minimum met" bit only once it has claimed there. */
+function metAllowed(handle: Hex): boolean {
+  const k = Object.keys(state.met).find((id) => state.met[id] === handle);
+  return k === undefined || Boolean(state.positions[k]?.claimed);
+}
+
 function addSealed(h: Hex, delta: bigint): Hex {
   return newHandle(state, (clearOf(state, h) as bigint) + delta);
 }
@@ -253,11 +285,11 @@ export const demoParams: Params = {
 
 export const demoReads: CubraReads = {
   async markets() {
-    return state.markets.map((m) => ({ ...m }));
+    return state.markets.map(view);
   },
   async market(id) {
     const m = state.markets.find((x) => x.id === id);
-    return m && { ...m };
+    return m && view(m);
   },
   async marketsOf() {
     return state.mine.map((k) => BigInt(k));
@@ -282,23 +314,21 @@ export const demoReads: CubraReads = {
   async params() {
     return demoParams;
   },
-  async minimumCheck(id) {
-    return state.minCheck[`${id}`] ?? zeroHash;
+  async minimumMetHandle(id) {
+    return state.met[`${id}`] ?? zeroHash;
   },
   async deadlines(id): Promise<Deadlines> {
-    // Like the contract: the clocks start when the minimum is met ("awaitingSince"); a market cancelled at the
-    // minimum check never had them. voidableAfter follows the state, and is 0 outside the four states that can time out.
-    const m = market(id);
-    const met = m.state >= MarketState.AwaitingOutcome || (m.state === MarketState.Voided && state.voids[`${id}`] !== 'minimum');
-    const awaitingSince = met ? m.closeTime + 600 : 0;
-    const resolvedAt = state.resolvedAt[`${id}`] ?? awaitingSince + DAY;
+    // Like the contract (H-02): a community creator's deadline counts from close, known from creation, and the
+    // resolution timeout runs from close too. voidableAfter follows the state, 0 outside the four that can time out.
+    const m = view(market(id));
+    const resolvedAt = state.resolvedAt[`${id}`] ?? m.closeTime + DAY;
     const s = m.state;
     return {
-      proposeBy: met && m.kind === MarketKind.Community ? awaitingSince + demoParams.creatorDeadline : 0,
+      proposeBy: m.kind === MarketKind.Community ? m.closeTime + demoParams.creatorDeadline : 0,
       challengeUntil: m.proposedAt ? m.proposedAt + demoParams.challengeWindow : 0,
       voidableAfter:
         s === MarketState.AwaitingOutcome || s === MarketState.Challenged
-          ? awaitingSince + demoParams.resolutionTimeout
+          ? m.closeTime + demoParams.resolutionTimeout
           : s === MarketState.Resolved || s === MarketState.Settling
             ? resolvedAt + demoParams.settlementTimeout
             : 0,
@@ -312,11 +342,11 @@ export const demoReads: CubraReads = {
     // Simulated ACL, shaped like the contracts': the markets contract may compute on every handle it holds; the
     // demo account may decrypt only its own values; nobody else may decrypt anything.
     if (account === DEMO_MARKETS) return true;
-    return account === DEMO_ACCOUNT && handle in state.kms && !Object.values(state.minCheck).includes(handle);
+    return account === DEMO_ACCOUNT && handle in state.kms && metAllowed(handle);
   },
-  async isPublic(handle) {
-    // Only the minimum-check bit is made publicly decryptable, at close.
-    return Object.values(state.minCheck).includes(handle);
+  async isPublic() {
+    // Like the contracts (H-02): no value is ever made publicly decryptable.
+    return false;
   },
   async bettorCount() {
     // Demo markets have no real bettors to count, and the app never invents counts.
@@ -328,6 +358,10 @@ export const demoReads: CubraReads = {
   async vaultBinding() {
     // Simulated, shaped like the bound contracts: one markets contract, no owner.
     return { markets: DEMO_MARKETS, owner: zeroAddress, pendingOwner: zeroAddress, marketsVault: DEMO_VAULT };
+  },
+  async publicGrants() {
+    // Simulated, like the contracts: they never make a value publicly decryptable.
+    return { count: 0, fromBlock: 0n };
   },
 };
 
@@ -392,7 +426,7 @@ export const demoActions: CubraActions = {
   },
   async bet(id, isYes, amount, hideSide, on) {
     const m = market(id);
-    if (m.state !== MarketState.Open || m.closeTime <= Date.now() / 1000) throw new Error('Betting is closed for this market.');
+    if (view(m).state !== MarketState.Open) throw new Error('Betting is closed for this market.');
     on('encrypting');
     await wait(1300);
     await tx(on, 1100);
@@ -432,8 +466,11 @@ export const demoActions: CubraActions = {
     let payout: bigint;
     if (m.state === MarketState.Voided) payout = (clearOf(state, p.stakeYes) as bigint) + (clearOf(state, p.stakeNo) as bigint);
     else if (m.state === MarketState.Settled) {
+      // Like the contract: select(met, winnings, stakeYes + stakeNo), with the same steps either way.
+      const met = clearOf(state, state.met[`${id}`] ?? zeroHash) === true;
       const win = (clearOf(state, m.outcome ? p.stakeYes : p.stakeNo) as bigint) || 0n;
-      payout = (win * 1_734_000n) / 1_000_000n; // demo multiplier, never shown
+      const stake = (clearOf(state, p.stakeYes) as bigint) + (clearOf(state, p.stakeNo) as bigint);
+      payout = met ? (win * 1_734_000n) / 1_000_000n : stake; // demo multiplier, never shown
     } else throw new Error('Claims open once the market is settled or voided.');
     p.claimed = true;
     p.payout = newHandle(state, payout);
@@ -486,6 +523,7 @@ export const demoActions: CubraActions = {
     on('done');
   },
   async proposeOutcome(id, outcome, on) {
+    afterClose(id);
     await tx(on);
     Object.assign(market(id), { state: MarketState.Proposed, outcome, proposedAt: Math.floor(Date.now() / 1000) });
     save();
@@ -503,7 +541,8 @@ export const demoActions: CubraActions = {
   async finalize(id, on) {
     const m = market(id);
     const d = await demoReads.deadlines(id);
-    const now = Math.floor(Date.now() / 1000);
+    const now = nowS();
+    m.state = view(m).state;
     if (m.state === MarketState.Proposed) {
       if (now < d.challengeUntil) throw new Error('The contract refused it: the challenge window is still open. Nothing was taken.');
     } else if (!d.voidableAfter || now < d.voidableAfter) throw new Error('The contract refused it: too early. Nothing was taken.');
@@ -526,6 +565,7 @@ export const demoActions: CubraActions = {
     on('done');
   },
   async resolve(id, outcome, on) {
+    afterClose(id);
     await tx(on);
     Object.assign(market(id), { state: MarketState.Resolved, outcome });
     state.resolvedAt[`${id}`] = Math.floor(Date.now() / 1000);
@@ -533,33 +573,18 @@ export const demoActions: CubraActions = {
     on('done');
   },
   async resolveOverdue(id, outcome, on) {
+    afterClose(id);
     await tx(on);
     Object.assign(market(id), { state: MarketState.Resolved, outcome });
     state.resolvedAt[`${id}`] = Math.floor(Date.now() / 1000);
     save();
     on('done');
   },
-  async requestMinimumCheck(id, on) {
-    await tx(on);
-    const m = market(id);
-    m.state = MarketState.CheckRequested;
-    state.minCheck[`${id}`] = newHandle(state, true);
-    save();
-    on('done');
-  },
-  async finalizeMinimumCheck(id, on) {
-    on('proof');
-    await wait(1000);
-    await tx(on);
-    const m = market(id);
-    m.state = (clearOf(state, state.minCheck[`${id}`] ?? zeroHash) as boolean) ? MarketState.AwaitingOutcome : MarketState.Voided;
-    if (m.state === MarketState.Voided) state.voids[`${id}`] = 'minimum';
-    save();
-    on('done');
-  },
   async settleStep(id, maxSteps, on) {
     await tx(on, 1400);
     const m = market(id);
+    // The first step computes the sealed "minimum met" bit. Demo markets stand in for big ones: met.
+    if (m.settleDone === 0 && !state.met[`${id}`]) state.met[`${id}`] = newHandle(state, true);
     m.settleDone = Math.min(m.settleTotal, m.settleDone + Math.min(maxSteps, demoParams.settleStepsPerTx));
     m.state = m.settleDone >= m.settleTotal ? MarketState.Settled : MarketState.Settling;
     save();
@@ -576,7 +601,7 @@ export const demoActions: CubraActions = {
     await wait(800);
     const out: Record<Hex, Clear> = {};
     for (const i of items) {
-      if (!(i.handle in state.kms) && i.handle !== zeroHash) throw new Error('Not allowed: this value is not yours to decrypt.');
+      if ((!(i.handle in state.kms) || !metAllowed(i.handle)) && i.handle !== zeroHash) throw new Error('Not allowed: this value is not yours to decrypt.');
       out[i.handle] = clearOf(state, i.handle);
     }
     on('done');

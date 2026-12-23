@@ -108,7 +108,7 @@ export default function CreatePage() {
         {done ? (
           <div className="panel cr-done">
             <OkLine ok title="Market created">
-              It’s open for sealed positions now. Propose the outcome after it closes and the minimum is met.
+              It’s open for sealed positions now. Propose the outcome after it closes.
             </OkLine>
             <div className="row2">
               <Link className="btn btn-ghost" to="/?tab=community">
@@ -201,10 +201,10 @@ export default function CreatePage() {
                 <WhoTag all>Everyone</WhoTag>
               </div>
               <p>
-                You propose the outcome{p ? ` within ${duration(p.creatorDeadline)} of the minimum check` : ''}. Anyone can challenge it
+                You propose the outcome{p ? ` within ${duration(p.creatorDeadline)} of close` : ''}. Anyone can challenge it
                 {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the team multisig decides
-                challenges, and the side it agrees with gets both bonds. If a challenge is still undecided {p ? duration(p.resolutionTimeout) : '30 days'} after the
-                minimum check, the market can be cancelled with refunds and you get both bonds. Miss your deadline, and the team multisig can post the outcome and
+                challenges, and the side it agrees with gets both bonds. If a challenge is still undecided {p ? duration(p.resolutionTimeout) : '30 days'} after
+                close, the market can be cancelled with refunds and you get both bonds. Miss your deadline, and the team multisig can post the outcome and
                 keep your bond. {BONDS_PUBLIC}
               </p>
             </div>
