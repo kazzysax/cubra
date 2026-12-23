@@ -4,16 +4,21 @@ import { zeroHash, type Address, type Hex } from 'viem';
 import { useConnection, useDisconnect } from 'wagmi';
 import { chainReads, latestBlockTime } from '../chain/reads';
 import { ADDRESSES, CONTRACTS_READY, IS_DEMO } from '../config/mode';
-import { DEMO_ACCOUNT, DEMO_MARKETS, demoReads, onDemoChange } from '../demo/store';
+import { DEMO_ACCOUNT, DEMO_MARKETS, demoReads, demoRoundReads, onDemoChange } from '../demo/store';
+import { chainRoundReads } from '../chain/rounds';
+import { PHASE2 } from '../config/phase';
+import { depositRoundsOf, destinationOf, lockProfile, useProfile, withdrawalsOf } from '../profile/store';
 import { useActions } from './actionsContext';
 import { demoConnection, remember, resetRevealedFor, useDemoConnected, useRevealed } from './session';
-import type { Clear, CubraActions, CubraReads, Market, OnStage, Position, Sealed, Stage } from './types';
+import type { Clear, CubraActions, CubraReads, Market, OnStage, Position, RoundReads, Sealed, Stage } from './types';
 import { MarketState } from './types';
 import { runs, type RunMeta } from './runs';
 import { chainNow, setClockOffset } from '../lib/time';
 import { contractErrorName } from '../lib/errors';
 
 export const reads: CubraReads = IS_DEMO ? demoReads : chainReads;
+/** Phase 2 round views (vault v2). */
+export const roundReads: RoundReads = IS_DEMO ? demoRoundReads : chainRoundReads;
 const READS_READY = IS_DEMO || CONTRACTS_READY;
 
 /** The markets contract: stakes and payouts are its handles (the decryption request names it). */
@@ -24,8 +29,28 @@ export function useMe(): { address?: Address; isConnected: boolean; connector?: 
   const demo = useDemoConnected();
   const conn = useConnection();
   const address = IS_DEMO ? (demo ? DEMO_ACCOUNT : undefined) : conn.address;
-  useEffect(() => resetRevealedFor(address ? `${address}:${IS_DEMO ? 'demo' : conn.chainId}` : undefined), [address, conn.chainId]);
+  const profile = useProfile();
+  // Phase 2: the profile belongs to the wallet that opened it. Another wallet, or none, locks it.
+  const stale = PHASE2 && profile.status !== 'locked' && profile.wallet !== address;
+  useEffect(() => {
+    if (stale) lockProfile();
+  }, [stale]);
+  // Decrypted values belong to one wallet, chain and (Phase 2) open profile; any change wipes them.
+  const prof = PHASE2 && profile.status === 'open' && !stale ? `:${profile.address}` : '';
+  const owner = address ? `${address}:${IS_DEMO ? 'demo' : conn.chainId}${prof}` : undefined;
+  useEffect(() => resetRevealedFor(owner), [owner]);
   return { address, isConnected: Boolean(address), connector: IS_DEMO ? 'Demo wallet' : conn.connector?.name };
+}
+
+/**
+ * Who bets, claims and decrypts. Phase 1: the connected wallet. Phase 2: the open private profile of the connected
+ * wallet, or nobody while it is locked (the wallet never bets).
+ */
+export function useActor(): Address | undefined {
+  const me = useMe();
+  const p = useProfile();
+  if (!PHASE2) return me.address;
+  return p.status === 'open' && me.address && p.wallet === me.address ? p.address : undefined;
 }
 
 export function useDisconnectMe() {
@@ -106,7 +131,7 @@ export function useBettorCount(id: bigint | undefined) {
 }
 
 export function useMine() {
-  const { address } = useMe();
+  const address = useActor();
   return useQuery({
     queryKey: ['cubra', 'mine', address],
     queryFn: () => reads.marketsOf(address as Address),
@@ -123,18 +148,18 @@ export const positionQuery = (id: bigint | undefined, address: Address | undefin
 });
 
 export function usePosition(id: bigint | undefined) {
-  const { address } = useMe();
+  const address = useActor();
   return useQuery(positionQuery(id, address));
 }
 
 /** Positions for several markets at once (same cache as usePosition). */
 export function usePositions(ids: bigint[]) {
-  const { address } = useMe();
+  const address = useActor();
   return useQueries({ queries: ids.map((id) => positionQuery(id, address)) });
 }
 
 export function usePayout(id: bigint | undefined, enabled = true) {
-  const { address } = useMe();
+  const address = useActor();
   return useQuery({
     queryKey: ['cubra', 'payout', id?.toString(), address],
     queryFn: () => reads.payout(id as bigint, address as Address),
@@ -155,19 +180,95 @@ export function useMinimumMet(id: bigint | undefined, enabled = true) {
   });
 }
 
+/** The wallet's USDC and cUSDC, and the actor's sealed Cubra balance (Phase 2: the profile's; none while locked). */
 export function useBalances() {
   const { address } = useMe();
+  const actor = useActor();
   const q = useQuery({
-    queryKey: ['cubra', 'balances', address],
+    queryKey: ['cubra', 'balances', address, actor],
     queryFn: async () => {
       const a = address as Address;
-      const [usdc, cusdc, vault] = await Promise.all([reads.usdcBalance(a), reads.cusdcBalance(a), reads.vaultBalance(a)]);
+      const [usdc, cusdc, vault] = await Promise.all([reads.usdcBalance(a), reads.cusdcBalance(a), reads.vaultBalance(actor as Address)]);
       return { usdc, cusdc, vault };
+    },
+    enabled: READS_READY && Boolean(address) && Boolean(actor),
+    refetchInterval: IS_DEMO ? false : 10_000,
+  });
+  return q;
+}
+
+/** Phase 2: the wallet's own USDC and cUSDC (it shields and deposits; it never holds a Cubra balance). */
+export function useWalletBalances() {
+  const { address } = useMe();
+  return useQuery({
+    queryKey: ['cubra', 'wallet', address],
+    queryFn: async () => {
+      const a = address as Address;
+      const [usdc, cusdc] = await Promise.all([reads.usdcBalance(a), reads.cusdcBalance(a)]);
+      return { usdc, cusdc };
     },
     enabled: READS_READY && Boolean(address),
     refetchInterval: IS_DEMO ? false : 10_000,
   });
-  return q;
+}
+
+const ROUNDS_READY = PHASE2 && READS_READY;
+const roundPoll = IS_DEMO ? false : 15_000;
+
+export function useRoundRules() {
+  return useQuery({ queryKey: ['cubra', 'p2', 'rules'], queryFn: () => roundReads.rules(), enabled: ROUNDS_READY, staleTime: 60_000 });
+}
+
+export function useOpenDepositRound() {
+  return useQuery({ queryKey: ['cubra', 'p2', 'dround'], queryFn: () => roundReads.openDepositRound(), enabled: ROUNDS_READY, refetchInterval: roundPoll });
+}
+
+export function useOpenWithdrawalRound(toUSDC: boolean) {
+  return useQuery({
+    queryKey: ['cubra', 'p2', 'wround', toUSDC],
+    queryFn: () => roundReads.openWithdrawalRound(toUSDC),
+    enabled: ROUNDS_READY,
+    refetchInterval: roundPoll,
+  });
+}
+
+/** Deposit rounds this browser deposited into from the connected wallet, with their state and the profile's claim. */
+export function useMyDepositRounds() {
+  const { address } = useMe();
+  const actor = useActor();
+  return useQuery({
+    queryKey: ['cubra', 'p2', 'mydep', address, actor],
+    queryFn: async () => {
+      const ids = depositRoundsOf(address as Address);
+      return Promise.all(
+        ids.map(async (id) => {
+          const [r, claimed] = await Promise.all([roundReads.depositRound(id), actor ? roundReads.hasClaimedDepositRound(id, actor) : Promise.resolve(false)]);
+          return { ...r, claimed };
+        }),
+      );
+    },
+    enabled: ROUNDS_READY && Boolean(address),
+    refetchInterval: roundPoll,
+  });
+}
+
+/** Withdrawals this browser filed for the open profile, with their round state and payout. */
+export function useMyWithdrawals() {
+  const actor = useActor();
+  return useQuery({
+    queryKey: ['cubra', 'p2', 'mywd', actor],
+    queryFn: async () =>
+      Promise.all(
+        withdrawalsOf(actor as Address).map(async (w) => {
+          const id = BigInt(w.round);
+          const to = destinationOf(w);
+          const [round, paid] = await Promise.all([roundReads.withdrawalRound(id), to ? roundReads.hasBeenPaidOut(id, to) : Promise.resolve(false)]);
+          return { w, to, round, paid };
+        }),
+      ),
+    enabled: ROUNDS_READY && Boolean(actor),
+    refetchInterval: roundPoll,
+  });
 }
 
 /** True when the user has a position in this market (from marketsOf, public in Phase 1). */

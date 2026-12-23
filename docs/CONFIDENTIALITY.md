@@ -83,7 +83,7 @@ Phase 2 replaces "your wallet bet in this market" with "your profile bet in this
 ### Your wallet and your profile
 - **Profile key.** Your browser derives it from a one-time signature with your wallet. Your wallet never sends anything on-chain about it, and you can recover it on any device by signing the same message again. The link exists only on your device.
 - **Profile name.** A pseudonym (for example "silentfox"), shown publicly with the profile's address.
-- **The wallet never bets.** It shields and deposits. The profile bets, claims and withdraws, and the **Cubra relayer** sends those actions and pays their gas, so the profile never needs BNB from your wallet. The relayer can't decrypt anything or move funds: every action needs your profile's signature.
+- **The wallet never bets.** It shields and deposits. The profile bets, claims and withdraws, sending its own transactions, so its encrypted inputs are bound to the profile and nobody can reuse them. The **Cubra relayer** tops up the profile's gas with test BNB, so the profile never needs BNB from your wallet, and it sends withdrawal payouts. It can't decrypt anything, act for the profile or move funds anywhere but to the address a payout names.
 
 ### In: shield, deposit, claim
 
@@ -91,7 +91,7 @@ Phase 2 replaces "your wallet bet in this market" with "your profile bet in this
 |---|---|---|---|
 | 1. Shield USDC → cUSDC (skip it if you hold cUSDC) | Your wallet, through Zama's wrapper | "Your wallet shielded **5,000 USDC**." Public, as normal USDC always is | Nothing about Cubra or your profile |
 | 2. Deposit cUSDC into the Cubra vault | Your wallet | "Your wallet deposited into Cubra, round #12" | The amount, and which profile it is for. Both encrypted in your browser |
-| 3. Claim from the round | Your profile, through the relayer | "silentfox claimed from round #12" | The amount, and which of the round's deposits were silentfox's |
+| 3. Claim from the round | Your profile (gas from the relayer) | "silentfox claimed from round #12" | The amount, and which of the round's deposits were silentfox's |
 
 The vault checks every deposit in the round against the claiming profile on encrypted data (`FHE.eq` on the encrypted profile address, then `FHE.select`). Matches are added to the profile's encrypted balance and zeroed; the rest add 0. The contract never learns which deposit matched, so if 15 wallets deposited in round #12, silentfox could be any of them.
 
@@ -104,7 +104,7 @@ The vault checks every deposit in the round against the claiming profile on encr
 
 A withdrawal is the mirror image of a deposit: your profile files an encrypted request (amount and destination, both encrypted) into the round, and each destination later claims, matched on encrypted data. The relayer can submit that claim for any address, since it can only credit that address.
 
-- **Stealth withdrawal (unlinkable):** to a fresh one-time address that only you control (ERC-5564). The relayer pays its gas, because funding it from your wallet would create a link.
+- **One-time address (unlinkable):** to a fresh address derived from your profile key, so only you control it and you can recover it by opening your profile again. The relayer sends the payout and can top up its gas, because funding it from your wallet would create a link.
 - **Split withdrawal (same address):** to your own wallet, in smaller, irregular amounts over time. It hides the amount pattern, but people see your wallet receiving from Cubra.
 - **Stay shielded:** keep the cUSDC. Nothing is revealed until you unshield.
 
@@ -117,7 +117,10 @@ The app warns about two mistakes: sending from a stealth address straight back t
 | Timing (deposit then claim, resolution then withdrawal) | Can hint at a link | Rounds; the app suggests waiting |
 | Withdrawal to your main wallet | Shows your wallet receiving from Cubra | Stealth withdrawal |
 | The relayer sees network metadata | It could log IP addresses, and the app sees your wallet when you deposit | We don't log IPs or tie sessions together. A policy, not a cryptographic guarantee, and we say so. Users who need more can use a VPN or Tor |
-| The relayer can refuse to submit | Your profile's actions are delayed | It can't read or move anything. A fallback comes after Phase 2 |
+| The relayer can refuse gas or payouts | Your profile's actions are delayed | It can't read or move anything. Anyone can call `payOut` and the round closes, so a profile with gas from elsewhere needs no relayer |
+| Round flooding | Someone fills a round with their own 0-amount deposits or requests, shrinking the real anonymity set (they know which slots are theirs) | No cheap on-chain fix. The app shows each round's size; policy and monitoring on testnet |
+| A round below the minimum | It has no timeout or cancel, so its money waits until the round fills | Anyone can complete it; a timeout is an open item |
+| Pending rounds live in your browser | Another device won't list your pending claims and payouts | Open your profile on the same browser, or a later "find my rounds" with an RPC that serves logs |
 | The app runs in your browser | Changed front-end code could leak the wallet–profile link | The link never leaves your device; the front-end code is published so anyone can check |
 
 ## 6. Phase 3: choose what to reveal (draft, to be agreed before building)

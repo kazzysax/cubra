@@ -28,13 +28,27 @@ const common = {
   },
 };
 
-function build(): ZamaConfig {
+/** The FHE chain preset and transport for this mode (shared with the Phase 2 profile SDK, chain/profileChain.ts). */
+export function fheTarget() {
   if (MODE === 'testnet') {
     const chain = { ...bscTestnet, network: BSC_RPC };
-    return createConfig({ ...common, chains: [chain], relayers: { [chain.id]: web({ offloadWorker: ZAMA_WORKER_URL }) } });
+    return { chain, relayer: web({ offloadWorker: ZAMA_WORKER_URL }) };
   }
-  const chain = { ...hardhat, network: LOCAL_RPC };
-  return createConfig({ ...common, chains: [chain], relayers: { [chain.id]: cleartext() } });
+  return { chain: { ...hardhat, network: LOCAL_RPC }, relayer: cleartext() };
+}
+
+/** The options both SDKs share: short-lived permits, no telemetry, the app's event bus. */
+export const zamaCommon = {
+  transportKeyPairTTL: common.transportKeyPairTTL,
+  permitTTL: common.permitTTL,
+  telemetry: common.telemetry,
+  onEvent: common.onEvent,
+};
+
+function build(): ZamaConfig {
+  const { chain, relayer } = fheTarget();
+  // One chain per build; the preset union widens the key type, so name it as the config expects.
+  return createConfig({ ...common, chains: [chain], relayers: { [chain.id]: relayer } as never });
 }
 
 export const zamaConfig: ZamaConfig = build();

@@ -123,6 +123,9 @@ export type Stage =
   | 'confirming' // waiting for the block
   | 'proof' // public decryption with KMS proof
   | 'finalizing' // the second transaction of a cash out: pays out the publicly decrypted amount
+  | 'gas' // Phase 2: the relayer tops up the profile's gas
+  | 'signing' // Phase 2: the profile key signs and sends, in this browser (no wallet prompt)
+  | 'relayer' // Phase 2: the relayer sends it and pays the gas
   | 'done';
 
 /** Stage note from `claim` when the position was already paid (by the keeper's claimFor, or another tab). */
@@ -167,6 +170,45 @@ export interface CubraReads {
   publicGrants(): Promise<{ count: number; fromBlock: bigint } | null>;
 }
 
+/** A deposit or withdrawal round's public state (ICubraVaultRounds). Never an amount or a slot's address. */
+export interface RoundInfo {
+  id: bigint;
+  slots: number;
+  /** Block time of the first slot; 0 while the round has no slot yet. */
+  openedAt: number;
+  closed: boolean;
+  /** Anyone may close it now. */
+  closable: boolean;
+  /** Withdrawal rounds: false pays cUSDC, true unwraps to USDC at the destination. */
+  toUSDC: boolean;
+}
+
+export interface RoundRules {
+  /** Fewest slots before a round may be closed. */
+  min: number;
+  /** Most slots; a full round closes by itself. null until the vault reports it. */
+  max: number | null;
+  /** Seconds after the first slot before a round may be closed. */
+  window: number;
+}
+
+/** Phase 2 reads (docs/PHASE2.md §3). Views only, no logs. */
+export interface RoundReads {
+  rules(): Promise<RoundRules>;
+  /** The open deposit round, or the one the next deposit opens (slots 0). */
+  openDepositRound(): Promise<RoundInfo>;
+  depositRound(id: bigint): Promise<RoundInfo>;
+  /** The open withdrawal round of a mode, or the one the next request opens. */
+  openWithdrawalRound(toUSDC: boolean): Promise<RoundInfo>;
+  withdrawalRound(id: bigint): Promise<RoundInfo>;
+  counts(): Promise<{ deposit: bigint; withdrawal: bigint }>;
+  hasClaimedDepositRound(id: bigint, profile: Address): Promise<boolean>;
+  hasBeenPaidOut(id: bigint, destination: Address): Promise<boolean>;
+  /** Slot handles, for the ACL check: allowed to the vault only, never public. */
+  depositSlot(id: bigint, index: number): Promise<{ who: Hex; amount: Hex }>;
+  withdrawalSlot(id: bigint, index: number): Promise<{ who: Hex; amount: Hex }>;
+}
+
 export interface CubraActions {
   mintUsdc(amount: bigint, on: OnStage): Promise<void>;
   shield(amount: bigint, on: OnStage): Promise<void>;
@@ -193,4 +235,18 @@ export interface CubraActions {
   decrypt(items: Sealed[], on: OnStage): Promise<Record<Hex, Clear>>;
   /** Drop this browser's decryption permits for the connected account (the next Reveal asks to sign again). */
   resetPrivate(): Promise<void>;
+
+  // Phase 2 (behind VITE_PHASE2). The wallet signs only shield and depositToRound; the open profile signs the rest.
+  /** Wallet: deposit into the open deposit round for `profile` (encrypted). Returns the round it joined. */
+  depositToRound(amount: bigint, profile: Address, on: OnStage): Promise<bigint>;
+  /** Anyone: close the open deposit round once it is closable. */
+  closeDepositRound(on: OnStage): Promise<void>;
+  /** Profile: claim from a closed deposit round. */
+  claimDepositRound(round: bigint, on: OnStage): Promise<void>;
+  /** Profile: file a withdrawal (amount and destination encrypted together). Returns the round it joined. */
+  requestWithdrawal(amount: bigint, destination: Address, toUSDC: boolean, on: OnStage): Promise<bigint>;
+  /** Anyone: close the open withdrawal round of a mode once it is closable. */
+  closeWithdrawalRound(toUSDC: boolean, on: OnStage): Promise<void>;
+  /** The relayer: pay a destination out of a closed withdrawal round (it pays the gas). */
+  payOut(round: bigint, destination: Address, on: OnStage): Promise<void>;
 }

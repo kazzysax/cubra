@@ -370,3 +370,47 @@ main[tabindex='-1']:focus,#side:focus{outline:none}
 /* CHALLENGE M-01: the few-bettors note, calm Frost with an info icon, never red */
 .hint.few{color:var(--frost)}
 .hint.few .ic{color:var(--steel)}
+
+/* ---------------------------------------------------------------- Phase 2 (VITE_PHASE2): private profile and rounds */
+.prof{position:relative;display:flex;gap:16px;align-items:flex-start;margin-top:20px;padding:20px;border-radius:var(--r-xl);background:linear-gradient(135deg,rgba(142,197,255,.06),rgba(11,16,32,0) 46%),var(--s1);border:1px solid var(--line);box-shadow:var(--edge);overflow:hidden;scroll-margin-top:calc(var(--hdr) + 16px)}
+.prof::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;background:radial-gradient(420px 120px at 0% 0%,rgba(142,197,255,.10),transparent 70%);opacity:.8}
+.prof.on{border-color:var(--ice-edge)}
+.prof .idn{flex:none;border-radius:12px}
+.prof-mark{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--s2);border:1px solid var(--line-2);color:var(--ice)}
+.prof-mark .ic{width:20px;height:20px}
+.prof-b{position:relative;z-index:1;display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
+.prof-sub{font-size:14px;color:var(--fog);max-width:68ch}
+.prof-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.prof-name{font-size:18px;letter-spacing:.01em;color:var(--frost)}
+.prof-addr{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--steel)}
+.prof-acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.prof-need{border-color:var(--ice-edge)}
+.prof-need-line{display:flex;flex-direction:column;gap:10px;align-items:stretch;font-size:13px;color:var(--fog)}
+.profchip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px 0 6px;border-radius:var(--r-pill);border:1px solid var(--ice-edge);background:var(--ice-tint);font-size:12px;color:var(--frost);transition:border-color var(--d2) var(--ease)}
+.profchip:hover{border-color:var(--ice)}
+.profchip .idn{border-radius:6px}
+.flow .node-p{border-color:var(--ice-edge)}
+.rounds{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.round{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 12px;border-radius:var(--r-md);background:var(--s2);border:1px solid var(--line)}
+.round>.steps,.round>.hint,.round>.round-note{grid-column:1/-1}
+.round-l{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px;color:var(--steel);line-height:17px}
+.round-l b{font-size:14px;font-weight:500;color:var(--frost)}
+.round-l small{font-size:12px;color:var(--steel)}
+.round-ok,.round-wait{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--fog)}
+.round-ok .ic{width:14px;height:14px}
+.round-wait{color:var(--steel)}
+.round-note{font-size:12px;color:var(--steel)}
+.wd-ctl{display:flex;flex-direction:column;gap:10px}
+.wd-dest{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--s2);cursor:pointer;transition:border-color var(--d2) var(--ease)}
+.opt:hover{border-color:var(--line-2)}
+.opt.on{border-color:var(--ice-edge);background:linear-gradient(0deg,var(--ice-tint),var(--ice-tint)),var(--s2)}
+.opt input{margin:3px 0 0;accent-color:var(--ice)}
+.opt span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.opt b{font-size:13px;font-weight:500;color:var(--frost)}
+.opt small{font-size:12px;color:var(--steel);overflow-wrap:anywhere}
+.wd-mode{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.p2-policy{margin-top:16px;max-width:80ch}
+@media(max-width:639px){.prof{flex-direction:column;padding:16px}.wd-dest{grid-template-columns:minmax(0,1fr)}.round{grid-template-columns:minmax(0,1fr)}.round .btn{width:100%}}
+/* Narrow headers: the profile chip keeps its identicon and drops the name (the panel and tickets still show it). */
+@media(max-width:639px){.profchip{padding:0 6px;gap:0}.profchip .mono{display:none}}

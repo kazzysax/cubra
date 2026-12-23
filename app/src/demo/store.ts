@@ -13,10 +13,15 @@ import type {
   OnStage,
   Params,
   Position,
+  RoundInfo,
+  RoundReads,
+  RoundRules,
   SealedHandles,
   VoidReason,
 } from '../data/types';
 import { ALREADY_PAID, MarketKind, MarketState } from '../data/types';
+import { PHASE2, PROFILE_LOCKED } from '../config/phase';
+import { profileState } from '../profile/store';
 
 export const DEMO_ACCOUNT: Address = getAddress('0x5ea1ed0000000000000000000000000000c0b4a7');
 export const DEMO_ORACLE: Address = getAddress('0x0ac1e00000000000000000000000000000000097');
@@ -59,9 +64,31 @@ interface State {
   voids: Record<string, VoidReason>;
   /** When the outcome became final, for the settlement timeout (the contract keeps resolvedAt). */
   resolvedAt: Record<string, number>;
+  /** Phase 2: the simulated vault v2 rounds. Other wallets' slots are counts only; this browser's carry amounts. */
+  dRounds: DemoRound[];
+  wRounds: DemoRound[];
+  /** Phase 2: what payouts sent to addresses other than the demo wallet (one-time addresses). */
+  elsewhere: Record<string, { cusdc: string; usdc: string }>;
 }
 
-const KEY = 'cubra.demo.v6';
+interface DemoSlot {
+  index: number;
+  /** The profile (deposit) or destination (withdrawal), encrypted on the real vault. */
+  who: Address;
+  amount: string;
+}
+
+interface DemoRound {
+  slots: number;
+  openedAt: number;
+  closed: boolean;
+  toUSDC: boolean;
+  mine: DemoSlot[];
+  /** Profiles that claimed (deposit rounds) or destinations paid (withdrawal rounds). Public on the real vault. */
+  done: string[];
+}
+
+const KEY = 'cubra.demo.v7';
 
 function newHandle(s: State, value: Clear): Hex {
   s.seq += 1;
@@ -81,7 +108,7 @@ function clearOf(s: State, h: Hex): Clear {
 function seed(): State {
   const now = Math.floor(Date.now() / 1000);
   const s: State = {
-    version: 6,
+    version: 7,
     seq: 0,
     markets: [],
     kms: {},
@@ -94,6 +121,9 @@ function seed(): State {
     met: {},
     voids: {},
     resolvedAt: {},
+    dRounds: [],
+    wRounds: [],
+    elsewhere: {},
   };
   s.cusdc = newHandle(s, 640n * U);
   s.vault = newHandle(s, 1_250n * U);
@@ -190,6 +220,14 @@ function seed(): State {
   s.resolvedAt['9'] = t.jobs + 2 * H;
   s.resolvedAt['10'] = t.game + 2 * H;
   s.resolvedAt['17'] = now - 44 * DAY + 2 * H;
+  // Phase 2 rounds (simulated other wallets). Deposit round #12 and withdrawal round #7 are open and have run past
+  // the window, so one more slot makes them closable.
+  const r = (slots: number, openedAt: number, closed: boolean, toUSDC = false): DemoRound => ({ slots, openedAt, closed, toUSDC, mine: [], done: [] });
+  [6, 9, 5, 11, 7, 8, 4, 12, 6, 9, 7, 14].forEach((n, i) => s.dRounds.push(r(n, now - (13 - i) * 5 * H, true)));
+  s.dRounds.push(r(2, now - 70 * 60, false));
+  [5, 3, 8, 4, 6, 3, 9].forEach((n, i) => s.wRounds.push(r(n, now - (8 - i) * 7 * H, true, i % 3 === 1)));
+  s.wRounds.push(r(4, now - 75 * 60, false, false));
+  s.wRounds.push(r(1, now - 10 * 60, false, true));
   return s;
 }
 
@@ -201,7 +239,7 @@ function load(): State {
     const raw = sessionStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw, (_k, v) => (typeof v === 'string' && /^__big:/.test(v) ? BigInt(v.slice(6)) : v)) as State;
-      if (parsed.version === 6) return parsed;
+      if (parsed.version === 7) return parsed;
     }
   } catch {
     /* fresh seed */
@@ -341,8 +379,14 @@ export const demoReads: CubraReads = {
   async isAllowed(handle, account) {
     // Simulated ACL, shaped like the contracts': the markets contract may compute on every handle it holds; the
     // demo account may decrypt only its own values; nobody else may decrypt anything.
-    if (account === DEMO_MARKETS) return true;
-    return account === DEMO_ACCOUNT && handle in state.kms && metAllowed(handle);
+    if (account === DEMO_MARKETS || account === DEMO_VAULT) return true;
+    if (!(handle in state.kms) || !metAllowed(handle)) return false;
+    if (!PHASE2) return account === DEMO_ACCOUNT;
+    // Phase 2: the wallet holds only its cUSDC; the open profile holds the bets, payouts and the Cubra balance.
+    // Round slots are synthetic handles outside the demo KMS: the vault's alone.
+    const p = profileState();
+    const isProfile = p.status === 'open' && p.address !== undefined && sameAddr(p.address, account);
+    return handle === state.cusdc ? account === DEMO_ACCOUNT : isProfile;
   },
   async isPublic() {
     // Like the contracts (H-02): no value is ever made publicly decryptable.
@@ -365,7 +409,184 @@ export const demoReads: CubraReads = {
   },
 };
 
+// ---------------------------------------------------------------- Phase 2: simulated vault v2 rounds
+
+export const demoRoundRules: RoundRules = { min: 3, max: 40, window: H };
+
+function roundInfo(r: DemoRound | undefined, id: number): RoundInfo {
+  if (!r) return { id: BigInt(id), slots: 0, openedAt: 0, closed: false, closable: false, toUSDC: false };
+  const closable = !r.closed && r.slots >= demoRoundRules.min && nowS() >= r.openedAt + demoRoundRules.window;
+  return { id: BigInt(id), slots: r.slots, openedAt: r.openedAt, closed: r.closed, closable, toUSDC: r.toUSDC };
+}
+const openIndex = (rs: DemoRound[], toUSDC?: boolean) => rs.findIndex((r) => !r.closed && (toUSDC === undefined || r.toUSDC === toUSDC));
+const slotHandle = (kind: string, id: bigint, i: number, part: string) => keccak256(toHex(`slot-${kind}-${id}-${i}-${part}`));
+
+function joinRound(rs: DemoRound[], toUSDC: boolean, slot: Omit<DemoSlot, 'index'>): bigint {
+  let i = openIndex(rs, rs === state.wRounds ? toUSDC : undefined);
+  if (i < 0) {
+    rs.push({ slots: 0, openedAt: nowS(), closed: false, toUSDC, mine: [], done: [] });
+    i = rs.length - 1;
+  }
+  const r = rs[i];
+  r.mine.push({ ...slot, index: r.slots });
+  r.slots += 1;
+  if (r.slots >= (demoRoundRules.max ?? Infinity)) r.closed = true;
+  return BigInt(i);
+}
+
+function closeRound(rs: DemoRound[], toUSDC?: boolean) {
+  const i = openIndex(rs, toUSDC);
+  if (i < 0 || !roundInfo(rs[i], i).closable) throw new Error('The contract refused it: this round can’t close yet. Nothing was sent.');
+  rs[i].closed = true;
+}
+
+const sameAddr = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+function needProfile(): Address {
+  const p = profileState();
+  if (p.status !== 'open' || !p.address) throw new Error(PROFILE_LOCKED);
+  return p.address;
+}
+
+/** The profile signs in the browser and sends its own transaction (no wallet prompt). */
+async function profileTx(on: OnStage, ms = 900) {
+  on('signing');
+  await wait(450);
+  on('confirming', { txHash: fakeTx() });
+  await wait(ms);
+}
+
+export const demoRoundReads: RoundReads = {
+  async rules() {
+    return demoRoundRules;
+  },
+  async openDepositRound() {
+    const i = openIndex(state.dRounds);
+    return i < 0 ? roundInfo(undefined, state.dRounds.length) : roundInfo(state.dRounds[i], i);
+  },
+  async depositRound(id) {
+    return roundInfo(state.dRounds[Number(id)], Number(id));
+  },
+  async openWithdrawalRound(toUSDC) {
+    const i = openIndex(state.wRounds, toUSDC);
+    return i < 0 ? { ...roundInfo(undefined, state.wRounds.length), toUSDC } : roundInfo(state.wRounds[i], i);
+  },
+  async withdrawalRound(id) {
+    return roundInfo(state.wRounds[Number(id)], Number(id));
+  },
+  async counts() {
+    return { deposit: BigInt(state.dRounds.length), withdrawal: BigInt(state.wRounds.length) };
+  },
+  async hasClaimedDepositRound(id, profile) {
+    return (state.dRounds[Number(id)]?.done ?? []).some((x) => sameAddr(x, profile));
+  },
+  async hasBeenPaidOut(id, destination) {
+    return (state.wRounds[Number(id)]?.done ?? []).some((x) => sameAddr(x, destination));
+  },
+  async depositSlot(id, index) {
+    return { who: slotHandle('d', id, index, 'profile'), amount: slotHandle('d', id, index, 'amount') };
+  },
+  async withdrawalSlot(id, index) {
+    return { who: slotHandle('w', id, index, 'destination'), amount: slotHandle('w', id, index, 'amount') };
+  },
+};
+
+/** Demo: what payouts sent to an address other than the demo wallet. */
+export function demoElsewhere(address: Address): { cusdc: bigint; usdc: bigint } {
+  const e = Object.entries(state.elsewhere).find(([a]) => sameAddr(a, address))?.[1];
+  return { cusdc: BigInt(e?.cusdc ?? '0'), usdc: BigInt(e?.usdc ?? '0') };
+}
+
 export const demoActions: CubraActions = {
+  async depositToRound(amount, profile, on) {
+    on('encrypting');
+    await wait(1100);
+    await tx(on);
+    // Like the vault: the amount cUSDC reports as moved (an encrypted 0 when short) becomes the round's slot.
+    const bal = clearOf(state, state.cusdc) as bigint;
+    const moved = amount <= bal ? amount : 0n;
+    state.cusdc = addSealed(state.cusdc, -moved);
+    const id = joinRound(state.dRounds, false, { who: profile, amount: moved.toString() });
+    save();
+    on('done');
+    return id;
+  },
+  async closeDepositRound(on) {
+    await tx(on, 700);
+    closeRound(state.dRounds);
+    save();
+    on('done');
+  },
+  async claimDepositRound(round, on) {
+    const me = needProfile();
+    const r = state.dRounds[Number(round)];
+    if (!r?.closed) throw new Error('The contract refused it: this round hasn’t closed yet. Nothing was sent.');
+    await profileTx(on, 1100);
+    // Like the vault: every slot is checked against the caller on encrypted data; matches are credited and zeroed.
+    let sum = 0n;
+    for (const slot of r.mine)
+      if (sameAddr(slot.who, me)) {
+        sum += BigInt(slot.amount);
+        slot.amount = '0';
+      }
+    state.vault = addSealed(state.vault, sum);
+    if (!r.done.some((x) => sameAddr(x, me))) r.done.push(me);
+    save();
+    on('done');
+  },
+  async requestWithdrawal(amount, destination, toUSDC, on) {
+    needProfile();
+    on('encrypting');
+    await wait(1000);
+    await profileTx(on);
+    // Like the vault: debits select(balance >= amount, amount, 0), never a revert on an encrypted condition.
+    const bal = clearOf(state, state.vault) as bigint;
+    const debit = amount <= bal ? amount : 0n;
+    state.vault = addSealed(state.vault, -debit);
+    const id = joinRound(state.wRounds, toUSDC, { who: destination, amount: debit.toString() });
+    save();
+    on('done');
+    return id;
+  },
+  async closeWithdrawalRound(toUSDC, on) {
+    await profileTx(on, 700);
+    closeRound(state.wRounds, toUSDC);
+    save();
+    on('done');
+  },
+  async payOut(round, destination, on) {
+    const r = state.wRounds[Number(round)];
+    if (!r?.closed) throw new Error('The vault refused it: this round hasn’t closed yet. Nothing was sent.');
+    on('relayer');
+    await wait(700);
+    on('confirming', { txHash: fakeTx() });
+    await wait(900);
+    let sum = 0n;
+    for (const slot of r.mine)
+      if (sameAddr(slot.who, destination)) {
+        sum += BigInt(slot.amount);
+        slot.amount = '0';
+      }
+    if (r.toUSDC) {
+      on('proof');
+      await wait(700);
+      on('finalizing', { txHash: fakeTx() });
+      await wait(700);
+    }
+    if (sameAddr(destination, DEMO_ACCOUNT)) {
+      if (r.toUSDC) state.usdc = (BigInt(state.usdc) + sum).toString();
+      else state.cusdc = addSealed(state.cusdc, sum);
+    } else {
+      const k = getAddress(destination);
+      const e = state.elsewhere[k] ?? { cusdc: '0', usdc: '0' };
+      if (r.toUSDC) e.usdc = (BigInt(e.usdc) + sum).toString();
+      else e.cusdc = (BigInt(e.cusdc) + sum).toString();
+      state.elsewhere[k] = e;
+    }
+    if (!r.done.some((x) => sameAddr(x, destination))) r.done.push(destination);
+    save();
+    on('done');
+  },
   async resetPrivate() {
     state.permit = false;
     save();
@@ -602,6 +823,8 @@ export const demoActions: CubraActions = {
     const out: Record<Hex, Clear> = {};
     for (const i of items) {
       if ((!(i.handle in state.kms) || !metAllowed(i.handle)) && i.handle !== zeroHash) throw new Error('Not allowed: this value is not yours to decrypt.');
+      // Phase 2: only the wallet's cUSDC opens without the profile.
+      if (PHASE2 && i.handle !== state.cusdc && i.handle !== zeroHash && profileState().status !== 'open') throw new Error(PROFILE_LOCKED);
       out[i.handle] = clearOf(state, i.handle);
     }
     on('done');

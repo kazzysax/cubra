@@ -1,12 +1,14 @@
 # App status
 
 > Kept current by the frontend agent. The UI critic starts Phase B from this file.
-> Last update: Dec 23, 2026 (morning). All screens built; Phase 1 runs end to end through the app on a local node.
+> Last update: Dec 23, 2026 (midday). All screens built; Phase 1 runs end to end through the app on a local node.
 > CRITIQUE-01 (UI critic) and the challenger's app items M-01, M-05, L-03 are addressed: see the tables below.
 > The contract round of Dec 22 (C-01 vault binding, M-02 claimFor, H-01 settlement-timeout voids, L-01 bonds,
 > L-02 first block, L-05 Ownable2Step) is wired: see "Contract changes wired".
 > **Dec 23: H-02 (the minimum stays sealed) and Predict.fun imports are wired:** see "H-02 and Predict.fun". Nothing
 > about a market's bets is public any more, not even whether it reached its minimum; states are renumbered.
+> **Dec 23 (midday): Phase 2 is built behind `VITE_PHASE2`, off everywhere** (see "Phase 2"). With it off, nothing of
+> Phase 2 renders and the Phase 1 e2e passes unchanged.
 
 **For the UI critic:** the SealingText snippet in CRITIQUE-01 (and `mocks/cubra.js`, if it carries the same code) needs
 a clamp. The first requestAnimationFrame timestamp can be earlier than the `performance.now()` taken at start, so
@@ -113,6 +115,47 @@ Screens of the run: `screenshots/e2e/`.
 The old `screenshots/local-*.png` (services stack, Dec 22) showed the public minimum check and were removed; the e2e
 screens above are the current local-node evidence.
 
+## Phase 2 (docs/PHASE2.md §2 and §5), behind `VITE_PHASE2`: off until the reveal
+
+**The flag.** `src/config/phase.ts`: `PHASE2 = import.meta.env.VITE_PHASE2 === 'on'`, a build-time constant. The
+default in code is off, and `.env.example`, `.env.demo`, `.env.local-node` and `.env.testnet` all say `off`. Every
+Phase 2 component checks it first. With it off, no route, nav item, copy or hint renders, and the bundler drops the
+Phase 2 screens and copy from the build (checked: a `build:testnet` holds none of the profile message, "private
+profile", "Deposit into a round", "one-time" or the Phase 2 who-can-see rows). What stays is code without screens:
+the vault v2 round ABI, the profile store and the demo round store (three generic demo error strings). `VITE_RELAYER_URL` defaults to the local relayer (`http://127.0.0.1:8590`), none on testnet.
+Turn it on for a run: `VITE_PHASE2=on npx vite --mode demo --port 5174` (process env beats the mode files).
+
+| Piece | Where | What it does |
+|---|---|---|
+| Profile key | `src/profile/key.ts`, `tags.ts` | `keccak256(signature)` of the exact PHASE2 §2 message; 0 and ≥ n rejected; name = adjective + animal + 3 hex; one-time keys `keccak256(key ‖ "withdraw" ‖ index)` |
+| Profile store | `src/profile/store.ts` | In memory only. First use signs twice (determinism check); "differs" blocks deposits until a backup is downloaded; open from a backup file; lock; locks on wallet change. localStorage holds only hashed-tag flags, the next one-time index, and this browser's pending round numbers (never a key or the profile address) |
+| Actor | `data/hooks.ts` `useActor()` | Phase 1: the wallet. Phase 2: the open profile (nobody while locked). Positions, payouts, the Cubra balance and the ACL lines follow it; cUSDC and USDC stay the wallet's |
+| Profile signer (chain) | `chain/profileChain.ts`, `ZamaBridge.tsx` | The profile key is a local viem account and the Zama SDK signer (`@zama-fhe/sdk/viem`, memory storage): bet, claim, claim from round, withdraw, close a withdrawal round, decrypt. Gas from the relayer (`POST /gas`) when low, never from the wallet. Decrypt splits: cUSDC via the wallet, the rest via the profile |
+| Wallet side (chain) | `chain/actions.ts` | `depositToRound`: the profile encrypted as `eaddress` for (vault, cUSDC) in the hook data, amount for (cUSDC, wallet), one `confidentialTransferAndCall`; round id from `DepositedToRound`. `closeDepositRound`. `payOut` via the relayer (`chain/relayer.ts`, `POST /payout`, then waits for `hasBeenPaidOut`) |
+| Round views | `chain/rounds.ts`, `lib/roundsAbi.ts` | ICubraVaultRounds views only, no logs. ABI matches `contracts/exports/abi/ICubraVaultRounds.json` (checked) |
+| Money | `routes/MoneyPhase2.tsx` | Profile panel; wallet / wallet cUSDC / profile balance; Shield → Deposit into a round (slot count, closing rule) → Claim from the round; Withdraw into a round (one-time address by default or any address, warning for the connected wallet; cUSDC or USDC) → Pay out (relayer), export the one-time key. Warnings: exact amount, one-time address back to the wallet, timing, relayer policy |
+| Elsewhere | Ticket, Portfolio, Shell, WhoCanSee, Verify | Ticket and Portfolio ask for the profile; "silentfox-3f2 placed a position"; header chip; Phase 2 who-can-see rows (market and Verify tables); Verify "Deposit and withdrawal rounds" check (sizes, slot handles vault-only, never public); the ACL check names "your wallet" and "your profile" |
+| Demo | `demo/store.ts` (v7) | Simulated vault v2 rounds: deposit round #12 open with 2 slots past its window, withdrawal round #7 (cUSDC) the same, #8 (USDC); min 3, max 40 (as the contract), window 1 h; the relayer simulated. In Phase 2 the wallet may decrypt only its cUSDC |
+| Local deploy | `scripts/local-deploy.mjs` | Vault v2 constructor `(token, admin, 3, window)`; `--round-window=<s>` for local runs |
+
+**Checks (Dec 23):** `npm run check` and `npm run build:testnet` clean. Flag off: `scripts/e2e-local.mjs` (Phase 1)
+PASS on a fresh node 8546 with vault v2; `scripts/e2e-phase2.mjs … off` PASS (no Phase 2 copy or component on 8
+routes). Flag on: `scripts/e2e-phase2.mjs … on` (demo, 14 steps) PASS. `scripts/e2e-phase2-local.mjs` PASS: a fresh
+node, vault v2 with a 60 s window, the real relayer (`services/relayer`), the app in local-node mode. Three wallets
+(#2–#4) open profiles (the app's profile address matches `keccak256(personal_sign)` from the node), shield and
+deposit into round #0; each profile claims with gas from the relayer, #2 reveals 21.00 with the profile key, files a
+withdrawal to a one-time address and bets on market #0 as its profile; the relayer pays each one-time address. Then
+every transaction is scanned: no transaction's from, to, plain arguments or Cubra event names a wallet together with
+its profile. (On this node the cleartext FHE mock puts plain values inside input proofs and logs them from the mock
+host contracts; the scan leaves those out, as on a real chain they are ciphertexts and zero-knowledge proofs.)
+Screenshots: `scripts/shots-phase2.mjs` → `screenshots/p2-*.png` (8 screens at 1440 and 400, git-ignored; the script
+fails on any horizontal overflow).
+
+**Copy follows the code, not CONFIDENTIALITY §5 where they differ:** §5 says the relayer "sends those actions and
+pays their gas" and "Claim from the round | Your profile, through the relayer"; in the code the profile sends its own
+transactions and the relayer only tops up its gas and sends payouts (PHASE2 §1). §5 also names ERC-5564 for stealth
+withdrawals; the app's one-time addresses are PHASE2 §2's derived keys, so it doesn't name ERC-5564.
+
 ## H-02 and Predict.fun (docs/interfaces/CHANGES.md, Dec 23)
 
 | Change | In the app | Checked |
@@ -198,3 +241,9 @@ screens above are the current local-node evidence.
 - `docs/CONFIDENTIALITY.md` §3 says the payout is decryptable "After you claim"; with claimFor it is "after it’s
   claimed, by you or the keeper". The app's "Your payout" row keeps the doc's wording until the doc owner changes it.
 - The main bundle grew ~10 kB (603 → 614 kB, gzip 177 → 179 kB): the generated ABI lists every event and error.
+- Phase 2 adds ~32 kB to the main bundle with the flag off (613 → 644 kB, gzip 179 → 186 kB): the demo rounds, round
+  views and ABI, the profile store, and the new `ICubraVaultRounds.json` export that the exports glob pulls in. Screens
+  and copy drop out of flag-off builds; key derivation (secp256k1) and the profile SDK load only when a profile opens.
+- Phase 2: the profile's pending rounds live in this browser's localStorage (round numbers, a one-time index or a
+  typed address). Another device sees its profile but not those pending claims and payouts until the same rounds are
+  entered again; a "find my rounds" from `DepositedToRound` logs would need an RPC with logs.

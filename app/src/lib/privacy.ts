@@ -1,8 +1,9 @@
 /**
  * Every privacy sentence in the UI comes from here, and every sentence here comes from
  * docs/CONFIDENTIALITY.md (section in the comment). Nothing may claim more than the contracts do.
- * Phase 1 only: no Phase 2 (profiles, rounds) or Phase 3 (reveals) claims.
+ * Phase 1, plus the Phase 2 block at the end (§5), shown only while VITE_PHASE2 is on. No Phase 3 (reveals) claims.
  */
+import { PHASE2 } from '../config/phase';
 
 export type Who = 'you' | 'nobody' | 'everyone' | 'you-or-everyone';
 
@@ -157,3 +158,81 @@ export const VAULT_BINDING_WHY =
 /** CONFIDENTIALITY §7 rule 4 (H-02). */
 export const ONLY_PUBLIC_VALUE =
   'Cubra never makes a value publicly decryptable. Nothing about a market’s bets is ever made public, not even whether it reached its minimum: only the markets contract and each bettor who has claimed can decrypt that bit, for their own market. Unshielding to USDC is public, as normal USDC always is.';
+
+// ---------------------------------------------------------------- Phase 2 (CONFIDENTIALITY §5), behind VITE_PHASE2
+// Wording follows what the code does: the profile sends its own transactions, and the relayer tops up its gas and
+// sends payouts. (CONFIDENTIALITY §5 still says the relayer sends the profile's actions; flagged to the coordinator.)
+
+export const P2 = {
+  profileWhat:
+    'Your profile bets, claims and withdraws. Your wallet only shields and deposits, and never bets. Nobody can link the two: the link exists only on this device.',
+  profileKey:
+    'Your browser derives it from a signature with your wallet. Nothing is sent on-chain about it, and signing the same message again recovers it on any device.',
+  profileName: 'A pseudonym, shown publicly with your profile’s address.',
+  profileSees: 'This name and address, each time your profile bets, claims or withdraws. Hidden: which wallet it belongs to.',
+  sameSig: 'Your wallet signs the same way each time, so signing again recovers this profile on any device.',
+  diffSig:
+    'Your wallet gave two different signatures, so signing again won’t recover this profile. Download a backup before you deposit, and keep it safe: it is the profile’s key.',
+  backupNote: 'The backup is your profile’s private key. Anyone who has it controls the profile.',
+  gas: 'The Cubra relayer tops up your profile’s gas, so your wallet never funds it. It can’t decrypt anything or move funds.',
+  deposit: (round: string) => `Your wallet deposited into Cubra, round #${round}`,
+  depositHidden: 'The amount, and which profile it’s for. Both encrypted in your browser.',
+  claim: (name: string, round: string) => `${name} claimed from round #${round}`,
+  claimHidden: 'The amount, and which of the round’s deposits were yours.',
+  roundHides: (n: number) => `Your deposit hides among the round’s ${n === 1 ? 'other deposit' : 'others'}.`,
+  withdraw: (name: string, round: string) => `${name} filed a withdrawal in round #${round}`,
+  withdrawHidden: 'The amount and the destination, both encrypted in your browser.',
+  paid: (to: string, usdc: boolean) => (usdc ? `${to} received USDC from Cubra. Normal USDC is always public.` : `${to} received cUSDC from Cubra`),
+  paidHidden: 'Which profile it came from.',
+  paidHiddenAmount: 'The amount, and which profile it came from.',
+  oneTime: 'A fresh address only you control. The relayer pays its payout, so nothing links it to your wallet.',
+  stayShielded: 'Stay shielded: keep the cUSDC. Nothing is revealed until you unshield.',
+  warnExact: 'Don’t withdraw exactly what you deposited. A matching amount can link your profile to your wallet.',
+  warnBack: 'Don’t send from a one-time address straight back to your wallet. That links them in public.',
+  warnWallet: 'This is your connected wallet. People will see it receive from Cubra. A one-time address keeps it unlinked.',
+  timing: 'Wait a while between depositing and claiming, and between a result and a withdrawal. Rounds hide which deposit is yours; timing can still hint.',
+  relayerPolicy:
+    'The relayer sees network details such as your IP address. It doesn’t log them or tie requests together. That is a policy, not a cryptographic guarantee; use a VPN or Tor if you need more.',
+} as const;
+
+export const P2_ROUND_RULE = (min: number, max: number | null, windowS: number) => {
+  const w = windowS % 3600 === 0 ? `${windowS / 3600 === 1 ? 'an hour' : `${windowS / 3600} hours`}` : `${Math.round(windowS / 60)} minutes`;
+  return max ? `Closes at ${max} slots, or once it has ${min} and is ${w} old.` : `Closes once it has ${min} slots and is ${w} old.`;
+};
+
+/** CONFIDENTIALITY §5: the Phase 2 version of each market line. */
+export const MARKET_ROWS_P2: SeeRow[] = !PHASE2
+  ? []
+  : MARKET_ROWS.map((r) =>
+  r.what === 'That your wallet bet in this market'
+    ? {
+        what: 'That your profile bet in this market',
+        who: 'everyone',
+        whoLabel: 'Everyone',
+        note: 'Anyone can see your profile’s name and address bet here, never your wallet: nobody can link the two. Not your side unless you show it, and never your size.',
+      }
+    : r,
+    );
+
+/** CONFIDENTIALITY §5: the Phase 2 money lines. */
+export const MONEY_ROWS_P2: SeeRow[] = !PHASE2
+  ? []
+  : [
+  { what: 'Your cUSDC balance and your profile’s Cubra balance', who: 'you', whoLabel: 'Only you', note: 'Never made public, in any phase.' },
+  { what: 'Which wallet your profile belongs to', who: 'you', whoLabel: 'Only you, on this device', note: 'The link never goes on-chain.' },
+  {
+    what: 'That your wallet deposited into Cubra, and in which round',
+    who: 'everyone',
+    whoLabel: 'Everyone',
+    note: 'The amount, and which profile it’s for, are encrypted. Your deposit hides among the round’s others.',
+  },
+  { what: 'That your profile claimed from a round', who: 'everyone', whoLabel: 'Everyone', note: 'The amount, and which of the round’s deposits were yours, stay hidden.' },
+  {
+    what: 'That your profile filed a withdrawal, and that an address was paid from a round',
+    who: 'everyone',
+    whoLabel: 'Everyone',
+    note: 'The amount and which profile paid it stay hidden. A USDC payout is public at the destination, as normal USDC always is.',
+  },
+  { what: 'Shield and unshield amounts (USDC ↔ cUSDC)', who: 'everyone', whoLabel: 'Everyone', note: 'Normal USDC is always public.' },
+  { what: 'Creator and challenger bonds on community markets', who: 'everyone', whoLabel: 'Everyone', note: 'Public, fixed amounts.' },
+    ];

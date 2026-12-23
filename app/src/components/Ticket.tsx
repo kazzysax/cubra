@@ -8,7 +8,10 @@ import { useConnection, useSwitchChain } from 'wagmi';
 import { CHAIN_ID, explorerTx, IS_DEMO, MODE, MODE_LABEL, ON_CHAIN } from '../config/mode';
 import { isFirstEncryption, usePrefetchEncryption } from '../config/zamaWorker';
 import { useActions } from '../data/actionsContext';
-import { useBalances, useBettorCount, useMe, useParams, useReveal, useRun, valueOf } from '../data/hooks';
+import { useActor, useBalances, useBettorCount, useMe, useParams, useReveal, useRun, valueOf } from '../data/hooks';
+import { PHASE2 } from '../config/phase';
+import { useProfile } from '../profile/store';
+import { useOpenProfile } from '../profile/useOpenProfile';
 import { openConnect } from '../data/ui';
 import { MARKET_OPENING, type Market } from '../data/types';
 import { formatAmount, parseAmount, shortAddress } from '../lib/format';
@@ -35,7 +38,10 @@ const PLAN = (hide: boolean, loading = false) =>
       label: loading ? 'Loading encryption, once per browser' : hide ? 'Seal side and amount' : 'Seal the amount',
       done: hide ? 'Side and amount sealed' : 'Amount sealed',
     },
-    { stage: 'wallet', label: 'Confirm in your wallet', done: 'Confirmed in your wallet' },
+    // Phase 2: the private profile signs in this browser; the wallet isn't asked.
+    PHASE2
+      ? ({ stage: 'signing', label: 'Your profile signs in this browser', done: 'Signed by your profile' } as const)
+      : ({ stage: 'wallet', label: 'Confirm in your wallet', done: 'Confirmed in your wallet' } as const),
     { stage: 'confirming', label: `Recorded on ${ON_CHAIN}` },
   ] as const;
 
@@ -55,6 +61,9 @@ export function Ticket({
   inSheet?: boolean;
 }) {
   const me = useMe();
+  const actor = useActor();
+  const profile = useProfile();
+  const openP = useOpenProfile();
   const conn = useConnection();
   const { mutate: switchChain, isPending: switching } = useSwitchChain();
   const { actions, ready } = useActions();
@@ -156,6 +165,8 @@ export function Ticket({
   let gold: { label: string; onClick?: () => void; to?: string; disabled?: boolean; busy?: boolean };
   if (!me.isConnected) gold = { label: 'Connect wallet', onClick: openConnect };
   else if (wrongNet) gold = { label: `Switch to ${MODE_LABEL[MODE]}`, onClick: () => switchChain({ chainId: CHAIN_ID }), busy: switching };
+  // Phase 2: the wallet never bets; the private profile does.
+  else if (PHASE2 && !actor) gold = { label: openP.busy ? 'Sign in your wallet' : 'Open your private profile', onClick: () => void openP.open(), busy: openP.busy };
   else if (noFunds) gold = { label: 'Add funds privately', to: '/money' };
   else if (run.busy && opening) gold = { label: 'Market opens in a moment', busy: true };
   else if (run.busy) gold = { label: loading ? 'Loading encryption' : busyLabel(run.stage, 'Encrypting your position'), busy: true };
@@ -317,7 +328,7 @@ export function Ticket({
       {sealing && <Steps run={run} plan={PLAN(placedHide, loading)} />}
       {run.busy && run.stage === 'wallet' && (
         <div className="walletprompt">
-          <span className="mono">What your wallet will show</span>
+          <span className="mono">{PHASE2 ? 'What the transaction shows' : 'What your wallet will show'}</span>
           {hide ? 'A call to Cubra markets with encrypted inputs. It carries no readable amount or side.' : 'A call to Cubra markets. Your side is readable in it; your amount is not.'}
         </div>
       )}
@@ -326,7 +337,14 @@ export function Ticket({
           <span>The public sees</span>
         </div>
         <div className="v">
-          {me.address ? <span className="mono">{shortAddress(me.address)}</span> : 'Your wallet'} placed a position
+          {PHASE2 ? (
+            <span className="mono">{profile.status === 'open' ? profile.name : 'Your private profile'}</span>
+          ) : me.address ? (
+            <span className="mono">{shortAddress(me.address)}</span>
+          ) : (
+            'Your wallet'
+          )}{' '}
+          placed a position
         </div>
         <div className="v">
           {hide ? (

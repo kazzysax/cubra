@@ -10,7 +10,9 @@ import { SealedTag, WhoTag } from '../components/Sealed';
 import { StepIcon } from '../components/Steps';
 import { DEMO_VAULT } from '../demo/store';
 import { ADDRESSES, ADDRESS_SOURCE, CHAIN_ID, deployment, explorerAddress, IS_DEMO, MODE, MODE_LABEL, ZAMA_CONTRACTS, PERMIT_TTL_DAYS } from '../config/mode';
-import { MARKETS_ADDRESS, reads, useMarkets, useMe, useParams, useVaultBinding } from '../data/hooks';
+import { MARKETS_ADDRESS, reads, roundReads, useActor, useMarkets, useMe, useParams, useRoundRules, useVaultBinding } from '../data/hooks';
+import { P2_ROUND_RULE } from '../lib/privacy';
+import { useProfile } from '../profile/store';
 import { abiSource } from '../lib/abi';
 import { shortHandle } from '../lib/format';
 import {
@@ -18,6 +20,8 @@ import {
   FAILED_BET,
   KMS_THRESHOLD,
   MARKET_ROWS,
+  MARKET_ROWS_P2,
+  MONEY_ROWS_P2,
   MINIMUM_RULE,
   NEAR_MINIMUM,
   ONLY_PUBLIC_VALUE,
@@ -31,6 +35,7 @@ import {
   WINNER_MATH,
   type Who,
 } from '../lib/privacy';
+import { PHASE2 } from '../config/phase';
 
 const MONEY_ROWS: { what: string; who: Who; whoLabel: string; note: string }[] = [
   { what: 'Your cUSDC balance and your Cubra balance', who: 'you', whoLabel: 'Only you', note: 'Never made public, in any phase.' },
@@ -175,7 +180,7 @@ export default function VerifyPage() {
               </tr>
             </thead>
             <tbody>
-              {[...MARKET_ROWS, ...MONEY_ROWS].map((r) => (
+              {(PHASE2 ? [...MARKET_ROWS_P2, ...MONEY_ROWS_P2] : [...MARKET_ROWS, ...MONEY_ROWS]).map((r) => (
                 <tr key={r.what}>
                   <th scope="row">{r.what}</th>
                   <td>
@@ -194,6 +199,8 @@ export default function VerifyPage() {
       <NothingPublicCheck />
 
       <AclCheck />
+
+      {PHASE2 && <RoundsCheck />}
 
       <section className="vsec" id="how" aria-labelledby="v-how">
         <h2 className="t-title" id="v-how">
@@ -445,6 +452,9 @@ function AclCheck() {
   const markets = useMarkets();
   const params = useParams();
   const me = useMe();
+  const actor = useActor();
+  // Phase 2: the open profile holds the stakes; the wallet never bets.
+  const you = PHASE2 ? actor : me.address;
   const [id, setId] = useState<string>('');
   const [out, setOut] = useState<Line[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -464,7 +474,8 @@ function AclCheck() {
         ['admin', p.admin],
         ['oracle', p.oracle],
         ['creator', m.creator],
-        ...(me.address ? ([['you', me.address]] as [string, Address][]) : []),
+        ...(PHASE2 && me.address ? ([['your wallet', me.address]] as [string, Address][]) : []),
+        ...(you ? ([[PHASE2 ? 'your profile' : 'you', you]] as [string, Address][]) : []),
       ];
       const lines: Line[] = [{ k: `market #${m.id}`, v: m.question }];
       const named: [string, Hex][] = [
@@ -511,28 +522,28 @@ function AclCheck() {
           ok: !pub && who.every((_, i) => !allowed[i] || claimed[i]),
         });
       }
-      if (me.address) {
-        const pos = await reads.position(m.id, me.address);
+      if (you) {
+        const pos = await reads.position(m.id, you);
         for (const [k, handle] of [
           ['your Yes stake', pos.stakeYes],
           ['your No stake', pos.stakeNo],
         ] as [string, Hex][]) {
           if (handle === zeroHash) continue;
-          const [you, admin, oracle, pub] = await Promise.all([
-            reads.isAllowed(handle, me.address),
+          const [mine, admin, oracle, pub] = await Promise.all([
+            reads.isAllowed(handle, you),
             reads.isAllowed(handle, p.admin),
             reads.isAllowed(handle, p.oracle),
             reads.isPublic(handle),
           ]);
           // The connected wallet may itself be the admin or the oracle (the demo wallet plays both): that's you, not another party.
-          const youAdmin = same(p.admin, me.address);
-          const youOracle = same(p.oracle, me.address);
+          const youAdmin = same(p.admin, you);
+          const youOracle = same(p.oracle, you);
           const role = (allowed: boolean, isYou: boolean) => (isYou ? 'you' : allowed ? 'YES' : 'no');
           lines.push({
             k,
             h: handle,
-            v: `you: ${you ? 'yes' : 'no'} · admin: ${role(admin, youAdmin)} · oracle: ${role(oracle, youOracle)} · public: ${pub ? 'YES' : 'no'}`,
-            ok: you && (!admin || youAdmin) && (!oracle || youOracle) && !pub,
+            v: `${PHASE2 ? 'your profile' : 'you'}: ${mine ? 'yes' : 'no'} · admin: ${role(admin, youAdmin)} · oracle: ${role(oracle, youOracle)} · public: ${pub ? 'YES' : 'no'}`,
+            ok: mine && (!admin || youAdmin) && (!oracle || youOracle) && !pub,
           });
         }
       }
@@ -583,6 +594,104 @@ function AclCheck() {
           {pass !== undefined && (pass
               ? 'RESULT  no wallet can decrypt the pools, counts or multiplier, and only wallets that claimed can decrypt the minimum bit.'
               : 'RESULT  check the lines marked above.')}
+        </pre>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Phase 2 (VITE_PHASE2): the vault's deposit and withdrawal rounds. Sizes come from the vault's views. For each
+ * closed round, the first slot's handles (encrypted profile or destination, and amount) must be allowed to the vault
+ * and to nobody else, and never be publicly decryptable.
+ */
+function RoundsCheck() {
+  const me = useMe();
+  const actor = useActor();
+  const profile = useProfile();
+  const rules = useRoundRules();
+  const [out, setOut] = useState<Line[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+  const vault = IS_DEMO ? DEMO_VAULT : ADDRESSES.vault;
+  const r = rules.data;
+
+  const run = async () => {
+    if (!vault) return;
+    setBusy(true);
+    setErr(undefined);
+    try {
+      const counts = await roundReads.counts();
+      const who: [string, Address][] = [
+        ...(me.address ? ([['your wallet', me.address]] as [string, Address][]) : []),
+        ...(actor ? ([[profile.name ?? 'your profile', actor]] as [string, Address][]) : []),
+      ];
+      const lines: Line[] = [];
+      const check = async (kind: 'deposit' | 'withdrawal', count: bigint) => {
+        const from = count > 8n ? count - 8n : 0n;
+        for (let id = count - 1n; id >= from; id--) {
+          const info = kind === 'deposit' ? await roundReads.depositRound(id) : await roundReads.withdrawalRound(id);
+          const label = `${kind} #${id}`;
+          if (!info.closed || info.slots === 0) {
+            lines.push({ k: label, v: `open, ${info.slots} slot${info.slots === 1 ? '' : 's'}${kind === 'withdrawal' ? `, ${info.toUSDC ? 'USDC' : 'cUSDC'}` : ''}` });
+            if (id === 0n) break;
+            continue;
+          }
+          const slot = kind === 'deposit' ? await roundReads.depositSlot(id, 0) : await roundReads.withdrawalSlot(id, 0);
+          const handles = [slot.who, slot.amount].filter((h) => h !== zeroHash);
+          const res = await Promise.all(
+            handles.map(async (h) => {
+              const [pub, v, ...others] = await Promise.all([reads.isPublic(h), reads.isAllowed(h, vault), ...who.map(([, a]) => reads.isAllowed(h, a))]);
+              return { pub, v, others };
+            }),
+          );
+          const ok = res.every((x) => !x.pub && x.v && !x.others.some(Boolean));
+          const anyOther = res.some((x) => x.others.some(Boolean));
+          const anyPub = res.some((x) => x.pub);
+          lines.push({
+            k: label,
+            h: slot.amount,
+            v: `${info.slots} slots · slot handles: vault ${res.every((x) => x.v) ? 'yes' : 'NO'} · ${who.map(([n], i) => `${n}: ${res.some((x) => x.others[i]) ? 'YES' : 'no'}`).join(' · ')}${who.length ? ' · ' : ''}public: ${anyPub ? 'YES' : 'no'}`,
+            ok: ok && !anyOther,
+          });
+          if (id === 0n) break;
+        }
+      };
+      if (counts.deposit > 0n) await check('deposit', counts.deposit);
+      if (counts.withdrawal > 0n) await check('withdrawal', counts.withdrawal);
+      if (lines.length === 0) lines.push({ k: 'rounds', v: 'none yet' });
+      setOut(lines);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message.split('\n')[0] : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pass = out?.filter((l) => l.ok !== undefined).every((l) => l.ok);
+  return (
+    <section className="vsec" id="rounds" aria-labelledby="v-rounds">
+      <h2 className="t-title" id="v-rounds">
+        Deposit and withdrawal rounds
+      </h2>
+      <p className="vline">
+        Reads the vault’s round views{IS_DEMO ? ' (simulated in demo mode)' : ''} and Zama’s ACL. Each slot’s encrypted profile or destination and amount should be
+        usable by the vault alone and never public. This checks the vault, your wallet and your open profile. {r ? P2_ROUND_RULE(r.min, r.max, r.window) : ''}
+      </p>
+      <div className="acl-ctl">
+        <button type="button" className="btn btn-ghost" disabled={busy || !vault} aria-busy={busy || undefined} onClick={() => void run()}>
+          {busy ? 'Reading the rounds' : 'Check the latest rounds'}
+        </button>
+      </div>
+      {err && <p className="hint">{err}</p>}
+      {out && (
+        <pre className="acl-out" aria-live="polite">
+          {out.map((l) => (
+            <span key={l.k} className={l.ok === false ? 'bad' : undefined}>
+              {l.k.padEnd(16)} {l.v}
+              {'\n'}
+            </span>
+          ))}
+          {pass !== undefined && (pass ? 'RESULT  every closed round’s slots are the vault’s alone, and none is public.' : 'RESULT  check the lines marked above.')}
         </pre>
       )}
     </section>

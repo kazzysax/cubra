@@ -3,7 +3,7 @@
  * Same contracts, same order and same deployer as contracts/ignition/modules/CubraLocal.ts, so on a fresh node the
  * addresses match contracts/exports/deployments.31337.json. Reads bytecode from contracts/artifacts (read-only).
  *
- *   node scripts/local-deploy.mjs [rpc=http://127.0.0.1:8546] [--seed]
+ *   node scripts/local-deploy.mjs [rpc=http://127.0.0.1:8546] [--seed] [--round-window=<seconds>]
  *
  * Uses Hardhat's public test accounts (#0 admin, #1 oracle). Local only: refuses any chain id but 31337.
  */
@@ -36,7 +36,14 @@ async function deploy(path, args = []) {
 
 const usdc = await deploy('mocks/USDCMock.sol/USDCMock.json');
 const cusdc = await deploy('mocks/CUSDCMock.sol/CUSDCMock.json', [usdc.address]);
-const vault = await deploy('CubraVault.sol/CubraVault.json', [cusdc.address, admin.address]);
+// Vault v2 (Phase 2 rounds) takes (token, admin, minRoundSize, roundWindow); the testnet values are 3 and 1 hour.
+// --round-window=<seconds> shortens the window for a local Phase 2 run. Vault v1 takes (token, admin).
+const vaultCtor = art('CubraVault.sol/CubraVault.json').abi.find((x) => x.type === 'constructor');
+const roundWindow = BigInt(process.argv.find((a) => a.startsWith('--round-window='))?.split('=')[1] ?? 3600);
+const vault = await deploy(
+  'CubraVault.sol/CubraVault.json',
+  vaultCtor?.inputs.length === 4 ? [cusdc.address, admin.address, 3n, roundWindow] : [cusdc.address, admin.address],
+);
 const markets = await deploy('CubraMarkets.sol/CubraMarkets.json', [
   {
     vault: vault.address,

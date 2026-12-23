@@ -16,6 +16,7 @@ import {
   phaseOf,
   useBalances,
   useMarkets,
+  useActor,
   useMe,
   useMine,
   useMinimumMet,
@@ -27,6 +28,8 @@ import {
   useVoidReason,
   valueOf,
 } from '../data/hooks';
+import { PHASE2 } from '../config/phase';
+import { ProfilePanel } from '../components/Profile';
 import { forget, revealed as revealedStore } from '../data/session';
 import { openConnect } from '../data/ui';
 import { ALREADY_PAID, MarketState, type Market, type Sealed } from '../data/types';
@@ -39,6 +42,7 @@ const FINAL = [MarketState.Settled, MarketState.Voided] as number[];
 
 export default function PortfolioPage() {
   const me = useMe();
+  const actor = useActor();
   const markets = useMarkets();
   const mine = useMine();
   const now = useNow();
@@ -63,6 +67,20 @@ export default function PortfolioPage() {
         >
           Your balances and stakes stay sealed until you reveal them here.
         </Empty>
+      </div>
+    );
+  }
+
+  if (PHASE2 && !actor) {
+    return (
+      <div className="wrap pb">
+        <div className="ph">
+          <div>
+            <h1 className="d-l">Portfolio</h1>
+            <p className="ph-sub">Your private profile holds your positions. Open it to see them, only in this browser.</p>
+          </div>
+        </div>
+        <ProfilePanel />
       </div>
     );
   }

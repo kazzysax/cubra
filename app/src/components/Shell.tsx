@@ -10,6 +10,7 @@ import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
 import { RunToasts } from './RunToasts';
 import { BalanceChip, ConnectDialog, NetworkBadge, WalletButton } from './Wallet';
+import { ProfileChip } from './Profile';
 
 const NAV: { to: string; label: string }[] = [
   { to: '/', label: 'Markets' },
@@ -199,6 +200,7 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
           </nav>
           <div className="top-r">
+            <ProfileChip />
             <BalanceChip />
             <NetworkBadge />
             <WalletButton />

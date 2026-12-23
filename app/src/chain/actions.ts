@@ -7,6 +7,7 @@
  * - Withdraw: amount encrypted for (contract = vault, user = wallet).
  * Every stage reported to the UI is a real step: the SDK's own encrypt/submit events or our own tx lifecycle.
  */
+import { PROFILE_LOCKED } from '../config/phase';
 import {
   useConfidentialTransferAndCall,
   useEncrypt,
@@ -16,7 +17,7 @@ import {
 } from '@zama-fhe/react-sdk';
 import type { ZamaSDKEvent } from '@zama-fhe/sdk';
 import { useMemo } from 'react';
-import type { Abi, Address, Hex } from 'viem';
+import { encodeAbiParameters, parseEventLogs, type Abi, type Address, type Hex } from 'viem';
 import { useConnection } from 'wagmi';
 import { getBlockNumber, simulateContract, waitForTransactionReceipt, writeContract } from 'wagmi/actions';
 import { ADDRESSES } from '../config/mode';
@@ -25,6 +26,8 @@ import { contractErrorName } from '../lib/errors';
 import { ALREADY_PAID, MARKET_OPENING, type Clear, type CubraActions, type OnStage } from '../data/types';
 import { zamaEvents } from './events';
 import { chainReads } from './reads';
+import { chainRoundReads, roundsAbi } from './rounds';
+import { relayerPayOut } from './relayer';
 import { wagmiConfig } from './wagmi';
 
 function need(a: Address | undefined, name: string): Address {
@@ -111,6 +114,12 @@ async function whenOpen(on: OnStage, req: { address: Address; abi: Abi; function
   throw new Error('Market opens in a moment. Betting starts one block after a market is created; try again in a few seconds. Nothing was sent.');
 }
 
+const locked = (): never => {
+  throw new Error(PROFILE_LOCKED);
+};
+/** Phase 2 profile actions while no profile is open (ZamaBridge swaps in the profile's own). */
+const profileLocked = { claimDepositRound: locked, requestWithdrawal: locked, closeWithdrawalRound: locked } as const;
+
 export function useChainActions(): CubraActions {
   const sdk = useZamaSDK();
   const { address } = useConnection();
@@ -151,6 +160,29 @@ export function useChainActions(): CubraActions {
         const skipBalanceCheck = !(await sdk.permits.hasPermit(contracts).catch(() => false));
         await tracked(on, () => transferAndCallAsync({ to: vault(), amount, data: '0x', skipBalanceCheck }));
       },
+      async depositToRound(amount, profile, on) {
+        me();
+        const token = need(ADDRESSES.cusdc, 'cUSDC');
+        on('encrypting');
+        // Phase 2 (ICubraVaultRounds): the profile address rides in the hook data, encrypted for
+        // (contract = vault, user = cUSDC) because cUSDC is the hook's caller. The amount is encrypted by the SDK for
+        // (contract = cUSDC, user = wallet), as in Phase 1. Still ONE wallet transaction.
+        const enc = await encryptAsync({ values: [{ type: 'eaddress', value: profile }], contractAddress: vault(), userAddress: token });
+        const data = encodeAbiParameters([{ type: 'bytes32' }, { type: 'bytes' }], [enc.encryptedValues[0], enc.inputProof]);
+        const skipBalanceCheck = !(await sdk.permits.hasPermit([token]).catch(() => false));
+        const res = await tracked(on, () => transferAndCallAsync({ to: vault(), amount, data, skipBalanceCheck }));
+        const logs = parseEventLogs({ abi: roundsAbi, eventName: 'DepositedToRound', logs: ((res as unknown as { receipt?: { logs?: readonly unknown[] } }).receipt?.logs ?? []) as never });
+        if (logs[0]) return logs[0].args.round;
+        // No receipt logs from the SDK: the deposit joined the open round, or closed the last one by filling it.
+        const open = await chainRoundReads.openDepositRound();
+        return open.slots > 0 ? open.id : open.id - 1n;
+      },
+      async closeDepositRound(on) {
+        await send(on, { address: vault(), abi: roundsAbi as Abi, functionName: 'closeDepositRound', args: [], account: me() });
+        on('done');
+      },
+      payOut: (round, destination, on) => relayerPayOut(round, destination, on),
+      ...profileLocked,
       async withdraw(amount, on) {
         on('encrypting');
         const enc = await encryptAsync({ values: [{ type: 'euint64', value: amount }], contractAddress: vault(), userAddress: me() });

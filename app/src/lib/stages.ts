@@ -1,4 +1,5 @@
 import { ON_CHAIN } from '../config/mode';
+import { PHASE2 } from '../config/phase';
 import type { Stage } from '../data/types';
 
 /** What each real step of an action is called when it shows up without a label from the caller. */
@@ -11,6 +12,10 @@ export const STAGE_LABEL: Record<Stage, string> = {
   confirming: `Recorded on ${ON_CHAIN}`,
   proof: 'Get the public proof',
   finalizing: 'USDC paid out',
+  // Phase 2 stages (empty with the flag off, so the build carries none of their copy).
+  gas: PHASE2 ? 'Relayer tops up your profile’s gas' : '',
+  signing: PHASE2 ? 'Your profile signs in this browser' : '',
+  relayer: PHASE2 ? 'The relayer sends it' : '',
   done: 'Done',
 };
 
@@ -39,6 +44,12 @@ export function busyLabel(stage: Stage | null, encrypting = 'Encrypting'): strin
       return 'Getting the public proof';
     case 'finalizing':
       return 'Paying out USDC';
+    case 'gas':
+      return PHASE2 ? 'Getting gas' : '';
+    case 'signing':
+      return PHASE2 ? 'Profile signing' : '';
+    case 'relayer':
+      return PHASE2 ? 'Relayer sending' : '';
     default:
       return 'Starting';
   }
