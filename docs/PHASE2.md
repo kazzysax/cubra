@@ -90,3 +90,47 @@ Log the interface in `docs/interfaces/CHANGES.md` first, so the services and app
 4. All checks green with the flag off **and** on. Then, at the reveal, the founder flips the flag in `.env.testnet`.
 
 Open for the founder: round defaults (minimum 3, 1-hour window); whether final odds are shown after settlement (pending).
+
+## 7. Fixes after the challenger's Phase 2 review (Dec 23)
+
+Findings in review/challenge/FINDINGS.md, "Phase 2 review". All of these must be fixed before the reveal.
+
+**Shared protocol change (P2-H-03): profile key v2.** The services and the app must match byte for byte.
+- The wallet signs EIP-712 typed data, never `personal_sign`:
+  - domain `{ name: "Cubra", version: "2", chainId, verifyingContract: <vault address> }`;
+  - type `OpenProfile(string purpose,string warning)`;
+  - message `{ purpose: "Open my private Cubra profile", warning: "This signature is the key to your Cubra profile and its funds. Only sign it on the Cubra app. Never sign it for any other site." }`.
+- Accept only a signature that recovers to the wallet with ECDSA. Refuse wallets with code (ERC-1271/6492 smart wallets), except an EIP-7702 delegation (code starting `0xef0100`).
+- Normalize before hashing: take r and s, use low-s (if s > n/2, then s = n − s), ignore v, and accept 65-byte and 64-byte (EIP-2098) forms. Then `profileKey = keccak256(r ‖ s)`, rejecting 0 and keys ≥ n.
+- Keep the determinism check and the backup.
+- Profile names come from one word list: the services' 64 × 64 lists, copied verbatim into the app (P2-L-02).
+- A new vault deployment means new profiles. That's intended: balances live in the vault.
+
+**Contracts:**
+- `payOut` reverts if the (round, destination) pair was already paid (P2-M-05).
+- For USDC payouts, store the unwrap request id per (round, destination) and expose it in a view, so anyone can finalize after a restart.
+- Stuck rounds: after `stuckTimeout` (constructor parameter, 24 h on testnet) from a round's first slot, while the round is still not closed, each depositor can `refundDeposit(round)` its own slot back to its wallet as cUSDC, and each requester can `cancelWithdrawal(round)` its own slot back to its profile balance. The depositor and requester of a slot are already public.
+- At most one slot per wallet per deposit round, and one per profile per withdrawal round. This limits flooding from a single address.
+
+**Services:**
+- `/payout` must carry an EIP-712 signature from the destination's key over (chainId, vault, round, destination). The one-time key can make it.
+- For any other destination, rate-limit and require a small proof of work.
+- Rate-limit `/gas` with proof of work as well, and cap per round.
+- Add `/finalize {round, destination}`, reading the unwrap id on-chain (P2-M-04, P2-M-05).
+- Profile key v2 in `lib/profile.ts`; update the e2e to match.
+
+**App:**
+- **P2-H-01:** a profile claims **every** closed deposit round it hasn't claimed since its first round (recorded on open; from round 0 after a recovery), not only its wallet's rounds. Gas comes from the relayer.
+- **P2-H-02:**
+  - Profile reads and transactions use their own viem client with **no batching**, on a different RPC host from the wallet's: on testnet, `bsc-testnet-rpc.publicnode.com` for the profile and `bsc-testnet.bnbchain.org` for the wallet.
+  - Wallet and profile queries never share a request. Polls get random jitter, and decrypt requests for the wallet and the profile are spaced apart.
+  - An e2e proxy check fails if any one request body names both.
+- **P2-M-01:** each split withdrawal gets a new one-time address by default. Splitting to the same address shows a clear warning that it links the two.
+- **P2-M-02:** before using a one-time index, skip any address already used on-chain (nonce > 0, a cUSDC balance handle, or a USDC balance).
+- **P2-M-03:** a one-time address gets its gas from the relayer when the user moves funds. Warn never to fund it from the wallet.
+- **P2-M-05:** a "Finish payout" button that calls the relayer's `/finalize`.
+- **P2-L-01:** load Phase 2 modules with dynamic `import()` behind the flag, so the flag-off build contains none of them. No relayer URL is inlined with the flag off.
+- **P2-L-03:** read the deposit round from the event or the round views; never guess it.
+- Profile key v2 (above).
+
+**Docs:** CONFIDENTIALITY §5 gains rows for RPC and Zama-relayer metadata (P2-H-02), split withdrawals to one address (P2-M-01), and claiming all rounds.

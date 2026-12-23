@@ -389,3 +389,247 @@ Already checked and fine:
 | **Keeper** (anyone) | Only delay: it cannot forge a minimum bit or a settlement step. If it stops, anyone can run the steps. A KMS outage or an HCU change locks markets with no way out (H-01) | Nothing to see |
 | **Zama** (protocol owner) | Upgrade the ACL, executor, KMS verifier, HCU limits and the cUSDCMock that holds the funds (I-03). The KMS threshold, 7 of 13 on testnet, decrypts only what the ACL allows | On-chain upgrade events |
 | **Anyone** | Deduce hidden sides near the minimum (H-02) or from claims (M-02). Run puppets to learn a lone bettor's stake (M-01). Bet after a known outcome (H-03) | — |
+
+---
+
+# Phase 2 review (Dec 23): rounds, profile, relayer
+
+The question I was asked: can anyone link a wallet to its profile, or a profile to its withdrawal address, using chain data, the relayer, the app or timing, beyond the leaks CONFIDENTIALITY §5 already lists?
+
+**Answer: yes.** Three of the links work without any of the listed leaks, and the PoCs below demonstrate them:
+- the app makes each profile claim exactly the rounds its wallet deposited into;
+- the app sends the wallet's and the profile's balance reads to its RPC provider together, in one HTTP request;
+- the "split withdrawal" mode can be traced back to the profile.
+
+These leaks are already listed in §5 and are not reported again here: round flooding, no cancel for stuck rounds, address(0) or vault destinations, public USDC amounts and modes, the unverified `unwrap(address,address,bytes32)` on testnet, and relayer IP metadata.
+
+**What I reviewed:**
+- `CubraVault.sol` (rounds), `services/relayer/{config,core,server}.ts`, `services/lib/{profile,rounds}.ts`, `services/e2e/phase2.ts` (read only), and the verify:acl Phase 2 part;
+- in the app: `src/profile/*`, `src/chain/{profileChain,relayer,rounds,actions,ZamaBridge,wagmi}.ts`, `src/data/hooks.ts`, `src/routes/MoneyPhase2.tsx` and the Phase 2 part of `Verify.tsx`.
+
+**What I ran:** all on my own node on 8600, after checking that account #0 had nonce 0. The node has been stopped.
+- `review/challenge/phase2/linkage.mts`: real contracts and the SDK's cleartext transport; an observer that reads only public events.
+- `review/challenge/phase2/rpc-batch.mts`: the app's wagmi transport, behind a logging proxy on port 8601.
+- A testnet-mode, flag-off build of the app into the scratchpad (nothing was written in `app/`).
+
+**How to reproduce:**
+```
+# in contracts/: ./node_modules/.bin/hardhat node --network hardhatMainnet --port 8600   (fresh node)
+cd services
+npx tsx ../review/challenge/phase2/linkage.mts --port 8600    # exit 0: every link the observer draws is correct
+npx tsx ../review/challenge/phase2/rpc-batch.mts --port 8600  # exit 0: one HTTP body names the wallet and its profile
+```
+
+---
+
+## P2-H-01 · High · The profile claims exactly its wallet's rounds, so intersecting rounds names the wallet
+
+**Where:**
+- `app/src/routes/MoneyPhase2.tsx`: `noteDepositRound(me.address, id)` after each deposit;
+- `ClaimStep` lists `useMyDepositRounds()`, which is `depositRoundsOf(wallet)` in `app/src/data/hooks.ts:236-250`, and offers a Claim button for each of those rounds only.
+
+**What is public:**
+- `DepositedToRound(round, wallet)` and `DepositRoundClaimed(round, profile)` are public events.
+- With the app, a profile's claimed rounds are exactly its wallet's deposit rounds. The depositor sets of those rounds therefore all contain the wallet.
+- Intersecting the depositor sets over a profile's claimed rounds shrinks the candidates fast. A top-up (a second deposit to the same profile) is enough with rounds of 3.
+- More generally, the subset test "this wallet's deposit rounds ⊆ this profile's claimed rounds" holds for the real pair and for few others. It holds even for users who deposit only once, which leaves them with the round's set at most.
+- §5 says "the profile's claim can't be matched to any one of them". That is true for a single round only.
+
+**Reproduction** (`linkage.mts`, part A):
+- Rounds of 3 (the testnet minimum). W1 funds P1 twice, as people do when they top up, among 4 other users.
+- The observer, using events only, prints `P1 claimed rounds 0, 1 -> candidate wallets {W1}` and `LINKED P1: W1 (correct)`.
+- Part B shows that with flooding (already listed) the link takes one round: the attacker adds two deposits of 1 micro-USDC, and `real ones {W6}; real claimers {P6}` gives `LINKED P6 -> wallet: W6`.
+
+**Fix (cheap, no contract change):**
+- The profile claims every closed round since it was created that it has not claimed yet, not only its wallet's rounds.
+- A claim of a round you have no deposit in credits 0, emits the same event, and is harmless (the e2e already checks that a double claim credits 0).
+- The app can show "claiming N rounds so your wallet's rounds don't stand out". The relayer already pays the gas.
+- At the very least, claim a random set of extra closed rounds of the same size as the real one.
+- **Contract option:** `claimDepositRoundFor(round, profile)`, callable by anyone and crediting only `profile`, so the keeper claims every round for every known profile. Claimers then reveal nothing. HCU cost is one claim per profile per round; measure it with Hcu.ts.
+- Also: do not close at the first closable moment (see P2-L-04), and say in §5 that several deposits to one profile shrink its set.
+
+## P2-H-02 · High · The app sends the wallet ↔ profile link to its RPC provider in one HTTP request, every 10 s
+
+**Where:**
+- `app/src/chain/wagmi.ts` uses `http(BSC_RPC, { batch: true })`.
+- `app/src/data/hooks.ts:186-197`, `useBalances()`, runs `Promise.all([usdcBalance(wallet), cusdcBalance(wallet), vaultBalance(profile)])`. It is mounted by `Wallet.tsx` (header) and `Ticket.tsx`, refetches every 10 s, and is also used on Money, Portfolio and Create.
+- viem batches these calls into **one JSON-RPC POST** that holds the wallet's and the profile's addresses.
+- Other code paths do the same:
+  - `useMyDepositRounds()` sends the wallet's round list with `hasClaimedDepositRound(id, profile)`;
+  - `Verify.tsx:473-496` sends `isAllowed(h, wallet)` and `isAllowed(h, profile)` in one `Promise.all`;
+  - the profile's own transactions go from `profileChain.ts` (its own `http(BSC_RPC)`) to the same RPC, from the same IP.
+- The Zama relayer sees the same link. In `ZamaBridge.tsx`, `decrypt` sends the wallet's and the profile's user-decrypt requests back to back from one browser.
+- §5 lists only the Cubra relayer's metadata. The RPC operator (`bsc-testnet.bnbchain.org` by default) and Zama's relayer are not mentioned, and for them "we don't log IPs" isn't even a policy we control.
+
+**Reproduction:** `rpc-batch.mts` prints `RPC operator saw 1 HTTP request(s); 1 of them name wallet 0x3C44… and its profile 0x99d8… together`, followed by the batch body: three `eth_call`s, two for the wallet (USDC and cUSDC) and one for the profile (vault `balanceOf`).
+
+**Fix:**
+- Never read wallet and profile data in the same query, transport or batch.
+- Give the profile its own client with `batch: false` and, where possible, a **different RPC URL** (a second public BSC testnet endpoint). Route all profile reads (balances, positions, rounds, ACL checks) through that client, not through wagmi.
+- Split `useBalances` into a wallet query and a profile query with different timers (jitter).
+- In Verify, check the wallet and the profile in separate runs.
+- Add "your RPC provider and Zama's relayer see requests from both your wallet and your profile; use a VPN or Tor, or your own RPC" to the §5 table.
+- An e2e can assert the split: record the app's RPC bodies through a proxy and fail if any body names both addresses.
+
+## P2-H-03 · High · The profile key is one unscoped `personal_sign`: any site can ask for it, and it is the same on every chain
+
+**Where:**
+- `services/lib/profile.ts` and `app/src/profile/key.ts` compute `profileKey = keccak256(signature)` over a fixed EIP-191 text.
+- The text has no domain, chain id or vault address, and says "This doesn't send a transaction or cost anything".
+
+**Risks:**
+1. **Phishing equals full theft and deanonymization.**
+   - Any website, or a fake "Cubra" site, can ask for the same signature. Wallets cannot warn: it is not EIP-4361 or EIP-712, so there is no origin check.
+   - With the key, the phisher controls the profile (withdraws its balance anywhere) and derives every one-time key (`keccak(profileKey‖"withdraw"‖i)`).
+   - The text tells users that signing is harmless.
+2. **Same profile everywhere.** The same address and key exist on every chain and every future deployment. A testnet profile that is ever linked (H-01, H-02) stays linked on mainnet.
+3. **No signature normalization.**
+   - The app hashes the raw bytes (`key.ts`: any length). Services lowercases and requires 65 bytes. Neither normalizes `v` (27/28 vs 0/1) or low-`s`.
+   - The same seed in another wallet app, a hardware path, or a smart-wallet signature (ERC-1271 or 6492, arbitrary length) gives a different key. The "sign twice" determinism check passes in one session, but the profile is lost on recovery unless the user kept the backup file.
+   - Custodial and MPC wallets (embedded wallets) can compute the key themselves.
+
+**Fix:**
+- Sign EIP-712 typed data `{ app: "Cubra", purpose: "profile", chainId, vault, version }`, which wallets show with the requesting origin, or use an EIP-4361 message with `domain`.
+- Change the text to say "Anyone with this signature controls your Cubra profile. Only sign on <domain>."
+- Before hashing, parse with viem `parseSignature`, require 65 bytes, normalize `s` to low-s, and hash `r ‖ s ‖ yParity`. Refuse ERC-1271 or 6492 signatures for key derivation.
+- Document that custodial wallets can derive the key.
+
+## P2-M-01 · Medium · "Split withdrawal (same address)" links the profile to that address after two rounds
+
+**Where:** §5 offers splitting to your own wallet. Each split is a `WithdrawalRequested(round, profile)` and a `PaidOut(round, wallet)`.
+
+**What is public:** an observer intersects the requester sets of the rounds that paid the address. §5 says only "people see your wallet receiving from Cubra". That understates it: they see **which profile** paid it.
+
+**Reproduction:** `linkage.mts`, part C. P1 pays W1 in two cUSDC rounds of 3, each time among other profiles paying one-time addresses. The output is `W1 was paid in withdrawal rounds 0, 1 -> candidate profiles {P1}` and `LINKED W1 <- profile: P1 (correct)`.
+
+**Fix:**
+- Make each split go to a new one-time address. Only one split should ever pay a reused address, and the app can enforce that by checking `hasBeenPaidOut` on earlier rounds before allowing the address.
+- Otherwise warn in the UI: "after two splits to the same address, people can tell which profile paid it".
+- Update §5.
+
+## P2-M-02 · Medium · One-time addresses restart at index 0 on a new device: the "recover by signing again" path reuses addresses
+
+**Where:**
+- `app/src/profile/store.ts:119-138`: `nextOneTimeIndexFor` comes from `localStorage` only and defaults to 0. Only the backup file carries `nextOneTime`.
+- §5 says you can "recover it on any device by signing the same message again". After such a recovery, or after clearing site data, or with two tabs or devices filing at once, the next withdrawal reuses one-time address 0 (then 1, …).
+
+**What is public:** two withdrawals paid to one address are linked to each other, and with P2-M-01 to the profile. The funds are safe, because the same key controls the address.
+
+**Fix:** before using index `i`, skip it if the address has any on-chain trace: nonce > 0, a non-zero cUSDC handle, a non-zero USDC balance, or `hasBeenPaidOut` true for any round this browser knows. These are cheap view calls; send them through the profile's own transport (H-02). Also reserve the index before sending, not after.
+
+## P2-M-03 · Medium · The app gives one-time addresses no way to pay gas, so users will fund them from their wallet
+
+**Where:**
+- `MoneyPhase2.tsx:497` says "a one-time address needs nothing from you". `PayRow` offers "Export key to move the funds".
+- The app never asks the relayer for gas for a one-time address: `requestGas` is called only for the profile, in `profileChain.ts:64`.
+- Moving cUSDC or USDC from the address needs tBNB. The obvious source is the user's wallet, and that is a public wallet → one-time address transfer, which links them.
+- `P2.warnBack` warns only about the opposite direction (one-time address → wallet).
+
+**Fix:**
+- Let the app request `/gas` for the one-time address, with a delay or jitter relative to the profile's own requests.
+- Better: offer a "move to a new address" or "unshield to an address" action, signed by the one-time key, sent by the relayer.
+- Add the warning "Don't send BNB from your wallet to a one-time address".
+
+## P2-M-04 · Medium · Anyone can burn the relayer's payout and gas budgets for free, forcing users to wait or link
+
+**Where:** `services/relayer/core.ts:195-220` and `config.ts:73-78`.
+
+**What an attacker can do:**
+- `/payout` accepts any `destination`. The relayer pays for each `payOut`, a full loop of `eq` and `select` over up to 40 slots.
+- It refuses a round after `slots + 2` payouts (`core.ts:213`) and stops for the day after 200 (`:215`).
+- An attacker who posts `slots + 2` random destinations as soon as a round closes blocks every real payout of that round through the relayer. About 5 rounds of 40 exhaust the day.
+- The 429 message suggests that "the destination can call payOut itself". A one-time address has no gas, and funding it links (P2-M-03).
+- `/gas` caps at 3 top-ups per address but 0.5 tBNB per day globally, so about 100 fresh addresses drain it and profiles can't claim or bet.
+- CORS is `*` and there is no authentication.
+
+**Fix:**
+- `/payout` takes a signature from the destination over `(chainId, vault, round)`. The app can make it because it derives the one-time key; for a wallet destination, the wallet signs.
+- Only one payout per (round, destination).
+- Persist the counters (`payoutsPerRound` is lost on restart).
+- `/gas`: a signature from the address, proof of work or a captcha, and a per-IP token bucket that is enforced but not logged.
+- Keep a reserve of the daily budget for addresses that have already appeared on chain.
+
+## P2-M-05 · Medium · USDC rounds: a third-party `payOut` leaves the unwrap unfinalized, and anyone can test destinations
+
+**Where:**
+- `CubraVault.payOut` (`:319-335`) can be called by anyone, for any destination, and again and again. It sets `_paid` but never checks it.
+- The relayer finalizes only the unwraps that its own `payOut` requested: `pendingUnwraps` is filled from its own receipts (`core.ts:228-233`) and kept only in memory.
+
+**What can go wrong:**
+1. **A stuck unwrap.** If anyone else calls `payOut(R, D)` first in a USDC round, the relayer's `/payout` answers 409 "already paid", and nobody finalizes. D's USDC waits in cUSDC's pending unwrap until someone calls `finalizeUnwrap` with a KMS proof. The app has no button for that, and D has no gas.
+   - Two cases cause this: (a) the destination is known, which is the case for wallet splits; (b) the relayer restarts (`pendingUnwraps` is lost) while unwraps are pending, which hits everyone.
+2. **A membership test.** In USDC mode the burnt sum is made publicly decryptable. A call for a candidate address therefore reveals 0 or the amount, which answers "was this address a destination in round R?".
+   - This goes beyond the listed "public USDC amounts": a probe on a non-destination costs one transaction, and a real cUSDC payout looks the same as a stranger's.
+3. **Repeated calls.** Each emits another `PaidOut` and, in USDC mode, another unwrap of 0.
+
+**Fix:**
+- In `payOut`, add `require(!_paid[roundId][destination])`.
+- Store the unwrap request id per (round, destination) in a view, so the relayer (or anyone) can finalize from chain state after a restart.
+- Add a `/finalize` route in the relayer and a "finish payout" button in the app.
+- Consider letting only the relayer or the destination trigger USDC-mode payouts: either `msg.sender == destination`, or an EIP-712 signature from the destination.
+
+## P2-L-01 · Low · The flag-off build still ships Phase 2 code, and `.env` points testnet builds at a local relayer
+
+**Where:**
+- A testnet-mode build with `VITE_PHASE2=off`, made into the scratchpad, does drop the Phase 2 copy. These strings are absent: "Cubra profile v1", "Claim from the round", "Split withdrawal", "Deposit into a round".
+- It still ships the Phase 2 code:
+  - the profile key module (`key-*.js` with `profileKeyFrom`);
+  - the profile store (`cubra.p2.det.` keys and the determinism check);
+  - the relayer client (`/payout`) in `ZamaBridge-*.js`;
+  - the round ABIs (`DepositedToRound`, `claimDepositRound`, `requestWithdrawal`).
+- This contradicts `app/src/config/phase.ts`, which says "a deployed build doesn't show the reveal in its JavaScript either".
+- `app/.env:12` sets `VITE_RELAYER_URL=http://127.0.0.1:8590` for every mode. The testnet bundle inlines it, bypassing `phase.ts`'s "No default on testnet". A testnet build made with the flag on would POST profile addresses to whatever listens on the user's localhost:8590.
+- I found no Phase 2 request that fires with the flag off: the round queries are gated by `PHASE2 && READS_READY`. I checked this in the code only, not in a browser.
+
+**Fix:**
+- Load Phase 2 modules with `if (PHASE2) await import(...)`. Keep the round ABIs and the relayer client out of shared modules.
+- Move `VITE_RELAYER_URL` from `.env` to `.env.local-node`.
+- In the build script, add a grep that fails a flag-off build if it contains `claimDepositRound` or `/payout`.
+
+## P2-L-02 · Low · The app and services derive different profile names
+
+**Where:**
+- `services/lib/profile.ts` uses 64×64 word lists (`ADJECTIVES_V1`, `ANIMALS_V1`) and says the "word lists are part of the protocol".
+- `app/src/profile/key.ts` uses different 32×32 lists.
+
+**Effect:** the same profile has one name in the app and another in keeper, relayer or e2e output. Support or "verify my profile" flows will disagree.
+
+**Fix:** share one list. Better, make the app import `services/lib/profile.ts` as the file itself says it can.
+
+## P2-L-03 · Low · The deposit round id is guessed when the receipt has no logs
+
+**Where:** in `app/src/chain/actions.ts:163-179`, if the receipt has no logs, `depositToRound` records `open.slots > 0 ? open.id : open.id - 1n`, read after the transaction.
+
+**Effect:** a round that auto-closed at 40, or another deposit landing in between, gives the wrong round. The profile then never claims its real round from this device, and the money waits.
+
+**Fix:** decode `DepositedToRound` from the receipt, or read `currentDepositRound` in the block before the transaction and recheck after it. If the id can't be determined, show "find my round" instead of guessing.
+
+## P2-L-04 · Low · Rounds close at the first moment they can, so sets stay near the minimum
+
+**Where:**
+- The keeper and relayer `tick` close any closable round.
+- `/payout` also closes any closable round (`core.ts:205`), so any POST, a junk one included, closes it.
+- `_closable` requires the minimum (3) once the 1 h window has passed.
+
+**Effect:** on a quiet testnet, every round is about 3. That makes H-01 and the listed flooding cheaper.
+
+**Fix:**
+- Raise `minRoundSize` (≥ 8 on testnet).
+- Close at a target size, or after a longer maximum wait (for example 24 h) for rounds below the target.
+- Do not let `/payout` close rounds.
+
+## P2-Info
+
+- **Input reuse.**
+  - The deposit `data` (the profile as eaddress) is bound to (vault, user = cUSDC), because the hook's caller is the token. Any wallet can replay a victim's `data` from public calldata, but that only credits the victim's profile with the attacker's money. I found no leak.
+  - Withdrawal and bet inputs are bound to the profile.
+  - The deposit's `own = FHE.add(amount, 0)` handle can be recomputed by its depositor only, and it is their own data.
+- **The cheap fix for stuck rounds and flooding** that was asked about:
+  - Store the depositing wallet per slot (already public in `DepositedToRound`).
+  - Add `refundDeposit(round, index)`: after `openedAt + refundAfter` (for example 24 h) on an unclosed round, callable only by that wallet. It moves the slot's encrypted amount back to the wallet as cUSDC, zeroes the slot and emits `DepositRefunded(round, wallet)`. This leaks nothing new.
+  - Mirror it with `cancelWithdrawal(round, index)` for the requesting profile, which re-credits the encrypted amount.
+  - Allow one slot per wallet per round. Wallets are public, so this limits flooding to Sybil wallets, which each need a public shield first.
+  - A minimum deposit can't be checked on an encrypted amount without revealing it. Only a public fee per slot (in tBNB or USDC) raises flooding cost.
+  - No cheap fix removes flooding completely. These changes make it cost wallets plus fees, and they let stuck money out.
+- **The Cubra relayer** can still link the profile and its one-time address from `/gas {profile}` and `/payout {round, destination}` arriving from one browser. This falls under the listed "network metadata" policy row. P2-M-04's signed `/payout` doesn't change that; only Tor or a VPN does.
+- **The one-time key derivation itself** (`keccak(profileKey ‖ "withdraw" ‖ i)`) is fine. Everything depends on the profile key (H-03).
