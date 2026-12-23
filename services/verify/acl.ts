@@ -26,8 +26,8 @@
 //  4. Phase 2 rounds (a vault with ICubraVaultRounds): each round's size (the anonymity set), and every slot handle
 //     (encrypted profile or destination, and amount) held by the vault only, by no depositor, profile,
 //     destination, relayer or admin, and never public. Grants the vault makes to a profile must be in a
-//     transaction whose DepositRoundClaimed or WithdrawalRequested names it; a round deposit grants the wallet
-//     nothing. USDC payout amounts, which cUSDC itself makes public when a payout unwraps, are listed as INFO.
+//     transaction whose DepositRoundClaimed, WithdrawalRequested or WithdrawalCancelled names it, and to a wallet
+//     only in its own DepositRefunded (a stuck round's refund); a round deposit grants the wallet nothing. USDC payout amounts, which cUSDC itself makes public when a payout unwraps, are listed as INFO.
 // Parts 1, 3 and 4 need no logs (part 4 lists round users from the vault's events when logs are there); part 2 needs eth_getLogs (the ACL's events have no view). On an RPC without logs
 // (the public BSC testnet RPC) part 2 is PARTIAL and part 3 cross-checks against the roles, every bettor and
 // --accounts, and lists them. CUBRA_LOGS_RPC_URL points log reads at an RPC that serves them; --from-block (or
@@ -173,10 +173,24 @@ async function main() {
     // the account the call acts for, which our own events in the same transaction name: Bet / BetWithSide,
     // Claimed (also from claimFor), Deposited, Withdrew. So a grant is accepted when the tx names its account.
     // This holds for smart-contract wallets and relayers too, where the tx sender is someone else.
-    // Phase 2: DepositRoundClaimed and WithdrawalRequested name the profile the vault acts for, PaidOut the
-    // destination. DepositedToRound is left out on purpose: a round deposit must grant the wallet nothing.
+    // Phase 2: DepositRoundClaimed, WithdrawalRequested and WithdrawalCancelled name the profile the vault acts
+    // for, PaidOut the destination, DepositRefunded the wallet a stuck round pays back. DepositedToRound is left out
+    // on purpose: a round deposit must grant the wallet nothing.
     const ourEvents = [...marketsAbi, ...vaultAbi].filter(
-      (x: any) => x.type === 'event' && ['Bet', 'BetWithSide', 'Claimed', 'Deposited', 'Withdrew', 'DepositRoundClaimed', 'WithdrawalRequested', 'PaidOut'].includes(x.name),
+      (x: any) =>
+        x.type === 'event' &&
+        [
+          'Bet',
+          'BetWithSide',
+          'Claimed',
+          'Deposited',
+          'Withdrew',
+          'DepositRoundClaimed',
+          'WithdrawalRequested',
+          'WithdrawalCancelled',
+          'DepositRefunded',
+          'PaidOut',
+        ].includes(x.name),
     );
     const namedIn = new Map<Hex, Map<Address, Set<string>>>(); // tx -> account -> names of our events naming it
     const named = async (hash: Hex) => {
@@ -187,7 +201,7 @@ async function main() {
           if (!ours.has(getAddress(l.address))) continue;
           try {
             const ev = decodeEventLog({ abi: ourEvents as any, data: l.data, topics: l.topics }) as any;
-            const who = ev.args?.account ?? ev.args?.profile ?? ev.args?.destination;
+            const who = ev.args?.account ?? ev.args?.profile ?? ev.args?.destination ?? (ev.eventName === 'DepositRefunded' ? ev.args?.wallet : undefined);
             if (who) {
               const a = getAddress(who);
               (map.get(a) ?? map.set(a, new Set()).get(a)!).add(ev.eventName);
@@ -231,7 +245,7 @@ async function main() {
       }
       bad.push(`${name(caller)} granted a handle to ${name(account)} in tx ${l.transactionHash.slice(0, 10)}… (block ${l.blockNumber}), which acts for ${[...(await named(l.transactionHash)).keys()].map(name).join(', ') || 'no account'}`);
     }
-    add('ACL grants', 'every grant by our contracts went to our contracts or the account the call acted for', bad.length ? 'FAIL' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${allowed.length} Allowed events scanned: ${toContracts} to our contracts, ${toUsers} to the account named by the same transaction's Bet, Claimed, Deposited, Withdrew, DepositRoundClaimed, WithdrawalRequested or PaidOut event, ${metGrants} of a "minimum met" bit, each to the markets contract or the claiming account`);
+    add('ACL grants', 'every grant by our contracts went to our contracts or the account the call acted for', bad.length ? 'FAIL' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${allowed.length} Allowed events scanned: ${toContracts} to our contracts, ${toUsers} to the account named by the same transaction's Bet, Claimed, Deposited, Withdrew, DepositRoundClaimed, WithdrawalRequested, WithdrawalCancelled, DepositRefunded or PaidOut event, ${metGrants} of a "minimum met" bit, each to the markets contract or the claiming account`);
 
     // Nothing may ever be public (H-02). Our contracts never call makePubliclyDecryptable; other contracts on the
     // same ACL may, for their own handles (cUSDC unwraps reveal the unwrapped amount by design): INFO, unless the
@@ -374,7 +388,7 @@ async function main() {
   if (!rounds) add('rounds', 'Phase 2 rounds', 'INFO', 'this vault has no rounds (Phase 1 vault)');
   else {
     const pr = await roundParams(publicClient, vault);
-    add('rounds', 'round rules', 'INFO', `a round closes at ${pr.maxRoundSize} slots, or once it has ${pr.minRoundSize} and ${pr.roundWindow} s have passed since its first slot`);
+    add('rounds', 'round rules', 'INFO', `a round closes at ${pr.maxRoundSize} slots, or once it has ${pr.minRoundSize} and ${pr.roundWindow} s have passed since its first slot; one still open ${pr.stuckTimeout} s after its first slot is stuck, and its slots can be taken back (refundDeposit, cancelWithdrawal)`);
     const near = [...new Set<Address>([...roundWallets, ...roundProfiles, ...destinations, markets, token])];
     for (const r of await allRounds(publicClient, vault)) {
       const hs: Hex[] = [];
@@ -388,7 +402,7 @@ async function main() {
         complete &&= x.complete;
         for (const o of x.others) bad.push(`${h.slice(0, 10)}… ${o === 'PUBLIC' ? 'is PUBLIC' : `held by ${o}`}`);
       }
-      const size = `${r.slots} slot(s), ${r.closed ? 'closed' : r.closable ? 'open, closable' : 'open'}`;
+      const size = `${r.slots} slot(s), ${r.closed ? 'closed' : r.refundable ? 'stuck (slots can be taken back)' : r.closable ? 'open, closable' : 'open'}`;
       const small = r.closed && BigInt(r.slots) < pr.minRoundSize;
       add('rounds', `${roundLabel(r)}: size and slot handles`, bad.length ? 'FAIL' : small ? 'WARN' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${size}${small ? ` (below minRoundSize ${pr.minRoundSize})` : ''}; ${hs.filter((h) => h !== ZERO).length} handle(s), the vault's only, never public: ${scopeNote(complete)}`);
     }

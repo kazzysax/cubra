@@ -2,8 +2,10 @@
  * Phase 2 end to end on a local Hardhat node, through the real app (flag on, Zama SDK cleartext transport) and the
  * real relayer (services/relayer), in Chromium. Three wallets (Hardhat #2, #3, #4) each open a private profile,
  * shield and deposit into one round; the round closes; each profile claims (gas from the relayer), one bets, each
- * withdraws to a one-time address; the withdrawal round closes; the relayer pays out. Then the chain is scanned: no
- * transaction or event may name both a wallet and its profile.
+ * withdraws to a one-time address; the withdrawal round closes; the relayer pays out and tops up a one-time address's
+ * gas. Then #2 deposits and files a withdrawal into rounds that never fill, and takes both back once they're stuck.
+ * Every request the browser sends is watched (P2-H-02): none may name both a wallet and its profile. Then the chain
+ * is scanned: no transaction or event may name both a wallet and its profile.
  *
  *   cd contracts && npx hardhat node --network hardhatMainnet --port 8546
  *   node scripts/local-deploy.mjs http://127.0.0.1:8546 --seed --round-window=60
@@ -22,7 +24,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH ?? '/opt/node22/lib/nod
 const app = process.argv[2] ?? 'http://127.0.0.1:5174';
 const rpcUrl = process.argv[3] ?? 'http://127.0.0.1:8546';
 const out = join(import.meta.dirname, '..', 'screenshots');
-const MESSAGE = "Cubra profile v1\n\nSign to open your private Cubra profile. This doesn't send a transaction or cost anything. Only sign this on the Cubra app.";
 const WALLETS = [2, 3, 4];
 const DEPOSITS = { 2: '21', 3: '23', 4: '27' };
 const WITHDRAW = { 2: '10', 3: '11', 4: '12' };
@@ -47,10 +48,64 @@ page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text
 
 const accounts = await rpc('eth_accounts');
 const walletOf = (i) => getAddress(accounts[i]);
-/** The app's derivation, done here from the node's own signature: keccak256(personal_sign(message)). */
+const VAULT = getAddress(readFileSync(new URL('../.env.local-node.local', import.meta.url), 'utf8').match(/VITE_ADDR_VAULT=(0x[0-9a-fA-F]{40})/)[1]);
+const CHAIN_ID = Number(await rpc('eth_chainId'));
+// The services' profile key v2, byte for byte the app's copy (Node strips the types).
+const shared = await import(new URL('../src/profile/shared/profile.ts', import.meta.url).href);
+const oneTime = {};
+/** The app's derivation, done here from the node's own EIP-712 signature (profile key v2). */
 async function profileOf(i) {
-  const sig = await rpc('personal_sign', [toHex(MESSAGE), accounts[i]]);
-  return privateKeyToAccount(keccak256(sig)).address;
+  const td = shared.openProfileTypedData(CHAIN_ID, VAULT);
+  const json = {
+    types: {
+      EIP712Domain: [
+        { name: 'name', type: 'string' },
+        { name: 'version', type: 'string' },
+        { name: 'chainId', type: 'uint256' },
+        { name: 'verifyingContract', type: 'address' },
+      ],
+      ...td.types,
+    },
+    domain: { ...td.domain, chainId: Number(td.domain.chainId) },
+    primaryType: td.primaryType,
+    message: td.message,
+  };
+  const sig = await rpc('eth_signTypedData_v4', [accounts[i], JSON.stringify(json)]);
+  const key = await shared.profileKeyFromSignature(sig, { wallet: walletOf(i), chainId: CHAIN_ID, vault: VAULT });
+  oneTime[i] = shared.withdrawalAccount(key, 0).address;
+  return privateKeyToAccount(key).address;
+}
+
+/**
+ * P2-H-02 proxy check: no request the browser sends names both a wallet and its profile. Bodies are kept and read at
+ * the end, as a real chain's RPC would see them: a transaction's calldata through plainArgs() (below), since on this
+ * node the mock "encrypted" inputs and proofs carry plain values that a real chain's ciphertexts and proofs don't.
+ */
+const sent = [];
+page.on('request', (r) => {
+  const body = r.postData() ?? '';
+  if (body || r.url().includes('0x')) sent.push({ method: r.method(), url: r.url(), body });
+});
+function mixedRequests(profiles, plainArgs) {
+  const out = [];
+  const plain = (body) => {
+    try {
+      const j = JSON.parse(body);
+      for (const m of Array.isArray(j) ? j : [j]) for (const p of m?.params ?? []) if (p && typeof p === 'object' && typeof p.data === 'string') p.data = plainArgs(p.data);
+      return JSON.stringify(j);
+    } catch {
+      return body;
+    }
+  };
+  for (const q of sent) {
+    const text = `${q.url} ${plain(q.body)}`.toLowerCase();
+    for (const i of WALLETS)
+      if (text.includes(walletOf(i).slice(2).toLowerCase()) && text.includes(profiles[i].slice(2).toLowerCase())) {
+        out.push(`${q.method} ${q.url} names wallet #${i} and its profile`);
+        if (process.env.E2E_DUMP) require('node:fs').appendFileSync(process.env.E2E_DUMP, `#${i} ${q.url}\n${text.slice(0, 3000)}\n\n`);
+      }
+  }
+  return out;
 }
 
 async function as(i, path) {
@@ -95,7 +150,7 @@ async function closeIfNeeded(row) {
 try {
   const profiles = {};
   for (const i of WALLETS) profiles[i] = await profileOf(i);
-  log('profiles derived from the node signatures:', WALLETS.map((i) => `#${i} → ${profiles[i]}`).join(', '));
+  log('profiles derived from the node signatures (key v2):', WALLETS.map((i) => `#${i} → ${profiles[i]}`).join(', '));
 
   // 1. Each wallet: test USDC, open the profile (two signatures on first use), shield, deposit into round #0.
   for (const i of WALLETS) {
@@ -115,7 +170,9 @@ try {
   }
 
   // 2. Past the window: the round can close (the relayer closes it, or the UI does).
-  const window = Number(await rpc('eth_call', [{ to: readFileSync(new URL('../.env.local-node.local', import.meta.url), 'utf8').match(/VITE_ADDR_VAULT=(0x[0-9a-fA-F]{40})/)[1], data: '0x' + keccak256(toHex('roundWindow()')).slice(2, 10) }, 'latest']));
+  const view = async (sig) => Number(await rpc('eth_call', [{ to: VAULT, data: '0x' + keccak256(toHex(sig)).slice(2, 10) }, 'latest']));
+  const window = await view('roundWindow()');
+  const stuck = await view('stuckTimeout()');
   await rpc('evm_increaseTime', [window + 5]);
   await rpc('evm_mine');
   log(`moved the chain ${window + 5} s past the round window`);
@@ -127,9 +184,10 @@ try {
     const row = step('Claim from the round').locator('.round').filter({ hasText: 'Round #0' });
     await row.waitFor();
     await closeIfNeeded(row);
-    await row.getByRole('button', { name: 'Claim', exact: true }).click({ timeout: 60_000 });
+    // P2-H-01: one button claims every closed round since the profile was made.
+    await step('Claim from the round').locator('.claim-all').getByRole('button', { name: 'Claim', exact: true }).click({ timeout: 60_000 });
     await row.getByText('Claimed', { exact: true }).waitFor({ timeout: 120_000 }).catch(() => fail(`#${i} claim`));
-    log(`#${i}'s profile claimed from round #0 (gas from the relayer)`);
+    log(`#${i}'s profile claimed every closed round (#0), gas from the relayer`);
     if (i === 2) {
       await page.locator('.node-p').getByRole('button', { name: 'Reveal' }).click();
       await page.locator('.node-p').getByText('21.00').waitFor().catch(() => fail('profile balance is not 21.00'));
@@ -165,8 +223,43 @@ try {
     await closeIfNeeded(row);
     await row.getByRole('button', { name: 'Pay out', exact: true }).click({ timeout: 60_000 });
     await row.getByRole('button', { name: 'Export key' }).waitFor({ timeout: 120_000 }).catch(() => fail(`#${i} payout`));
-    log(`relayer paid #${i}'s one-time address`);
+    log(`relayer paid #${i}'s one-time address (signed by its one-time key)`);
+    if (i === 2) {
+      // P2-M-03: the one-time address gets its gas from the relayer, never from the wallet.
+      const gasBefore = BigInt(await rpc('eth_getBalance', [oneTime[2], 'latest']));
+      await row.getByRole('button', { name: 'Get gas' }).click();
+      await row.locator('button[aria-busy]').waitFor({ timeout: 10_000 }).catch(() => undefined);
+      await row.locator('button[aria-busy]').waitFor({ state: 'detached', timeout: 600_000 });
+      const gasAfter = BigInt(await rpc('eth_getBalance', [oneTime[2], 'latest']));
+      if (await row.locator('.hint').count()) await fail(`Get gas: ${await row.locator('.hint').innerText()}`);
+      if (gasAfter <= gasBefore) await fail(`one-time address ${oneTime[2]} got no gas`);
+      log(`relayer topped up #2's one-time address ${oneTime[2]}: ${gasBefore} → ${gasAfter} wei`);
+    }
   }
+
+  // 5b. Stuck rounds (vault v3): #2 deposits into a round that never fills and files a withdrawal into one, then
+  // takes both back after stuckTimeout ("Get it back").
+  await as(2, '/money');
+  await openProfile(2);
+  await step('Deposit into a round').getByRole('textbox').fill('3');
+  await step('Deposit into a round').getByRole('button', { name: 'Deposit', exact: true }).click();
+  await okline(step('Deposit into a round'), /Deposited/);
+  const wd2 = step('Withdraw into a round');
+  await wd2.getByRole('textbox').first().fill('2');
+  await wd2.getByRole('button', { name: 'Withdraw', exact: true }).click();
+  await okline(wd2, /Filed/);
+  await rpc('evm_increaseTime', [stuck + window + 5]);
+  await rpc('evm_mine');
+  await as(2, '/money');
+  await openProfile(2);
+  const d1 = step('Claim from the round').locator('.round').filter({ hasText: 'Round #1' });
+  await d1.getByRole('button', { name: 'Get it back' }).click({ timeout: 60_000 });
+  await d1.getByText('Taken back', { exact: true }).waitFor({ timeout: 120_000 }).catch(() => fail('#2 refundDeposit'));
+  const w1 = step('Pay out').locator('.round').filter({ hasText: 'Round #1' });
+  await w1.getByRole('button', { name: 'Get it back' }).click({ timeout: 60_000 });
+  await w1.getByText('Taken back', { exact: true }).waitFor({ timeout: 120_000 }).catch(() => fail('#2 cancelWithdrawal'));
+  log(`after ${stuck} s stuck: #2's wallet took its deposit back, its profile took its withdrawal back`);
+
 
   // 6. The link must appear nowhere on-chain: no transaction or Cubra event names both a wallet and its profile.
   // On this node the Zama SDK's cleartext transport stands in for FHE: an "encrypted" input and its proof carry the
@@ -216,6 +309,10 @@ try {
     }
     return input;
   }
+  const mixed = mixedRequests(profiles, plainArgs);
+  if (mixed.length) await fail(`requests mixing a wallet and its profile:\n  ${mixed.join('\n  ')}`);
+  log(`watched ${sent.length} browser requests: none names a wallet together with its profile`);
+
   const head = Number(await rpc('eth_blockNumber'));
   let txs = 0;
   for (let b = 0; b <= head; b++) {

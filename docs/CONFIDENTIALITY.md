@@ -119,7 +119,7 @@ The app warns about two mistakes: sending from a stealth address straight back t
 | The relayer sees network metadata | It could log IP addresses, and the app sees your wallet when you deposit | We don't log IPs or tie sessions together. A policy, not a cryptographic guarantee, and we say so. Users who need more can use a VPN or Tor |
 | The relayer can refuse gas or payouts | Your profile's actions are delayed | It can't read or move anything. Anyone can call `payOut` and the round closes, so a profile with gas from elsewhere needs no relayer |
 | Round flooding | Someone fills a round with their own 0-amount deposits or requests, shrinking the real anonymity set (they know which slots are theirs) | No cheap on-chain fix. The app shows each round's size; policy and monitoring on testnet |
-| A round below the minimum | It has no timeout or cancel, so its money waits until the round fills | Anyone can complete it; a timeout is an open item |
+| A round below the minimum | Its money waits until the round fills | After 24 h (testnet) each depositor or requester can take their own slot back |
 | Pending rounds live in your browser | Another device won't list your pending claims and payouts | Open your profile on the same browser, or a later "find my rounds" with an RPC that serves logs |
 | The app runs in your browser | Changed front-end code could leak the wallet–profile link | The link never leaves your device; the front-end code is published so anyone can check |
 
@@ -153,3 +153,11 @@ You decide what becomes public, item by item. Off by default.
 - A second wallet (or the oracle) tries to decrypt someone's stake and is refused.
 - Settlement: the steps run, the market pays out, and the pools are never decrypted. The winner decrypts only their own payout.
 - Phase 2: several wallets deposit into one round, and the profile's claim can't be matched to any one of them.
+
+
+### Phase 2 fixes after review (Dec 23)
+- **Claim every round:** a profile claims every closed round since it was created, so its claims don't point to its wallet's deposits.
+- **RPC metadata:** the profile uses its own unbatched RPC client on a different host, so no request names both addresses. The provider still sees your IP; use a VPN if that matters.
+- **Splits to one address link it to your profile:** each split uses a fresh one-time address by default, with a warning otherwise.
+- **One slot per address per round** limits flooding from one wallet; many wallets can still flood.
+- **Profile key v2:** EIP-712 typed data tied to the chain and the vault, ECDSA wallets only.

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { formatEther, type Address } from 'viem';
 import type { ZamaSDK } from '@zama-fhe/sdk';
 import { LOCAL_ROLES, checkDeployed, getNetwork, loadAddresses, publicClientFor, roleAccount, runDirFor, sdkFor, walletClientFor } from '../lib/network.ts';
-import { vaultHasRounds } from '../lib/rounds.ts';
+import { closePolicy, vaultHasRounds } from '../lib/rounds.ts';
 import { makeLogger, reason, setLogLevel } from '../lib/tx.ts';
 import { relayerConfig } from './config.ts';
 import { Relayer } from './core.ts';
@@ -72,6 +72,7 @@ async function main() {
     refuse: [addrs.vault, addrs.markets, addrs.cUSDC, addrs.USDC, account.address] as Address[],
     sdk: () => (sdk ??= sdkFor(net, publicClient, walletClient)), // the SDK's viem config needs a wallet; public decryption signs nothing
     log,
+    closePolicy: closePolicy(chainId),
   });
 
   const rounds = await vaultHasRounds(publicClient, addrs.vault);

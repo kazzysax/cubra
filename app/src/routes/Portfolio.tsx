@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { zeroHash, type Hex } from 'viem';
 import { Icon } from '../components/Icon';
 import { categoryIcon } from '../components/icons';
+import { MarketLogo } from '../components/MarketLogo';
 import { Dots, RevealText, SealedAmount, SealedTag, WhoTag } from '../components/Sealed';
 import { Empty, ErrorState, NotDeployed } from '../components/States';
 import { Steps } from '../components/Steps';
@@ -395,9 +396,7 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
     <tr>
       <td>
         <div className="mk">
-          <span className="cat">
-            <Icon name={categoryIcon(m.category)} />
-          </span>
+          <MarketLogo m={m} size={36} />
           <div className="q">
             <Link to={`/market/${m.id}`} className="qlink">
               {m.question}

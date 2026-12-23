@@ -20,7 +20,8 @@ export default buildModule('CubraLocal', (m) => {
   const cusdc = m.contract('CUSDCMock', [usdc]);
   const minRoundSize = m.getParameter('minRoundSize', 3n); // Phase 2 rounds
   const roundWindow = m.getParameter('roundWindow', 3_600n); // 1 h
-  const vault = m.contract('CubraVault', [cusdc, admin, minRoundSize, roundWindow]);
+  const stuckTimeout = m.getParameter('stuckTimeout', 86_400n); // 24 h: unclosed rounds can be taken back
+  const vault = m.contract('CubraVault', [cusdc, admin, minRoundSize, roundWindow, stuckTimeout]);
   const markets = m.contract('CubraMarkets', [
     {
       vault,

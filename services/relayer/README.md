@@ -8,7 +8,8 @@ normal account that signs its own transactions, with encrypted inputs bound to i
 - **pays out** closed withdrawal rounds: it calls `payOut(round, destination)`, which anyone may call, so a one-time
   address needs no gas. For a USDC round it then gets Zama's public decryption of the unwrapped amount and calls
   `cUSDC.finalizeUnwrap(requestId, cleartext, proof)`, so the USDC reaches the destination;
-- **closes rounds** once they are closable, as anyone may (the keeper does too).
+- **finishes USDC payouts** made by anyone (`POST /finalize`, and its own scan of `PaidOut`);
+- **closes rounds** once they are closable and the close policy allows it, as anyone may (the keeper does too).
 
 ## No-logs policy
 
@@ -19,8 +20,9 @@ normal account that signs its own transactions, with encrypted inputs bound to i
   relayer's own round-closing transactions. It never holds an address the relayer was sent.
 - **No cookies.** No response sets a cookie, and cookies in requests are ignored. CORS is answered without
   credentials. Every response is `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
-- **Caps are kept in memory only.** The per-address daily counters are kept by address (no IP) in memory. They are
-  cleared at 00:00 UTC and on restart, and never written to disk.
+- **Caps are kept in memory only.** The per-address and per-round daily counters, the used proof-of-work challenges
+  and the list of unfinished unwraps (round and destination, both public in `PaidOut`) are kept in memory, with no IP.
+  They are cleared at 00:00 UTC (the counters) or on restart, and never written to disk.
 - **Timing.** Top-ups go out in batches every few minutes (testnet: every 180–240 s), in a cryptographically random
   order. Balances are read again at send time.
 
@@ -30,14 +32,58 @@ transfer.
 
 ## API
 
+Every request that makes the relayer spend BNB carries a **proof of work** (P2-M-04). The scheme is in
+`lib/relayerProtocol.ts`; the app copies that file as is:
+
+1. `GET /pow?route=<route>&subject=<address>` answers `{route, subject, challenge, bits, expiresAt}`. The routes are
+   `gas`, `payout` (a payout signed by the destination) and `payout-open` (any other payout).
+2. Find a `nonce` such that `keccak256(utf8("cubra-pow-v1|" + challenge + "|" + route + "|" + lowercase(subject) + "|" + nonce))`
+   starts with `bits` zero bits (`solvePow` does this and yields to the event loop).
+3. Send `"pow": {"challenge", "nonce"}` with the request.
+
+A challenge is MAC'd by the relayer, bound to its route and address, valid for 5 minutes, and works **once**. The MAC
+key lives in memory only and changes at every restart. The used challenges are kept until they expire; they hold
+no address.
+
 | Method and path | Body | Answer |
 | --- | --- | --- |
-| `POST /gas` | `{"address": "0x…"}` | `202 {"status":"queued","nextBatchInSeconds":n}`, or `200 {"status":"enough"}` if the balance is above the threshold. `400` for a contract, the zero address or one of Cubra's contracts. `429` when this address has reached its daily cap. `503` when the daily budget is spent or the queue is full. |
-| `POST /payout` | `{"round": 3, "destination": "0x…"}` | `200 {"status":"paid","toUSDC":bool,"payoutTx":"0x…","finalizeTx"?:"0x…"}`. `unwrapPending: true` means it will retry the finalization. `409` if the round isn't closed yet, or the destination was already paid from this round. `404` if there is no such round. `429` once the relayer has paid a round as often as it has slots (plus 2); the destination can still call `payOut` itself. |
-| `GET /config` | | The public policy: threshold, target, caps, batch interval. |
-| `GET /health` | | Counts only: queued, pending unwraps, batches, top-ups, payouts, rounds closed. |
+| `GET /pow` | query `route`, `subject` | A one-time challenge (above). `400` for an unknown route or a bad address. |
+| `POST /gas` | `{"address", "round": {"kind": "deposit" \| "withdrawal", "id"}, "pow"}` | `202 {"status":"queued","nextBatchInSeconds":n}`, or `200 {"status":"enough"}` if the balance is above the threshold. `400` for a missing round or proof of work, a contract, the zero address or one of Cubra's contracts. `403` for a proof of work that is wrong, used, expired or made for another address. `404` / `409` if the round doesn't exist / hasn't closed. `429` when this address, or this round, has had its top-ups for the day. `503` when the daily budget is spent or the queue is full. |
+| `POST /payout` | `{"round", "destination", "signature"?, "pow"}` | `200 {"status":"paid","toUSDC":bool,"payoutTx":"0x…","finalizeTx"?:"0x…"}`. `unwrapPending: true` means it will retry the finalization. `403` for a signature that isn't the destination's, or a proof of work for the wrong route. `409` if the round isn't closed yet, or the destination was already paid from this round. `404` if there is no such round. `429` once the relayer has paid a round as often as it has slots (plus 2), or the unsigned-payout budget is used up; the destination can still call `payOut` itself. |
+| `POST /finalize` | `{"round", "destination"}` | `200 {"status":"finalized","finalizeTx"}` or `200 {"status":"already-finalized"}`. Finishes the USDC unwrap of a payout, whoever called `payOut`. `409` if that destination wasn't paid from a USDC round. |
+| `GET /config` | | The public policy: threshold, target, caps, batch interval, proof-of-work bits. |
+| `GET /health` | | Counts only: queued, pending unwraps, batches, top-ups, payouts, unwraps finalized, rounds closed. |
 
-Bodies must be `application/json` and at most 2 KB. A closable round is closed before a payout is made from it.
+Bodies must be `application/json` and at most 2 KB.
+
+**`/gas` names a round.** It is the closed round the address takes part in: for a profile, the deposit round it
+claims from; for a one-time address, the withdrawal round that pays it. The address shows this publicly anyway when
+it claims (`DepositRoundClaimed`) or is paid (`PaidOut`). Each round gets at most `slots × 4 + slack` top-ups per UTC
+day, so the gas budget grows only with real rounds. The per-address and daily caps still apply on top.
+
+**Signed payouts.** A payout is cheap only when the destination signs EIP-712 typed data:
+domain `{name: "Cubra", version: "2", chainId, verifyingContract: <vault>}`, type `Payout(uint256 round,address destination)`.
+The app's one-time withdrawal key is the destination's key, so it can always sign (`payoutTypedData` in
+`lib/relayerProtocol.ts`). With a signature the work is light (route `payout`). Any other destination, such as an
+exchange deposit address, needs the heavier work (route `payout-open`) and shares a small budget: per hour, and
+per round.
+
+**Rounds are never closed for a payout** (P2-L-04). The relayer's tick and the keeper close a closable round under
+the close policy in `lib/rounds.ts` (`closePolicy`):
+
+- local: as soon as it is closable;
+- testnet: once it has 8 slots, or 6 h after its first slot;
+- overrides: `CUBRA_ROUND_TARGET_SIZE` and `CUBRA_ROUND_MAX_WAIT_SECONDS`.
+
+The vault itself lets anyone close a closable round; this is only what our services do. A round that never reaches
+`minRoundSize` becomes stuck after `stuckTimeout` (24 h on testnet). Its users then take their slots back themselves
+with `refundDeposit` or `cancelWithdrawal`; the app does this, and the relayer only gives gas.
+
+**Unwraps are finished from chain state** (P2-M-05). For each USDC payout the relayer reads the unwrap id with
+`vault.unwrapRequestOf(round, destination)` and the handle with `cUSDC.unwrapAmount(id)`. It gets the public
+decryption and calls `finalizeUnwrap`. Its tick also reads recent `PaidOut` logs (1000 blocks a pass on testnet),
+so a payout someone else made, or one from before a restart, is finished too. On an RPC without logs, `/finalize`
+covers it.
 
 ## Running it
 
@@ -70,6 +116,10 @@ The key is never printed or logged.
 | `CUBRA_RELAYER_BATCH_SECONDS` + `_BATCH_JITTER_SECONDS` | 3 + 0..2 | 180 + 0..60 |
 | `CUBRA_RELAYER_TICK_SECONDS` (rounds, unwrap retries) | 2 | 30 |
 | `CUBRA_RELAYER_MAX_PAYOUTS_PER_DAY` | 1000 | 200 |
+| `CUBRA_RELAYER_POW_BITS_GAS` / `_PAYOUT` / `_PAYOUT_OPEN` | 8 / 6 / 10 | 16 / 12 / 20 (~1 s / ~0.05 s / ~15 s at the ~70–90k hashes/s `solvePow` measured in Node) |
+| `CUBRA_RELAYER_GAS_PER_SLOT` (top-ups per round slot per day) | 4 (+4) | 4 (+2) |
+| `CUBRA_RELAYER_PAYOUT_OPEN_PER_HOUR` (unsigned payouts; per round: 4 / 2) | 100 | 10 |
+| `CUBRA_RELAYER_FINALIZE_SCAN_BLOCKS` (`PaidOut` blocks read per tick; 0 = never) | 2000 | 1000 |
 | `CUBRA_RELAYER_LISTEN_PORT` / `_LISTEN_HOST` / `_ALLOW_ORIGIN` | 8590 / 127.0.0.1 / `*` | same |
 
 The threshold and the target never drop below 2× and 4× the upfront cost of a 12M-gas transaction at the current
@@ -82,7 +132,10 @@ profile able to send its next transaction. The caps still apply.
 
 - every profile's BNB came from the relayer;
 - no response sets a cookie;
-- payouts in both modes arrive, and a wrong destination or a second payout moves 0;
+- `/gas` refuses a missing, reused or someone else's proof of work, and a round that isn't closed;
+- `/payout` refuses another key's signature, an unsigned payout with the light work, and no work at all;
+- signed payouts in both modes arrive; a wrong destination moves 0; a second payout is refused (and reverts on-chain);
+- after a third party's `payOut`, `/finalize` and the tick's `PaidOut` scan each finish a USDC unwrap;
 - the only public decryptions are the USDC payout amounts.
 
 `relayer/README.md` is the policy. `core.ts` and `server.ts` are the code that backs it.

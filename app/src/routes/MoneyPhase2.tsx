@@ -20,6 +20,7 @@ import {
   useActor,
   useBalances,
   useMe,
+  useFreeOneTime,
   useMyDepositRounds,
   useMyWithdrawals,
   useOpenDepositRound,
@@ -37,7 +38,7 @@ import { formatAmount, shortAddress } from '../lib/format';
 import { PLANS, REC, SEAL, TEST_MINT } from '../lib/moneyPlans';
 import { P2, P2_ROUND_RULE } from '../lib/privacy';
 import { busyLabel, TX_STEPS } from '../lib/stages';
-import { noteDepositRound, noteWithdrawal, oneTimeKeyFile, peekOneTime, spendOneTime, useProfile, type PendingWithdrawal } from '../profile/store';
+import { noteDepositRound, noteWithdrawal, oneTimeKeyFile, spendOneTime, useProfile, withdrawalsOf, type PendingWithdrawal } from '../profile/store';
 
 const SIGN = { stage: 'signing', label: 'Your profile signs in this browser', done: 'Signed by your profile' } as const;
 const PROFILE_TX: readonly StepDef[] = [SIGN, REC];
@@ -302,9 +303,20 @@ function StepHead({ n, title, sub }: { n: number; title: string; sub: string }) 
 }
 
 function ClaimStep({ name, min, next }: { name: string; min: number | undefined; next: bigint | undefined }) {
-  const mine = useMyDepositRounds();
+  const q = useMyDepositRounds();
   const actor = useActor();
-  const rows = [...(mine.data ?? [])].sort((a, b) => Number(b.id - a.id));
+  const { actions, ready } = useActions();
+  const run = useRun();
+  const rows = [...(q.data?.mine ?? [])].sort((a, b) => Number(b.id - a.id));
+  const toClaim = q.data?.toClaim ?? [];
+  // P2-H-01: claim every closed round since the profile's first, one after another (gas for each from the relayer).
+  const claimAll = () =>
+    void run.run(
+      async (on) => {
+        for (const id of toClaim) await actions.claimDepositRound(id, on);
+      },
+      { title: toClaim.length === 1 ? `Claim from round #${toClaim[0]}` : `Claim from ${toClaim.length} rounds`, success: 'Claimed into your profile', to: '/money#claim', toLabel: 'Open Money' },
+    );
   return (
     <div className="mstep" id="claim">
       <StepHead n={3} title="Claim from the round" sub="After the round closes, your profile claims what your wallet put in. The vault matches it on encrypted data." />
@@ -314,10 +326,21 @@ function ClaimStep({ name, min, next }: { name: string; min: number | undefined;
         ) : (
           <ul className="rounds">
             {rows.map((r) => (
-              <DepositRow key={String(r.id)} r={r} claimed={r.claimed} min={min} canClaim={Boolean(actor)} />
+              <DepositRow key={String(r.id)} r={r} min={min} />
             ))}
           </ul>
         )}
+        {actor && toClaim.length > 0 && (
+          <div className="claim-all">
+            <p className="fine">{P2.claimAll(toClaim.length)}</p>
+            <button type="button" className="btn btn-ghost sm" disabled={!ready || run.busy} aria-busy={run.busy || undefined} onClick={claimAll}>
+              {run.busy ? busyLabel(run.stage) : toClaim.length === 1 ? 'Claim' : `Claim all ${toClaim.length}`}
+            </button>
+          </div>
+        )}
+        {(run.busy || run.error) && <Steps run={run} plan={PROFILE_TX} />}
+        {run.error && <p className="hint">{run.error}</p>}
+        {!actor && rows.some((r) => r.closed && !r.claimed) && <p className="fine">Open your profile to claim.</p>}
         <p className="who-line">
           <WhoTag all>Public</WhoTag>
           <span>
@@ -329,32 +352,42 @@ function ClaimStep({ name, min, next }: { name: string; min: number | undefined;
   );
 }
 
-function DepositRow({ r, claimed, min, canClaim }: { r: RoundInfo; claimed: boolean; min: number | undefined; canClaim: boolean }) {
+type MyDeposit = RoundInfo & { claimed: boolean; back: boolean; hasSlot: boolean };
+
+function DepositRow({ r, min }: { r: MyDeposit; min: number | undefined }) {
   const { actions, ready } = useActions();
-  const run = useRun();
   const close = useRun();
-  const busy = run.busy || close.busy;
+  const back = useRun();
+  const busy = close.busy || back.busy;
   return (
     <li className="round">
       <div className="round-l">
         <b className="num">Round #{String(r.id)}</b>
-        <span>{claimed ? 'claimed by your profile' : roundState(r, min, 'deposit')}</span>
-        {r.closed && !claimed && <small>{P2.roundHides(r.slots - 1)}</small>}
+        <span>{r.back ? 'taken back to your wallet' : r.claimed ? 'claimed by your profile' : r.closed ? 'closed, ready to claim' : roundState(r, min, 'deposit')}</span>
+        {r.closed && !r.claimed && <small>{P2.roundHides(r.slots - 1)}</small>}
+        {!r.closed && r.refundable && r.hasSlot && !r.back && <small>{P2.stuck}</small>}
       </div>
-      {claimed ? (
+      {r.back ? (
+        <span className="round-ok">
+          <Icon name="check" />
+          Taken back
+        </span>
+      ) : r.claimed ? (
         <span className="round-ok">
           <Icon name="check" />
           Claimed
         </span>
       ) : r.closed ? (
+        <span className="round-wait">To claim</span>
+      ) : r.refundable && r.hasSlot ? (
         <button
           type="button"
-          className="btn btn-ghost sm"
-          disabled={!ready || !canClaim || busy}
-          aria-busy={run.busy || undefined}
-          onClick={() => void run.run((on) => actions.claimDepositRound(r.id, on), { title: `Claim from round #${r.id}`, success: 'Claimed into your profile', to: '/money#claim', toLabel: 'Open Money' })}
+          className="btn btn-quiet sm"
+          disabled={!ready || busy}
+          aria-busy={back.busy || undefined}
+          onClick={() => void back.run((on) => actions.refundDeposit(r.id, on), { title: `Take back round #${r.id}`, success: 'Back in your wallet as cUSDC', to: '/money#claim', toLabel: 'Open Money' })}
         >
-          {run.busy ? busyLabel(run.stage) : canClaim ? 'Claim' : 'Open profile to claim'}
+          {back.busy ? busyLabel(back.stage) : 'Get it back'}
         </button>
       ) : r.closable ? (
         <button
@@ -369,9 +402,9 @@ function DepositRow({ r, claimed, min, canClaim }: { r: RoundInfo; claimed: bool
       ) : (
         <span className="round-wait">Waiting to close</span>
       )}
-      {(run.busy || run.error) && <Steps run={run} plan={PROFILE_TX} />}
       {(close.busy || close.error) && <Steps run={close} plan={TX_STEPS} />}
-      {(run.error || close.error) && <p className="hint">{run.error ?? close.error}</p>}
+      {(back.busy || back.error) && <Steps run={back} plan={TX_STEPS} />}
+      {(close.error || back.error) && <p className="hint">{close.error ?? back.error}</p>}
     </li>
   );
 }
@@ -379,17 +412,20 @@ function DepositRow({ r, claimed, min, canClaim }: { r: RoundInfo; claimed: bool
 function WithdrawStep({ name, vault, rule }: { name: string; vault: bigint | undefined; rule: string | undefined }) {
   const me = useMe();
   const actor = useActor();
-  const profile = useProfile();
+  const free = useFreeOneTime();
   const { actions, ready } = useActions();
   const [kind, setKind] = useState<'onetime' | 'other'>('onetime');
   const [toUSDC, setToUSDC] = useState(false);
   const [typed, setTyped] = useState('');
   const wround = useOpenWithdrawalRound(toUSDC);
   const id = useId();
-  const ot = profile.status === 'open' ? peekOneTime() : undefined;
+  // P2-M-01, P2-M-02: each withdrawal gets the next one-time address nobody has used on-chain.
+  const ot = actor ? (free.data ?? undefined) : undefined;
   const typedOk = isAddress(typed.trim());
   const dest: Address | undefined = kind === 'onetime' ? ot?.address : typedOk ? getAddress(typed.trim()) : undefined;
   const isWallet = kind === 'other' && dest !== undefined && me.address !== undefined && dest === getAddress(me.address);
+  // P2-M-01: a second withdrawal to the same typed address links the two.
+  const splitSame = kind === 'other' && dest !== undefined && actor !== undefined && withdrawalsOf(actor).some((x) => x.to && getAddress(x.to) === dest);
   const w = wround.data;
   const blocked = !actor ? 'Open your private profile first.' : !dest ? 'Enter the address to pay out to.' : undefined;
   const sub = w ? `${toUSDC ? 'USDC' : 'cUSDC'} round #${w.id}: ${w.slots === 0 ? 'opens with your request' : roundState(w, undefined, 'request')}. ${rule ?? ''}` : 'Your request joins the open withdrawal round.';
@@ -434,6 +470,12 @@ function WithdrawStep({ name, vault, rule }: { name: string; vault: bigint | und
         <p className="hint warn" role="alert">
           <Icon name="alert" />
           {P2.warnWallet}
+        </p>
+      )}
+      {splitSame && (
+        <p className="hint warn" role="alert">
+          <Icon name="alert" />
+          {P2.warnSplit}
         </p>
       )}
       <div className="wd-mode">
@@ -503,7 +545,7 @@ function PayOutStep({ min }: { min: number | undefined }) {
         ) : (
           <ul className="rounds">
             {rows.map((x, i) => (
-              <PayRow key={`${x.w.round}-${i}`} w={x.w} to={x.to} r={x.round} paid={x.paid} min={min} />
+              <PayRow key={`${x.w.round}-${i}`} w={x.w} to={x.to} r={x.round} paid={x.paid} unwrapping={x.unwrapping} cancelled={x.cancelled} min={min} />
             ))}
           </ul>
         )}
@@ -530,16 +572,34 @@ function PayOutStep({ min }: { min: number | undefined }) {
   );
 }
 
-function PayRow({ w, to, r, paid, min }: { w: PendingWithdrawal; to: Address | undefined; r: RoundInfo; paid: boolean; min: number | undefined }) {
+function PayRow({
+  w,
+  to,
+  r,
+  paid,
+  unwrapping,
+  cancelled,
+  min,
+}: {
+  w: PendingWithdrawal;
+  to: Address | undefined;
+  r: RoundInfo;
+  paid: boolean;
+  unwrapping: boolean;
+  cancelled: boolean;
+  min: number | undefined;
+}) {
   const { actions, ready } = useActions();
   const run = useRun();
   const close = useRun();
-  const busy = run.busy || close.busy;
+  const more = useRun();
+  const busy = run.busy || close.busy || more.busy;
   const oneTime = w.index !== undefined;
   const exportKey = () => {
     const f = w.index !== undefined ? oneTimeKeyFile(w.index) : undefined;
     if (f) download(f.name, f.text);
   };
+  const toast = (title: string, success: string) => ({ title, success, to: '/money#payout', toLabel: 'Open Money' });
   return (
     <li className="round">
       <div className="round-l">
@@ -548,32 +608,72 @@ function PayRow({ w, to, r, paid, min }: { w: PendingWithdrawal; to: Address | u
         </b>
         <span>
           to <span className="mono">{to ? shortAddress(to) : 'a one-time address'}</span>
-          {oneTime ? ' (one-time)' : ''} · {paid ? 'paid out' : roundState(r, min, 'request')}
+          {oneTime ? ' (one-time)' : ''} · {cancelled ? 'taken back to your profile' : paid ? 'paid out' : roundState(r, min, 'request')}
         </span>
+        {!r.closed && r.refundable && !cancelled && <small>{P2.stuck}</small>}
       </div>
-      {paid ? (
-        oneTime ? (
-          <button type="button" className="btn btn-quiet sm" onClick={exportKey}>
-            <Icon name="key" />
-            Export key
-          </button>
-        ) : (
-          <span className="round-ok">
-            <Icon name="check" />
-            Paid out
-          </span>
-        )
+      {cancelled ? (
+        <span className="round-ok">
+          <Icon name="check" />
+          Taken back
+        </span>
+      ) : paid ? (
+        <span className="round-acts">
+          {unwrapping && (
+            <button
+              type="button"
+              className="btn btn-ghost sm"
+              disabled={!ready || busy || !to}
+              aria-busy={more.busy || undefined}
+              onClick={() => to && void more.run((on) => actions.finishPayout(r.id, to, on), toast(`Finish payout of round #${r.id}`, 'USDC paid out'))}
+            >
+              {more.busy ? busyLabel(more.stage) : 'Finish payout'}
+            </button>
+          )}
+          {oneTime && !unwrapping && (
+            <button
+              type="button"
+              className="btn btn-quiet sm"
+              disabled={!ready || busy || !to}
+              aria-busy={more.busy || undefined}
+              onClick={() => to && void more.run((on) => actions.oneTimeGas(r.id, to, on), toast('Gas for your one-time address', 'Gas received'))}
+            >
+              {more.busy ? busyLabel(more.stage) : 'Get gas'}
+            </button>
+          )}
+          {oneTime ? (
+            <button type="button" className="btn btn-quiet sm" onClick={exportKey}>
+              <Icon name="key" />
+              Export key
+            </button>
+          ) : (
+            !unwrapping && (
+              <span className="round-ok">
+                <Icon name="check" />
+                Paid out
+              </span>
+            )
+          )}
+        </span>
       ) : r.closed ? (
         <button
           type="button"
           className="btn btn-ghost sm"
           disabled={!ready || busy || !to}
           aria-busy={run.busy || undefined}
-          onClick={() =>
-            to && void run.run((on) => actions.payOut(r.id, to, on), { title: `Pay out of round #${r.id}`, success: 'Paid out', to: '/money#payout', toLabel: 'Open Money' })
-          }
+          onClick={() => to && void run.run((on) => actions.payOut(r.id, to, on), toast(`Pay out of round #${r.id}`, 'Paid out'))}
         >
           {run.busy ? busyLabel(run.stage) : 'Pay out'}
+        </button>
+      ) : r.refundable ? (
+        <button
+          type="button"
+          className="btn btn-quiet sm"
+          disabled={!ready || busy}
+          aria-busy={more.busy || undefined}
+          onClick={() => void more.run((on) => actions.cancelWithdrawal(r.id, on), toast(`Take back round #${r.id}`, 'Back in your profile’s balance'))}
+        >
+          {more.busy ? busyLabel(more.stage) : 'Get it back'}
         </button>
       ) : r.closable ? (
         <button
@@ -581,9 +681,7 @@ function PayRow({ w, to, r, paid, min }: { w: PendingWithdrawal; to: Address | u
           className="btn btn-quiet sm"
           disabled={!ready || busy}
           aria-busy={close.busy || undefined}
-          onClick={() =>
-            void close.run((on) => actions.closeWithdrawalRound(w.toUSDC, on), { title: `Close round #${r.id}`, success: 'Round closed', to: '/money#payout', toLabel: 'Open Money' })
-          }
+          onClick={() => void close.run((on) => actions.closeWithdrawalRound(w.toUSDC, on), toast(`Close round #${r.id}`, 'Round closed'))}
         >
           {close.busy ? busyLabel(close.stage) : 'Close round'}
         </button>
@@ -592,9 +690,14 @@ function PayRow({ w, to, r, paid, min }: { w: PendingWithdrawal; to: Address | u
       )}
       {(run.busy || run.error) && <Steps run={run} plan={RELAYED} />}
       {(close.busy || close.error) && <Steps run={close} plan={PROFILE_TX} />}
-      {(run.error || close.error) && <p className="hint">{run.error ?? close.error}</p>}
-      {paid && oneTime && <small className="round-note">Paid to your one-time address. Export its key to move the funds{w.toUSDC ? '' : ' or keep them shielded'}.</small>}
+      {(more.busy || more.error) && <Steps run={more} plan={PROFILE_TX} />}
+      {(run.error || close.error || more.error) && <p className="hint">{run.error ?? close.error ?? more.error}</p>}
+      {unwrapping && <small className="round-note">{P2.unwrapping}</small>}
+      {paid && oneTime && !unwrapping && (
+        <small className="round-note">
+          Paid to your one-time address. Export its key to move the funds{w.toUSDC ? '' : ' or keep them shielded'}. {P2.warnFund}
+        </small>
+      )}
     </li>
   );
 }
-

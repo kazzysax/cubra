@@ -1,27 +1,29 @@
-// The relayer's work, independent of HTTP: gas top-ups in batches, payouts (with USDC unwrap finalization) and
-// round closing. It can't act for anyone: profiles send their own transactions (docs/PHASE2.md §1); the relayer
-// only sends test BNB, calls payOut (anyone may) and closes rounds (anyone may).
+// The relayer's work, independent of HTTP: gas top-ups in batches, payouts, USDC unwrap finalization and round
+// closing. It can't act for anyone: profiles send their own transactions (docs/PHASE2.md §1); the relayer only
+// sends test BNB, calls payOut (anyone may), finalizeUnwrap (anyone may) and closes rounds (anyone may).
+//
+// Abuse limits (P2-M-04): every /gas and /payout carries a one-time proof of work bound to its address; /gas names
+// a closed round and each round gets at most slots x gasPerSlot top-ups a day; /payout is cheap only with the
+// destination's EIP-712 signature, otherwise it needs heavier work and shares a small hourly budget. Rounds are
+// closed by the tick only, under the close policy (P2-L-04), never because a payout was asked for.
 //
 // Privacy: nothing here logs an address, an IP or a request. Logs carry counts and transaction hashes of the
-// relayer's own round-closing transactions only. The per-address daily counters live in memory and are cleared
-// at 00:00 UTC; they are never written anywhere.
+// relayer's own round-closing transactions only. The per-address and per-round counters live in memory and are
+// cleared at 00:00 UTC; they are never written anywhere.
 import { randomInt } from 'node:crypto';
-import { getAddress, isAddress, parseEventLogs, type Address, type Hex, type PublicClient } from 'viem';
+import { getAddress, isAddress, parseAbiItem, type Address, type Hex, type PublicClient } from 'viem';
 import type { ZamaSDK } from '@zama-fhe/sdk';
 import { cTokenAbi, vaultAbi } from '../lib/abi.ts';
-import { closeClosableRounds, vaultHasRounds, withdrawalRound } from '../lib/rounds.ts';
+import { isPayoutSignedByDestination, type PowChallenge } from '../lib/relayerProtocol.ts';
+import { closeClosableRounds, depositRound, vaultHasRounds, withdrawalRound, type ClosePolicy, type RoundInfo } from '../lib/rounds.ts';
 import { reason, send, sleep, type Logger, type Sender } from '../lib/tx.ts';
 import type { RelayerConfig } from './config.ts';
+import { RelayerError } from './errors.ts';
+import { PowIssuer } from './pow.ts';
 
-/** An error with an HTTP status, safe to show to the caller (never contains an address or a key). */
-export class RelayerError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { RelayerError };
+
+const PAID_OUT = parseAbiItem('event PaidOut(uint256 indexed round, address indexed destination, bool toUSDC)');
 
 /** One transaction at a time from the relayer's key (nonces), across top-ups, payouts and closes. */
 class Serial {
@@ -53,13 +55,16 @@ export interface RelayerDeps {
   cUSDC: Address;
   /** Addresses that must never get gas (contracts, the relayer itself). */
   refuse: Address[];
-  /** For USDC payouts: Zama SDK with no signer (public decryption needs none). */
+  /** For USDC payouts: Zama SDK (public decryption needs no signer). */
   sdk: () => Promise<ZamaSDK>;
   log: Logger;
+  /** When the tick closes rounds (lib/rounds.ts closePolicy). Default: as soon as closable. */
+  closePolicy?: ClosePolicy;
 }
 
 export type GasResult = { status: 'queued'; nextBatchInSeconds: number } | { status: 'enough' };
 export type PayoutResult = { status: 'paid'; toUSDC: boolean; payoutTx: Hex; finalizeTx?: Hex; unwrapPending?: boolean };
+export type FinalizeResult = { status: 'finalized'; finalizeTx: Hex } | { status: 'already-finalized' };
 
 export class Relayer {
   private serial = new Serial();
@@ -68,15 +73,31 @@ export class Relayer {
   private topUps = new Map<Address, { n: number; wei: bigint }>();
   private sentToday = 0n;
   private payoutsToday = 0;
-  private payoutsPerRound = new Map<bigint, number>();
-  private pendingUnwraps = new Map<Hex, Hex>(); // requestId -> amount handle (no address kept)
+  private payoutsPerRound = new Map<bigint, { all: number; open: number }>();
+  private gasPerRound = new Map<string, number>(); // "deposit:3" -> top-ups today
+  private openBucket: { tokens: number; at: number };
+  private finalizesToday = 0;
+  // USDC payouts whose unwrap is not finalized yet: "round:destination" (both public in PaidOut), memory only.
+  // Rebuilt from chain state after a restart: the tick reads recent PaidOut logs and unwrapRequestOf.
+  private pendingUnwraps = new Map<string, { round: bigint; destination: Address }>();
+  private scanFrom?: bigint;
+  readonly pow: PowIssuer;
   private nextBatchAt = 0;
   private timers: NodeJS.Timeout[] = [];
   private stopped = false;
   private busy = { batch: false, tick: false };
   stats = { batches: 0, topUps: 0, payouts: 0, unwrapsFinalized: 0, roundsClosed: 0 };
 
-  constructor(private d: RelayerDeps) {}
+  constructor(private d: RelayerDeps) {
+    const c = d.config;
+    this.pow = new PowIssuer({ gas: c.powBitsGas, payout: c.powBitsPayout, 'payout-open': c.powBitsPayoutOpen }, c.powTtlSeconds);
+    this.openBucket = { tokens: c.payoutOpenPerHour, at: Date.now() };
+  }
+
+  /** GET /pow?route=…&subject=… */
+  challenge(route: unknown, subject: unknown): PowChallenge {
+    return this.pow.issue(this.pow.route(route), this.address(subject, 'subject'));
+  }
 
   private get pc(): PublicClient {
     return this.d.sender.publicClient;
@@ -90,6 +111,13 @@ export class Relayer {
     this.sentToday = 0n;
     this.payoutsToday = 0;
     this.payoutsPerRound.clear();
+    this.gasPerRound.clear();
+    this.finalizesToday = 0;
+  }
+
+  private roundId(v: unknown, what = 'round'): bigint {
+    if (!(typeof v === 'number' || typeof v === 'string') || !/^\d{1,18}$/.test(String(v))) throw new RelayerError(400, `${what} must be a round id`);
+    return BigInt(v);
   }
 
   private address(v: unknown, what: string): Address {
@@ -101,15 +129,33 @@ export class Relayer {
 
   // ---------------------------------------------------------------- gas
 
-  /** POST /gas: queue a top-up for the next batch (or say the balance is enough already). */
+  /**
+   * POST /gas {address, round: {kind: "deposit" | "withdrawal", id}, pow}: queue a top-up for the next batch (or
+   * say the balance is enough already). The round is the one the address belongs to (a profile: the deposit round
+   * it claims from; a one-time address: the withdrawal round that pays it), which it shows publicly anyway when it
+   * claims or is paid. It must be closed; each round gets at most slots x gasPerSlot (+ slack) top-ups a day.
+   */
   async requestGas(body: unknown): Promise<GasResult> {
     this.roll();
-    const a = this.address((body as any)?.address, 'address');
+    const b = body as any;
+    const a = this.address(b?.address, 'address');
     if (this.d.refuse.some((r) => r.toLowerCase() === a.toLowerCase())) throw new RelayerError(400, 'this address is not topped up');
-    const code = await this.pc.getCode({ address: a });
-    if (code && code !== '0x') throw new RelayerError(400, 'only externally owned accounts are topped up');
     const nextBatchInSeconds = Math.max(0, Math.ceil((this.nextBatchAt - Date.now()) / 1000));
     if (this.queue.has(a)) return { status: 'queued', nextBatchInSeconds };
+    const kind = b?.round?.kind;
+    if (kind !== 'deposit' && kind !== 'withdrawal')
+      throw new RelayerError(400, 'round must be {"kind": "deposit" | "withdrawal", "id": <round id>}: the closed round this address takes part in');
+    const id = this.roundId(b?.round?.id, 'round.id');
+    this.pow.verify(b?.pow, 'gas', a);
+    const code = await this.pc.getCode({ address: a });
+    if (code && code !== '0x') throw new RelayerError(400, 'only externally owned accounts are topped up');
+    if (!(await vaultHasRounds(this.pc, this.d.vault))) throw new RelayerError(501, 'this vault has no rounds (Phase 1 vault)');
+    const info: RoundInfo = kind === 'deposit' ? await depositRound(this.pc, this.d.vault, id) : await withdrawalRound(this.pc, this.d.vault, id);
+    if (info.openedAt === 0n) throw new RelayerError(404, `no such ${kind} round`);
+    if (!info.closed) throw new RelayerError(409, `this ${kind} round has not closed yet; gas is sent once it has`);
+    const rk = `${kind}:${id}`;
+    if ((this.gasPerRound.get(rk) ?? 0) >= info.slots * this.d.config.gasPerSlot + this.d.config.gasSlackPerRound)
+      throw new RelayerError(429, 'this round has had all its top-ups for today; try again after 00:00 UTC');
     const used = this.topUps.get(a);
     if (used && used.n >= this.d.config.maxTopUpsPerAddressPerDay)
       throw new RelayerError(429, 'daily top-up limit reached for this address; try again after 00:00 UTC');
@@ -120,6 +166,7 @@ export class Relayer {
     const bal = await this.pc.getBalance({ address: a });
     if (bal >= (await this.levels()).threshold) return { status: 'enough' };
     this.queue.add(a);
+    this.gasPerRound.set(rk, (this.gasPerRound.get(rk) ?? 0) + 1);
     return { status: 'queued', nextBatchInSeconds };
   }
 
@@ -191,49 +238,61 @@ export class Relayer {
 
   // ---------------------------------------------------------------- payouts
 
-  /** POST /payout: payOut(round, destination); for a USDC round also public-decrypt and finalize the unwrap. */
+  /**
+   * POST /payout {round, destination, signature?, pow}: payOut(round, destination) once the round has closed (the
+   * relayer never closes a round for a payout: P2-L-04); for a USDC round also public-decrypt and finalize the
+   * unwrap. `signature`: the destination's EIP-712 Payout(round, destination) (lib/relayerProtocol.ts), with a
+   * light proof of work (route "payout"). Without it: heavier work (route "payout-open"), an hourly budget for all
+   * unsigned payouts and a small one per round.
+   */
   async payout(body: unknown): Promise<PayoutResult> {
     this.roll();
-    const raw = (body as any)?.round;
-    if (!(typeof raw === 'number' || typeof raw === 'string') || !/^\d{1,18}$/.test(String(raw))) throw new RelayerError(400, 'round must be a round id');
-    const round = BigInt(raw);
-    const destination = this.address((body as any)?.destination, 'destination');
+    const b = body as any;
+    const round = this.roundId(b?.round);
+    const destination = this.address(b?.destination, 'destination');
     if (destination.toLowerCase() === this.d.vault.toLowerCase()) throw new RelayerError(400, 'destination must not be the vault');
-    if (!(await vaultHasRounds(this.pc, this.d.vault))) throw new RelayerError(501, 'this vault has no withdrawal rounds (Phase 1 vault)');
-    let info = await withdrawalRound(this.pc, this.d.vault, round);
-    if (info.openedAt === 0n) throw new RelayerError(404, 'no such withdrawal round');
-    if (!info.closed && info.closable) {
-      await this.serial.run(() => closeClosableRounds(this.d.sender, this.d.vault, this.d.log, this.d.config.maxClosesPerTick));
-      info = await withdrawalRound(this.pc, this.d.vault, round);
+    const c = this.d.config;
+    let signed = false;
+    if (b?.signature !== undefined) {
+      const chainId = this.d.sender.publicClient.chain?.id ?? c.chainId;
+      if (typeof b.signature !== 'string' || !(await isPayoutSignedByDestination(b.signature as Hex, { chainId, vault: this.d.vault, round, destination })))
+        throw new RelayerError(403, "signature is not the destination's EIP-712 Payout(round, destination) signature for this vault");
+      signed = true;
     }
+    this.pow.verify(b?.pow, signed ? 'payout' : 'payout-open', destination);
+    if (!(await vaultHasRounds(this.pc, this.d.vault))) throw new RelayerError(501, 'this vault has no withdrawal rounds (Phase 1 vault)');
+    const info = await withdrawalRound(this.pc, this.d.vault, round);
+    if (info.openedAt === 0n) throw new RelayerError(404, 'no such withdrawal round');
     if (!info.closed) throw new RelayerError(409, 'this withdrawal round has not closed yet');
     const paid = await this.pc.readContract({ address: this.d.vault, abi: vaultAbi, functionName: 'hasBeenPaidOut', args: [round, destination] });
     if (paid) throw new RelayerError(409, 'this destination has already been paid out from this round');
-    const perRound = this.payoutsPerRound.get(round) ?? 0;
-    if (perRound >= info.slots + this.d.config.payoutSlackPerRound)
+    const per = this.payoutsPerRound.get(round) ?? { all: 0, open: 0 };
+    if (per.all >= info.slots + c.payoutSlackPerRound)
       throw new RelayerError(429, 'the relayer has paid out this round as often as it has slots; the destination can call payOut itself');
-    if (this.payoutsToday >= this.d.config.maxPayoutsPerDay)
-      throw new RelayerError(503, 'the relayer has reached its daily payout budget; try again after 00:00 UTC');
-    this.payoutsPerRound.set(round, perRound + 1);
+    if (this.payoutsToday >= c.maxPayoutsPerDay) throw new RelayerError(503, 'the relayer has reached its daily payout budget; try again after 00:00 UTC');
+    if (!signed) {
+      if (per.open >= c.payoutOpenPerRound)
+        throw new RelayerError(429, "unsigned payouts for this round are used up; sign with the destination's key, or call payOut yourself");
+      const now = Date.now();
+      this.openBucket.tokens = Math.min(c.payoutOpenPerHour, this.openBucket.tokens + ((now - this.openBucket.at) / 3_600_000) * c.payoutOpenPerHour);
+      this.openBucket.at = now;
+      if (this.openBucket.tokens < 1) throw new RelayerError(429, "too many unsigned payouts right now; sign with the destination's key, or try again later");
+      this.openBucket.tokens -= 1;
+    }
+    this.payoutsPerRound.set(round, { all: per.all + 1, open: per.open + (signed ? 0 : 1) });
     this.payoutsToday++;
 
-    const { hash, receipt } = await this.serial
+    const { hash } = await this.serial
       .run(() => send(this.d.sender, { address: this.d.vault, abi: vaultAbi, functionName: 'payOut', args: [round, destination] }))
       .catch((e) => {
         throw new RelayerError(502, `payOut failed: ${reason(e)}`);
       });
     this.stats.payouts++;
     if (!info.toUSDC) return { status: 'paid', toUSDC: false, payoutTx: hash };
-
-    const req = parseEventLogs({ abi: cTokenAbi, logs: receipt.logs, eventName: 'UnwrapRequested' }).find(
-      (l) => l.address.toLowerCase() === this.d.cUSDC.toLowerCase() && l.args.receiver.toLowerCase() === destination.toLowerCase(),
-    );
-    if (!req) throw new RelayerError(502, 'payOut did not request an unwrap (no UnwrapRequested from cUSDC)');
-    const requestId = req.args.unwrapRequestId as Hex;
-    this.pendingUnwraps.set(requestId, req.args.amount as Hex);
+    this.pendingUnwraps.set(`${round}:${destination.toLowerCase()}`, { round, destination });
     try {
-      const finalizeTx = await this.finalizeUnwrap(requestId);
-      return { status: 'paid', toUSDC: true, payoutTx: hash, ...(finalizeTx ? { finalizeTx } : {}) };
+      const r = await this.finalizeUnwrap(round, destination);
+      return { status: 'paid', toUSDC: true, payoutTx: hash, ...(r.status === 'finalized' ? { finalizeTx: r.finalizeTx } : {}) };
     } catch (e) {
       this.d.log.warn(scrub(`unwrap finalization will be retried: ${reason(e)}`));
       return { status: 'paid', toUSDC: true, payoutTx: hash, unwrapPending: true };
@@ -241,42 +300,90 @@ export class Relayer {
   }
 
   /**
-   * Finalizes one unwrap: Zama public decryption of the burnt amount (cleartext + KMS proof), then
-   * cUSDC.finalizeUnwrap(requestId, cleartext, proof). Returns undefined when nothing is left to do (already
-   * finalized by someone, or a public 0: nothing to move).
+   * POST /finalize {round, destination}: finishes the USDC unwrap of payOut(round, destination), whoever called
+   * payOut (P2-M-04, P2-M-05). Everything comes from chain state: vault.unwrapRequestOf(round, destination) is the
+   * request id, cUSDC.unwrapAmount(id) the handle to public-decrypt. No proof of work: it only does anything for a
+   * real, unfinished unwrap, and each can be finalized once.
    */
-  async finalizeUnwrap(requestId: Hex): Promise<Hex | undefined> {
-    const handle = this.pendingUnwraps.get(requestId);
-    if (!handle) return undefined;
-    const requester = await this.pc.readContract({ address: this.d.cUSDC, abi: cTokenAbi, functionName: 'unwrapRequester', args: [requestId] });
-    if (/^0x0{40}$/i.test(requester)) {
-      this.pendingUnwraps.delete(requestId); // finalized by someone else
-      return undefined;
+  async finalize(body: unknown): Promise<FinalizeResult> {
+    this.roll();
+    const b = body as any;
+    const round = this.roundId(b?.round);
+    const destination = this.address(b?.destination, 'destination');
+    if (!(await vaultHasRounds(this.pc, this.d.vault))) throw new RelayerError(501, 'this vault has no withdrawal rounds (Phase 1 vault)');
+    return this.finalizeUnwrap(round, destination);
+  }
+
+  /**
+   * Zama public decryption of the burnt amount (cleartext + KMS proof), then cUSDC.finalizeUnwrap(id, cleartext,
+   * proof). 'already-finalized' when someone else finished it.
+   */
+  async finalizeUnwrap(round: bigint, destination: Address): Promise<FinalizeResult> {
+    const key = `${round}:${destination.toLowerCase()}`;
+    const id = (await this.pc.readContract({ address: this.d.vault, abi: vaultAbi, functionName: 'unwrapRequestOf', args: [round, destination] })) as Hex;
+    if (/^0x0{64}$/i.test(id)) {
+      this.pendingUnwraps.delete(key);
+      throw new RelayerError(409, 'no USDC payout to finalize for this round and destination (not paid out, or a cUSDC round)');
     }
+    const requester = await this.pc.readContract({ address: this.d.cUSDC, abi: cTokenAbi, functionName: 'unwrapRequester', args: [id] });
+    if (/^0x0{40}$/i.test(requester)) {
+      this.pendingUnwraps.delete(key);
+      return { status: 'already-finalized' };
+    }
+    if (this.finalizesToday >= this.d.config.maxFinalizesPerDay)
+      throw new RelayerError(503, 'the relayer has reached its daily finalization budget; anyone can call cUSDC.finalizeUnwrap');
+    const handle = (await this.pc.readContract({ address: this.d.cUSDC, abi: cTokenAbi, functionName: 'unwrapAmount', args: [id] })) as Hex;
     const sdk = await this.d.sdk();
     const r = await sdk.decryption.decryptPublicValuesWithProof([handle]);
     const clear = BigInt(r.clearValues[handle] as any);
-    const { hash } = await this.serial.run(() =>
-      send(this.d.sender, { address: this.d.cUSDC, abi: cTokenAbi, functionName: 'finalizeUnwrap', args: [requestId, clear, r.decryptionProof] }),
-    );
-    this.pendingUnwraps.delete(requestId);
+    this.finalizesToday++;
+    const { hash } = await this.serial
+      .run(() => send(this.d.sender, { address: this.d.cUSDC, abi: cTokenAbi, functionName: 'finalizeUnwrap', args: [id, clear, r.decryptionProof] }))
+      .catch((e) => {
+        throw new RelayerError(502, `finalizeUnwrap failed: ${reason(e)}`);
+      });
+    this.pendingUnwraps.delete(key);
     this.stats.unwrapsFinalized++;
-    return hash;
+    return { status: 'finalized', finalizeTx: hash };
+  }
+
+  /**
+   * Finds USDC payouts left unfinalized, whoever called payOut: reads PaidOut(toUSDC) logs of the vault, at most
+   * finalizeScanBlocks per pass, starting finalizeScanBlocks before the head at startup. An RPC without logs just
+   * leaves this to /finalize.
+   */
+  private async scanPaidOut(): Promise<void> {
+    const n = BigInt(this.d.config.finalizeScanBlocks);
+    if (n === 0n) return;
+    const head = await this.pc.getBlockNumber({ cacheTime: 0 });
+    const from = this.scanFrom ?? (head > n ? head - n : 0n);
+    if (from > head) return;
+    const to = from + n - 1n < head ? from + n - 1n : head;
+    const logs = await this.pc.getLogs({ address: this.d.vault, event: PAID_OUT, fromBlock: from, toBlock: to });
+    for (const l of logs)
+      if (l.args.toUSDC && l.args.round !== undefined && l.args.destination)
+        this.pendingUnwraps.set(`${l.args.round}:${l.args.destination.toLowerCase()}`, { round: l.args.round, destination: l.args.destination });
+    this.scanFrom = to + 1n;
   }
 
   // ---------------------------------------------------------------- rounds and retries
 
-  /** Closes closable rounds and retries unfinished unwraps. */
+  /** Closes rounds under the close policy, finds unfinished USDC unwraps and finalizes them. */
   async tick(): Promise<void> {
     if (this.busy.tick) return;
     this.busy.tick = true;
     try {
-      const r = await this.serial.run(() => closeClosableRounds(this.d.sender, this.d.vault, this.d.log, this.d.config.maxClosesPerTick));
+      this.roll();
+      const r = await this.serial.run(() =>
+        closeClosableRounds(this.d.sender, this.d.vault, this.d.log, this.d.config.maxClosesPerTick, this.d.closePolicy),
+      );
       this.stats.roundsClosed += r.closed.length;
       for (const e of r.errors) this.d.log.warn(scrub(`closing a round failed: ${e.reason}`));
-      for (const id of [...this.pendingUnwraps.keys()]) {
+      if (await vaultHasRounds(this.pc, this.d.vault))
+        await this.scanPaidOut().catch((e) => this.d.log.debug(scrub(`reading PaidOut logs failed (only /finalize then): ${reason(e)}`)));
+      for (const { round, destination } of [...this.pendingUnwraps.values()]) {
         try {
-          await this.finalizeUnwrap(id);
+          await this.finalizeUnwrap(round, destination);
         } catch (e) {
           this.d.log.debug(scrub(`unwrap still pending: ${reason(e)}`));
         }

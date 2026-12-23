@@ -76,6 +76,10 @@ interface DemoSlot {
   /** The profile (deposit) or destination (withdrawal), encrypted on the real vault. */
   who: Address;
   amount: string;
+  /** Who filed the slot (the wallet for deposits, the profile for withdrawals), public on the real vault. */
+  from?: Address;
+  /** Taken back after the round got stuck (refundDeposit / cancelWithdrawal). */
+  back?: boolean;
 }
 
 interface DemoRound {
@@ -411,12 +415,13 @@ export const demoReads: CubraReads = {
 
 // ---------------------------------------------------------------- Phase 2: simulated vault v2 rounds
 
-export const demoRoundRules: RoundRules = { min: 3, max: 40, window: H };
+export const demoRoundRules: RoundRules = { min: 3, max: 40, window: H, stuck: 24 * H };
 
 function roundInfo(r: DemoRound | undefined, id: number): RoundInfo {
-  if (!r) return { id: BigInt(id), slots: 0, openedAt: 0, closed: false, closable: false, toUSDC: false };
+  if (!r) return { id: BigInt(id), slots: 0, openedAt: 0, closed: false, closable: false, toUSDC: false, refundable: false };
   const closable = !r.closed && r.slots >= demoRoundRules.min && nowS() >= r.openedAt + demoRoundRules.window;
-  return { id: BigInt(id), slots: r.slots, openedAt: r.openedAt, closed: r.closed, closable, toUSDC: r.toUSDC };
+  const refundable = !r.closed && r.slots > 0 && nowS() >= r.openedAt + demoRoundRules.window + demoRoundRules.stuck;
+  return { id: BigInt(id), slots: r.slots, openedAt: r.openedAt, closed: r.closed, closable, toUSDC: r.toUSDC, refundable };
 }
 const openIndex = (rs: DemoRound[], toUSDC?: boolean) => rs.findIndex((r) => !r.closed && (toUSDC === undefined || r.toUSDC === toUSDC));
 const slotHandle = (kind: string, id: bigint, i: number, part: string) => keccak256(toHex(`slot-${kind}-${id}-${i}-${part}`));
@@ -483,6 +488,18 @@ export const demoRoundReads: RoundReads = {
   async hasBeenPaidOut(id, destination) {
     return (state.wRounds[Number(id)]?.done ?? []).some((x) => sameAddr(x, destination));
   },
+  async depositSlotOf(id, wallet) {
+    const s = state.dRounds[Number(id)]?.mine.find((x) => x.from && sameAddr(x.from, wallet));
+    return { has: Boolean(s), back: Boolean(s?.back) };
+  },
+  async withdrawalSlotOf(id, profile) {
+    const s = state.wRounds[Number(id)]?.mine.find((x) => x.from && sameAddr(x.from, profile));
+    return { has: Boolean(s), back: Boolean(s?.back) };
+  },
+  async unwrapPending() {
+    // The demo finishes a USDC payout's unwrap in the same step.
+    return false;
+  },
   async depositSlot(id, index) {
     return { who: slotHandle('d', id, index, 'profile'), amount: slotHandle('d', id, index, 'amount') };
   },
@@ -505,8 +522,12 @@ export const demoActions: CubraActions = {
     // Like the vault: the amount cUSDC reports as moved (an encrypted 0 when short) becomes the round's slot.
     const bal = clearOf(state, state.cusdc) as bigint;
     const moved = amount <= bal ? amount : 0n;
+    // Like vault v3: one slot per wallet per deposit round.
+    const open = openIndex(state.dRounds);
+    if (open >= 0 && state.dRounds[open].mine.some((x) => x.from && sameAddr(x.from, DEMO_ACCOUNT)))
+      throw new Error('This wallet already has a deposit in the open round. Wait for the next round. Nothing was taken.');
     state.cusdc = addSealed(state.cusdc, -moved);
-    const id = joinRound(state.dRounds, false, { who: profile, amount: moved.toString() });
+    const id = joinRound(state.dRounds, false, { who: profile, amount: moved.toString(), from: DEMO_ACCOUNT });
     save();
     on('done');
     return id;
@@ -535,7 +556,7 @@ export const demoActions: CubraActions = {
     on('done');
   },
   async requestWithdrawal(amount, destination, toUSDC, on) {
-    needProfile();
+    const me = needProfile();
     on('encrypting');
     await wait(1000);
     await profileTx(on);
@@ -543,7 +564,7 @@ export const demoActions: CubraActions = {
     const bal = clearOf(state, state.vault) as bigint;
     const debit = amount <= bal ? amount : 0n;
     state.vault = addSealed(state.vault, -debit);
-    const id = joinRound(state.wRounds, toUSDC, { who: destination, amount: debit.toString() });
+    const id = joinRound(state.wRounds, toUSDC, { who: destination, amount: debit.toString(), from: me });
     save();
     on('done');
     return id;
@@ -585,6 +606,42 @@ export const demoActions: CubraActions = {
     }
     if (!r.done.some((x) => sameAddr(x, destination))) r.done.push(destination);
     save();
+    on('done');
+  },
+  async refundDeposit(round, on) {
+    const r = state.dRounds[Number(round)];
+    if (!roundInfo(r, Number(round)).refundable) throw new Error('Not yet: a round can be taken back only once it’s stuck. Nothing was taken.');
+    const s = r.mine.find((x) => x.from && sameAddr(x.from, DEMO_ACCOUNT) && !x.back);
+    if (!s) throw new Error('Nothing to take back from this round: no slot, or already taken back.');
+    await tx(on);
+    state.cusdc = addSealed(state.cusdc, BigInt(s.amount));
+    s.amount = '0';
+    s.back = true;
+    save();
+    on('done');
+  },
+  async cancelWithdrawal(round, on) {
+    const me = needProfile();
+    const r = state.wRounds[Number(round)];
+    if (!roundInfo(r, Number(round)).refundable) throw new Error('Not yet: a round can be taken back only once it’s stuck. Nothing was taken.');
+    const s = r.mine.find((x) => x.from && sameAddr(x.from, me) && !x.back);
+    if (!s) throw new Error('Nothing to take back from this round: no slot, or already taken back.');
+    await profileTx(on);
+    state.vault = addSealed(state.vault, BigInt(s.amount));
+    s.amount = '0';
+    s.back = true;
+    save();
+    on('done');
+  },
+  async finishPayout(_round, _destination, on) {
+    on('relayer');
+    await wait(600);
+    on('done');
+  },
+  async oneTimeGas(_round, _destination, on) {
+    // The demo has no gas to send; the step shows where the relayer would top up the one-time address.
+    on('gas');
+    await wait(800);
     on('done');
   },
   async resetPrivate() {

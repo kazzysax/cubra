@@ -101,14 +101,16 @@ void describe('HCU limits (15% margin)', async function () {
     await measure('claim (refund, minimum not met)', c.claim(a, id));
   });
 
-  void it('Phase 2: a round deposit, a full-round claim, a withdrawal request and full-round payouts in both modes are within the margin', async function () {
+  void it('Phase 2: a round deposit, a full-round claim, a withdrawal request, full-round payouts in both modes, a refund and a cancel are within the margin', async function () {
     const c = await deployCubra(connection);
     const max = Number(await c.vault.read.maxRoundSize());
     assert.equal(max, 40);
-    const [w, p, d, other] = c.bettors;
-    await c.fund(p, 1_000n * ONE);
+    // One slot per address per round: 40 distinct wallets and 40 distinct profiles.
+    const wallets = await c.extraWallets(max);
+    const profiles = await c.extraWallets(max, 100);
+    const [p, d, other] = c.bettors;
     const round = await c.vault.read.depositRoundCount();
-    for (let i = 0; i < max; i++) {
+    for (const [i, w] of wallets.entries()) {
       const r = await c.depositToRound(w, c.addr(i === 0 ? p : other), ONE);
       if (i === 0) await measure('round deposit', r);
     }
@@ -117,10 +119,11 @@ void describe('HCU limits (15% margin)', async function () {
       'claimDepositRound (full round)',
       c.wait(c.vault.write.claimDepositRound([round], { account: p.account })),
     );
+    for (const q of profiles) await c.fund(q, 2n * ONE);
     for (const toUSDC of [false, true]) {
       const wr = await c.vault.read.withdrawalRoundCount();
-      for (let i = 0; i < max; i++) {
-        const r = await c.requestWithdrawal(p, ONE, c.addr(i === 0 ? d : other), toUSDC);
+      for (const [i, q] of profiles.entries()) {
+        const r = await c.requestWithdrawal(q, ONE, c.addr(i === 0 ? d : other), toUSDC);
         if (i === 0) await measure('requestWithdrawal', r);
       }
       await measure(
@@ -128,6 +131,15 @@ void describe('HCU limits (15% margin)', async function () {
         c.wait(c.vault.write.payOut([wr, c.addr(d)], { account: c.keeper.account })),
       );
     }
+    // Stuck rounds: a refund and a cancel.
+    await c.depositToRound(wallets[0], c.addr(p), ONE);
+    await c.fund(profiles[0], ONE);
+    await c.requestWithdrawal(profiles[0], ONE, c.addr(d), false);
+    await c.networkHelpers.time.increase(Number(await c.vault.read.stuckTimeout()));
+    const [, dr] = await c.vault.read.currentDepositRound();
+    const [, wr] = await c.vault.read.currentWithdrawalRound([false]);
+    await measure('refundDeposit', c.wait(c.vault.write.refundDeposit([dr], { account: wallets[0].account })));
+    await measure('cancelWithdrawal', c.wait(c.vault.write.cancelWithdrawal([wr], { account: profiles[0].account })));
   });
 
   void it('16 division steps in one call exceed the real depth limit (the harness probe the step size is chosen against)', async function () {

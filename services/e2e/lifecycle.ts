@@ -190,6 +190,12 @@ async function main() {
     // M-02: the keepers claimFor every position as they settle or void a market; bettors never need to claim.
     const claimedEvents = async (id: bigint) =>
       (await publicClient.getLogs({ address: addrs.markets, event: marketsAbi.find((x: any) => x.name === 'Claimed') as any, args: { id } as any, fromBlock: 0n })).length;
+    // Next to a dev:stack keeper the last settleStep may be its own, and then so are the claims that follow it in
+    // its pass: give them a moment to land. On a node of our own (only our keepers) this waits for nothing.
+    const stackClaims = async (id: bigint, n: number) => {
+      if (node) return;
+      for (let i = 0; i < 50 && (await claimedEvents(id)) < n; i++) await new Promise((r) => setTimeout(r, 200));
+    };
     const racePass = async (id: bigint) => {
       const rs = await Promise.all([keeper.pass(), keeper2.pass()]);
       return { errors: rs.flatMap((r) => r.errors.filter((e) => e.id === id)), actions: rs.flatMap((r) => r.actions.filter((a) => a.id === id)) };
@@ -457,6 +463,7 @@ async function main() {
     check(GB, 'after close it looks like any market: AwaitingOutcome', Number((await c.market(idB)).state) === MarketState.AwaitingOutcome, `${stateName(Number((await c.market(idB)).state))} (the Yes side has 1 qualifying bettor; nobody can tell)`);
     await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idB, true] });
     for (let k = 0; k < 10 && Number((await c.market(idB)).state) !== MarketState.Settled; k++) await keeper.pass();
+    await stackClaims(idB, stakeB.size);
     const mB = await c.market(idB);
     check(GB, 'minimum not met: resolved and settled, never voided for it', Number(mB.state) === MarketState.Settled && mB.settleDone === mB.settleTotal, `${stateName(Number(mB.state))} ${mB.settleDone}/${mB.settleTotal}`);
     await sealedCheck(GB, idB, 'after settlement');
@@ -531,6 +538,7 @@ async function main() {
         passes++;
         await keeper.pass();
       }
+      await stackClaims(idC, planC.length);
       const mC = await c.market(idC);
       check(GC, 'keeper finalized (window over) and settled', Number(mC.state) === MarketState.Settled && mC.outcome === false, `${stateName(Number(mC.state))}, outcome ${mC.outcome ? 'Yes' : 'No'}, ${passes} pass(es)`);
       const usdcAfter = await c.read<bigint>(addrs.USDC, erc20Abi, 'balanceOf', [creator.account.address]);

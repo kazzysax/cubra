@@ -60,6 +60,19 @@ async function opt<T>(p: Promise<T>, fallback: T): Promise<T> {
   }
 }
 
+/**
+ * P2-H-02: reads that name an account go to that account's RPC. Phase 1: always the wallet's (wagmi). Phase 2: the
+ * open profile registers its own client (chain/profileChain.ts), so the profile's reads never share a request, a
+ * batch or an RPC host with the wallet's.
+ */
+type AccountRead = (req: { address: Address; abi: unknown; functionName: string; args: readonly unknown[] }) => Promise<unknown>;
+let accountRoute: ((account: Address) => AccountRead | undefined) | undefined;
+export function routeAccountReads(route: typeof accountRoute) {
+  accountRoute = route;
+}
+const readFor = <T>(account: Address, req: { address: Address; abi: unknown; functionName: string; args: readonly unknown[] }): Promise<T> =>
+  (accountRoute?.(account) ?? ((r) => readContract(wagmiConfig, r as never)))(req) as Promise<T>;
+
 export const chainReads: CubraReads = {
   async markets() {
     const count = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'marketCount' });
@@ -80,11 +93,11 @@ export const chainReads: CubraReads = {
     return toMarket(m as RawMarket);
   },
   async marketsOf(account) {
-    const ids = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'marketsOf', args: [account] });
+    const ids = await readFor<readonly bigint[]>(account, { address: markets(), abi: runtimeAbi.markets, functionName: 'marketsOf', args: [account] });
     return [...ids];
   },
   async position(id, account): Promise<Position> {
-    const [stakeYes, stakeNo, claimed, publicYes, publicNo] = await readContract(wagmiConfig, {
+    const [stakeYes, stakeNo, claimed, publicYes, publicNo] = await readFor<readonly [Hex, Hex, boolean, boolean, boolean]>(account, {
       address: markets(),
       abi: runtimeAbi.markets,
       functionName: 'positionOf',
@@ -93,20 +106,20 @@ export const chainReads: CubraReads = {
     return { stakeYes, stakeNo, claimed, publicYes, publicNo };
   },
   async payout(id, account) {
-    const handle = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'payoutOf', args: [id, account] });
+    const handle = await readFor<Hex>(account, { address: markets(), abi: runtimeAbi.markets, functionName: 'payoutOf', args: [id, account] });
     return { handle, contract: markets() };
   },
   async vaultBalance(account) {
-    const handle = await readContract(wagmiConfig, { address: vault(), abi: runtimeAbi.vault, functionName: 'balanceOf', args: [account] });
+    const handle = await readFor<Hex>(account, { address: vault(), abi: runtimeAbi.vault, functionName: 'balanceOf', args: [account] });
     return { handle, contract: vault() };
   },
   async cusdcBalance(account) {
     const cusdc = need(ADDRESSES.cusdc, 'cUSDC');
-    const handle = await readContract(wagmiConfig, { address: cusdc, abi: runtimeAbi.cusdc, functionName: 'confidentialBalanceOf', args: [account] });
+    const handle = await readFor<Hex>(account, { address: cusdc, abi: runtimeAbi.cusdc, functionName: 'confidentialBalanceOf', args: [account] });
     return { handle, contract: cusdc };
   },
   async usdcBalance(account) {
-    return readContract(wagmiConfig, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc, functionName: 'balanceOf', args: [account] });
+    return readFor<bigint>(account, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc, functionName: 'balanceOf', args: [account] });
   },
   async params(): Promise<Params> {
     const r = <F extends 'oracle' | 'bondToken' | 'creatorBond' | 'challengeBond' | 'challengeWindow' | 'creatorDeadline' | 'feeBps'>(functionName: F) =>
@@ -165,7 +178,7 @@ export const chainReads: CubraReads = {
   },
   async isAllowed(handle, account) {
     if (handle === zeroHash || account === zeroAddress) return false;
-    return readContract(wagmiConfig, { address: ADDRESSES.acl, abi: aclAbi, functionName: 'isAllowed', args: [handle, account] });
+    return readFor<boolean>(account, { address: ADDRESSES.acl, abi: aclAbi, functionName: 'isAllowed', args: [handle, account] });
   },
   async isPublic(handle) {
     if (handle === zeroHash) return false;

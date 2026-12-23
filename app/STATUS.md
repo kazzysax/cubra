@@ -7,6 +7,7 @@
 > L-02 first block, L-05 Ownable2Step) is wired: see "Contract changes wired".
 > **Dec 23: H-02 (the minimum stays sealed) and Predict.fun imports are wired:** see "H-02 and Predict.fun". Nothing
 > about a market's bets is public any more, not even whether it reached its minimum; states are renumbered.
+> **Dec 23 (afternoon): markets redesigned in the style of Predict.fun** (see "Markets redesign"). Phase 1 and 2.
 > **Dec 23 (midday): Phase 2 is built behind `VITE_PHASE2`, off everywhere** (see "Phase 2"). With it off, nothing of
 > Phase 2 renders and the Phase 1 e2e passes unchanged.
 
@@ -115,19 +116,31 @@ Screens of the run: `screenshots/e2e/`.
 The old `screenshots/local-*.png` (services stack, Dec 22) showed the public minimum check and were removed; the e2e
 screens above are the current local-node evidence.
 
+## Markets redesign (founder, Dec 23): logos, tabs, Yes/No
+
+| Piece | Where | What it does |
+|---|---|---|
+| Logo | `components/MarketLogo.tsx` | `market.image` if it is a file shipped in `app/public/markets/` (`/markets/<file>`, checked by pattern; a broken file falls back), never a third-party URL: loading Predict's CDN would tell it which markets each user views. Otherwise a category icon tile (Lucide-style monoline, ISC/MIT, inline SVG; Step 3 tile, ice wash, Frost icon). No images are fetched; no market has an image yet (`Market.image` is optional, nothing sets it) |
+| Card | `components/MarketCard.tsx` | 46 px logo, question (2 lines), a "Sealed" lock chip where a price would be (no percentages or prices anywhere), one meta line (category · "Closes in 2d 4h" or the status badge · "N bettors" from `bettorCount`, omitted when unread, so never in demo · "Yours"), then 44 px Yes and No (tints of `--yes` / `--no`, AA, distinct from the gold action) opening the market with that side picked and "Hide my side" on. Closed: a well with the outcome or state; "Claim" when you have an unclaimed position in a settled or cancelled market. 3 columns ≥ 1100 px, 2 ≥ 640, 1 below |
+| Status badge | `components/StatusBadge.tsx` | One badge per phase, on cards and the market page: Open, Closing soon, Waiting for the outcome, Proposed, Challenged, Resolved, Settling, Settled, Cancelled |
+| Tabs | `routes/Markets.tsx` | Imported / Community: a segmented switch with icons and counts (full width at 400 px). Categories: an underlined tab row with icons, scrolls sideways, never wraps. Both are `role="tablist"` with arrow keys, Home and End. Search and sort stay |
+| Market page | `routes/Market.tsx` `MarketHead` | 64 px logo (48 at 400 px), question, status badge, close time, category, bettors (when read), how it settles |
+
 ## Phase 2 (docs/PHASE2.md §2 and §5), behind `VITE_PHASE2`: off until the reveal
 
 **The flag.** `src/config/phase.ts`: `PHASE2 = import.meta.env.VITE_PHASE2 === 'on'`, a build-time constant. The
 default in code is off, and `.env.example`, `.env.demo`, `.env.local-node` and `.env.testnet` all say `off`. Every
 Phase 2 component checks it first. With it off, no route, nav item, copy or hint renders, and the bundler drops the
 Phase 2 screens and copy from the build (checked: a `build:testnet` holds none of the profile message, "private
-profile", "Deposit into a round", "one-time" or the Phase 2 who-can-see rows). What stays is code without screens:
-the vault v2 round ABI, the profile store and the demo round store (three generic demo error strings). `VITE_RELAYER_URL` defaults to the local relayer (`http://127.0.0.1:8590`), none on testnet.
+profile", "Deposit into a round", "one-time" or the Phase 2 who-can-see rows). Since the §7 fixes (P2-L-01), a flag-off build also has no profile store, key derivation, relayer client, profile
+RPC or round reads: `vite.config.ts` (`phase2Gate`) swaps them for `src/profile/off/*` stand-ins, and
+`node scripts/check-phase2-off.mjs` fails a build that holds any Phase 2 marker or a relayer URL. `VITE_RELAYER_URL`
+defaults to the local relayer (`http://127.0.0.1:8590`) only when the flag is on; none on testnet.
 Turn it on for a run: `VITE_PHASE2=on npx vite --mode demo --port 5174` (process env beats the mode files).
 
 | Piece | Where | What it does |
 |---|---|---|
-| Profile key | `src/profile/key.ts`, `tags.ts` | `keccak256(signature)` of the exact PHASE2 §2 message; 0 and ≥ n rejected; name = adjective + animal + 3 hex; one-time keys `keccak256(key ‖ "withdraw" ‖ index)` |
+| Profile key | `src/profile/key.ts`, `shared/profile.ts` | Key v2 (PHASE2 §7): EIP-712 `OpenProfile` bound to (chain, vault), low-s, `keccak256(r ‖ s)`; smart wallets refused (EIP-7702 allowed); names from the 64×64 lists; one-time keys `keccak256(key ‖ "withdraw" ‖ index)`. `shared/` is a byte-for-byte copy of `services/lib` |
 | Profile store | `src/profile/store.ts` | In memory only. First use signs twice (determinism check); "differs" blocks deposits until a backup is downloaded; open from a backup file; lock; locks on wallet change. localStorage holds only hashed-tag flags, the next one-time index, and this browser's pending round numbers (never a key or the profile address) |
 | Actor | `data/hooks.ts` `useActor()` | Phase 1: the wallet. Phase 2: the open profile (nobody while locked). Positions, payouts, the Cubra balance and the ACL lines follow it; cUSDC and USDC stay the wallet's |
 | Profile signer (chain) | `chain/profileChain.ts`, `ZamaBridge.tsx` | The profile key is a local viem account and the Zama SDK signer (`@zama-fhe/sdk/viem`, memory storage): bet, claim, claim from round, withdraw, close a withdrawal round, decrypt. Gas from the relayer (`POST /gas`) when low, never from the wallet. Decrypt splits: cUSDC via the wallet, the rest via the profile |
@@ -155,6 +168,28 @@ fails on any horizontal overflow).
 pays their gas" and "Claim from the round | Your profile, through the relayer"; in the code the profile sends its own
 transactions and the relayer only tops up its gas and sends payouts (PHASE2 §1). §5 also names ERC-5564 for stealth
 withdrawals; the app's one-time addresses are PHASE2 §2's derived keys, so it doesn't name ERC-5564.
+
+## Phase 2 fixes (PHASE2 §7 "App", challenger's Phase 2 review), Dec 23
+
+| Finding | Fix |
+|---|---|
+| P2-H-01 | `useMyDepositRounds` lists every closed deposit round from the profile's first round (stored when the profile is made: the latest round for a new profile, 0 after a recovery or for a profile already used, the backup's own value from a backup) and Money offers one "Claim all" button. The wallet's own rounds stay as rows |
+| P2-H-02 | `chain/profileRpc.ts`: the profile's own unbatched client (`batch: false`, no multicall) on `VITE_PROFILE_RPC`, default `https://bsc-testnet-rpc.publicnode.com` on testnet (the wallet stays on `bsc-testnet.bnbchain.org`); the local node in local mode. `reads.ts` `routeAccountReads` sends every read that names the profile through it. Polls jitter (±30%), the profile balance read waits 0.4–2 s, and wallet and profile decrypts are 1.5–4 s apart. The local e2e watches every browser request (689) for one naming a wallet and its profile |
+| P2-H-03 | Profile key v2, above |
+| P2-M-01 | Each withdrawal takes the next one-time address; a second withdrawal to the same typed address shows a warning |
+| P2-M-02 | `nextFreeOneTime` skips one-time addresses with a nonce, cUSDC or USDC (read on the profile client) |
+| P2-M-03 | "Get gas" on a paid one-time address: `POST /gas` with the withdrawal round and proof of work, plus the warning never to fund it from the wallet |
+| P2-M-05 | "Finish payout" (`POST /finalize`) on a USDC payout whose unwrap is pending (`unwrapRequestOf` + cUSDC `unwrapRequester`) |
+| P2-L-01 | Flag-off build holds no Phase 2 modules (above) |
+| P2-L-03 | The deposit round comes from the transaction's own `DepositedToRound` event (receipt fetched if the SDK gives only a hash); no guessing |
+| Vault v3 | "Get it back" on stuck rounds: `refundDeposit` (wallet) and `cancelWithdrawal` (profile); `hasBeenPaidOut` checked before a payout; `CubraVaultAlreadyInRound` → "wait for the next round"; `/payout` signed by the one-time key (EIP-712 `Payout`), `/gas` with the round, both with proof of work (`shared/relayerProtocol.ts`, byte-for-byte copy) |
+
+**Checks (Dec 23, after the fixes):** `npm run check` and `npm run build:testnet` clean; `check-phase2-off.mjs` PASS
+on the testnet build. Phase 1 `e2e-local.mjs` PASS (fresh node 8546, vault v3). `e2e-phase2.mjs` off PASS; on PASS
+(16 steps: claim all, Get gas, split warning added). `e2e-phase2-local.mjs` PASS: key v2 profiles derived from the
+node's `eth_signTypedData_v4`, claim all with relayer gas, signed payouts, relayer gas to a one-time address on
+chain, stuck deposit and withdrawal taken back after `stuckTimeout`, 689 browser requests with none naming a wallet
+and its profile, and the chain scan. Screenshots: `screenshots/p2-*.png` (18, incl. `p2-money-claim-all-*`).
 
 ## H-02 and Predict.fun (docs/interfaces/CHANGES.md, Dec 23)
 

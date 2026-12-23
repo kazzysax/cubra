@@ -10,7 +10,7 @@ import { SealedTag, WhoTag } from '../components/Sealed';
 import { StepIcon } from '../components/Steps';
 import { DEMO_VAULT } from '../demo/store';
 import { ADDRESSES, ADDRESS_SOURCE, CHAIN_ID, deployment, explorerAddress, IS_DEMO, MODE, MODE_LABEL, ZAMA_CONTRACTS, PERMIT_TTL_DAYS } from '../config/mode';
-import { MARKETS_ADDRESS, reads, roundReads, useActor, useMarkets, useMe, useParams, useRoundRules, useVaultBinding } from '../data/hooks';
+import { MARKETS_ADDRESS, reads, loadRoundReads, useActor, useMarkets, useMe, useParams, useRoundRules, useVaultBinding } from '../data/hooks';
 import { P2_ROUND_RULE } from '../lib/privacy';
 import { useProfile } from '../profile/store';
 import { abiSource } from '../lib/abi';
@@ -621,6 +621,7 @@ function RoundsCheck() {
     setBusy(true);
     setErr(undefined);
     try {
+      const roundReads = await loadRoundReads();
       const counts = await roundReads.counts();
       const who: [string, Address][] = [
         ...(me.address ? ([['your wallet', me.address]] as [string, Address][]) : []),

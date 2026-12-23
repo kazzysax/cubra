@@ -51,8 +51,41 @@ function zamaWorker(): Plugin {
 
 const nodeOnly = join(import.meta.dirname, 'shims/node-only.js');
 
+/**
+ * P2-L-01: Phase 2 stays out of a flag-off build. With VITE_PHASE2 not "on", the profile store and its opener resolve
+ * to src/profile/off/* (typed against the real modules), so the private profile, its key derivation, the relayer
+ * client and their strings aren't in the bundle at all; the rest of Phase 2 sits behind the PHASE2 constant and
+ * dynamic imports, which the bundler drops. scripts/check-phase2-off.mjs checks the built files.
+ */
+function phase2Gate(): Plugin {
+  const src = join(import.meta.dirname, 'src');
+  const off = (f: string) => join(src, 'profile', 'off', f);
+  const swap: Record<string, string> = {
+    [join(src, 'profile', 'store.ts')]: off('store.ts'),
+    [join(src, 'profile', 'useOpenProfile.ts')]: off('useOpenProfile.ts'),
+    [join(src, 'lib', 'roundsAbi.ts')]: off('roundsAbi.ts'),
+    [join(src, 'chain', 'rounds.ts')]: off('none.ts'),
+    [join(src, 'chain', 'relayer.ts')]: off('none.ts'),
+    [join(src, 'chain', 'profileChain.ts')]: off('none.ts'),
+    [join(src, 'chain', 'profileRpc.ts')]: off('none.ts'),
+  };
+  let on = false;
+  return {
+    name: 'cubra-phase2-gate',
+    enforce: 'pre',
+    configResolved(config) {
+      on = config.env.VITE_PHASE2 === 'on';
+    },
+    async resolveId(source, importer, options) {
+      if (on || !importer || !/(^|\/)(store|useOpenProfile|roundsAbi|rounds|relayer|profileChain|profileRpc)$/.test(source) || importer.includes(join('profile', 'off'))) return undefined;
+      const r = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return r && swap[r.id] ? swap[r.id] : undefined;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), zamaWorker()],
+  plugins: [phase2Gate(), react(), zamaWorker()],
   resolve: {
     alias: { 'node:url': nodeOnly, 'node:worker_threads': nodeOnly },
   },

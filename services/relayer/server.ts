@@ -4,10 +4,13 @@
 // - no response ever sets a cookie, and request cookies are ignored;
 // - CORS without credentials; responses are no-store and send no referrer.
 //
-//   GET  /health                         counts only
-//   GET  /config                         the public policy (caps, batch interval)
-//   POST /gas     {"address": "0x…"}     202 queued for the next batch | 200 enough already
-//   POST /payout  {"round": 3, "destination": "0x…"}   200 paid (USDC: unwrap finalized)
+//   GET  /health                                   counts only
+//   GET  /config                                   the public policy (caps, batch interval, proof-of-work bits)
+//   GET  /pow?route=gas|payout|payout-open&subject=0x…   a one-time proof-of-work challenge (lib/relayerProtocol.ts)
+//   POST /gas      {"address", "round": {"kind": "deposit"|"withdrawal", "id"}, "pow": {"challenge", "nonce"}}
+//                  202 queued for the next batch | 200 enough already
+//   POST /payout   {"round", "destination", "signature"?, "pow"}   200 paid (USDC: unwrap finalized)
+//   POST /finalize {"round", "destination"}        200 finalized | already-finalized
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { publicConfig, type RelayerConfig } from './config.ts';
@@ -67,7 +70,12 @@ export function relayerServer(relayer: Relayer, config: RelayerConfig): Server {
         const r = await relayer.requestGas(await readJson(req));
         return reply(res, r.status === 'queued' ? 202 : 200, r);
       }
+      if (req.method === 'GET' && path === '/pow') {
+        const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
+        return reply(res, 200, relayer.challenge(q.get('route'), q.get('subject')));
+      }
       if (req.method === 'POST' && path === '/payout') return reply(res, 200, await relayer.payout(await readJson(req)));
+      if (req.method === 'POST' && path === '/finalize') return reply(res, 200, await relayer.finalize(await readJson(req)));
       return reply(res, 404, { error: 'not found' });
     } catch (e) {
       // Not logged: an error may name the address the caller sent.

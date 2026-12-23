@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { getAddress, isAddress, isHex, type Address, type Hex } from 'viem';
-import { localTag, PROFILE_MESSAGE } from './tags';
+import { localTag } from './tags';
 
 /** Key derivation (secp256k1) loads with the first profile open, never with the app. */
 type KeyMod = typeof import('./key');
@@ -51,8 +51,10 @@ export function useProfile(): ProfileState {
 const get = (k: string) => globalThis.localStorage?.getItem(k) ?? null;
 const put = (k: string, v: string) => globalThis.localStorage?.setItem(k, v);
 
+// Key v2 is bound to (chain, vault): a new vault means a new profile, so the flags are per wallet and per vault.
+const detKey = (wallet: Address) => `cubra.p2.det2.${localTag(wallet, 'det2')}`;
 export function determinismOf(wallet: Address): Determinism {
-  const v = get(`cubra.p2.det.${localTag(wallet, 'det')}`);
+  const v = get(detKey(wallet));
   return v === 'same' || v === 'differs' ? v : 'unknown';
 }
 
@@ -62,28 +64,65 @@ function opened(k: KeyMod, wallet: Address, key: Hex, determinism: Determinism, 
   set({ status: 'open', wallet, key, address, name: k.profileName(address), determinism, backedUp });
 }
 
+/** How the wallet signs, and what the chain says (the caller knows the mode: demo, local or testnet). */
+export interface ProfileOpener {
+  chainId: number;
+  vault: Address;
+  /** The address the signature must recover to (the wallet; demo: its stand-in signer). */
+  signer: Address;
+  /** eth_signTypedData_v4 of the OpenProfile typed data. */
+  sign: (typedData: ReturnType<KeyMod['openProfileTypedData']>) => Promise<Hex>;
+  /** Refuses smart-contract wallets (ERC-1271 / ERC-6492); EIP-7702 delegations pass. */
+  check?: (k: KeyMod) => Promise<void>;
+  /** The deposit round count now, and whether this profile has sent a transaction (a profile in use, being recovered). */
+  history?: (profile: Address) => Promise<{ count: bigint; used: boolean }>;
+}
+
 /**
- * Open the profile with the wallet's signature of PROFILE_MESSAGE. On this wallet's first use, ask twice: some
- * wallets don't sign deterministically, and then signing again would not recover the same profile.
+ * Open the profile with the wallet's EIP-712 OpenProfile signature (key v2). On this wallet's first use, ask twice:
+ * some wallets don't sign deterministically, and then signing again would not recover the same profile.
  */
-export async function openProfile(wallet: Address, sign: (message: string) => Promise<Hex>): Promise<void> {
+export async function openProfile(wallet: Address, o: ProfileOpener): Promise<void> {
   const known = determinismOf(wallet);
   try {
     set({ ...LOCKED, status: 'opening', wallet, determinism: known, signing: 1 });
     const k = await loadKey();
-    const first = await sign(PROFILE_MESSAGE);
+    await o.check?.(k);
+    const td = k.openProfileTypedData(o.chainId, o.vault);
+    const ctx = { wallet: o.signer, chainId: o.chainId, vault: o.vault };
+    const key = await k.profileKeyFrom(await o.sign(td), ctx);
     let det = known;
     if (det === 'unknown') {
       set({ ...state, signing: 2 });
-      const second = await sign(PROFILE_MESSAGE);
-      det = first.toLowerCase() === second.toLowerCase() ? 'same' : 'differs';
-      put(`cubra.p2.det.${localTag(wallet, 'det')}`, det);
+      // Compared after normalization: the 65-byte and 64-byte forms of one signature give one key.
+      det = (await k.profileKeyFrom(await o.sign(td), ctx)) === key ? 'same' : 'differs';
+      put(detKey(wallet), det);
     }
-    opened(k, wallet, k.profileKeyFrom(first), det, false);
+    const address = k.addressOf(key);
+    if (firstRoundOf(address) === undefined && o.history) {
+      // P2-H-01: claims start at the profile's first round. A brand-new profile starts at the current round; a
+      // profile already in use (recovered on this device) starts at round 0.
+      const h = await o.history(address).catch(() => undefined);
+      // The latest round (count - 1) is included: it may be the open one the wallet deposits into next.
+      if (h) put(firstKey(address), (known === 'unknown' && !h.used && h.count > 0n ? h.count - 1n : 0n).toString());
+    }
+    opened(k, wallet, key, det, false);
   } catch (e) {
     set({ ...LOCKED, wallet, determinism: known, error: e instanceof Error ? e.message : String(e) });
     throw e;
   }
+}
+
+// ---------------------------------------------------------------- the first deposit round to claim from (P2-H-01)
+
+const firstKey = (profile: Address) => `cubra.p2.first.${localTag(profile, 'first')}`;
+function firstRoundOf(profile: Address): bigint | undefined {
+  const v = get(firstKey(profile));
+  return v !== null && /^\d+$/.test(v) ? BigInt(v) : undefined;
+}
+/** The first deposit round this profile claims from: every closed round since it is claimed, not just the wallet's. */
+export function firstRound(): bigint {
+  return (state.address && firstRoundOf(state.address)) ?? 0n;
 }
 
 export function lockProfile() {
@@ -94,13 +133,17 @@ export function lockProfile() {
 export function backupFile(): { name: string; text: string } {
   if (state.status !== 'open' || !state.key || !state.address) throw new Error('Open your profile first.');
   set({ ...state, backedUp: true });
-  const text = JSON.stringify({ kind: 'cubra-profile', v: 1, address: state.address, key: state.key, nextOneTime: nextOneTimeIndex() }, null, 2);
+  const text = JSON.stringify(
+    { kind: 'cubra-profile', v: 2, address: state.address, key: state.key, nextOneTime: nextOneTimeIndex(), firstRound: firstRound().toString() },
+    null,
+    2,
+  );
   return { name: `cubra-profile-${state.name}.json`, text };
 }
 
 export async function openFromBackup(wallet: Address, text: string) {
   const k = await loadKey();
-  let parsed: { kind?: string; key?: string; address?: string; nextOneTime?: number };
+  let parsed: { kind?: string; key?: string; address?: string; nextOneTime?: number; firstRound?: string };
   try {
     parsed = JSON.parse(text) as typeof parsed;
   } catch {
@@ -111,6 +154,8 @@ export async function openFromBackup(wallet: Address, text: string) {
   const address = k.addressOf(key);
   if (parsed.address && isAddress(parsed.address) && getAddress(parsed.address) !== address) throw new Error('That backup is damaged: its key and address don’t match.');
   if (typeof parsed.nextOneTime === 'number' && parsed.nextOneTime > nextOneTimeIndexFor(address)) put(otKey(address), String(parsed.nextOneTime));
+  // A recovery claims from the backup's first round, or from round 0.
+  if (firstRoundOf(address) === undefined) put(firstKey(address), /^\d+$/.test(parsed.firstRound ?? '') ? String(parsed.firstRound) : '0');
   opened(k, wallet, key, determinismOf(wallet), true);
 }
 
@@ -131,6 +176,30 @@ export function peekOneTime(): { index: number; address: Address } | undefined {
   const index = nextOneTimeIndex();
   return { index, address: K.oneTimeAddress(state.key, index) };
 }
+
+/**
+ * P2-M-02: the next one-time address nobody has used on-chain. `used` asks the chain (nonce, cUSDC balance, USDC
+ * balance); used ones are skipped for good. At most 20 skips, then the last one is offered (practically never).
+ */
+export async function nextFreeOneTime(used: (a: Address) => Promise<boolean>): Promise<{ index: number; address: Address } | undefined> {
+  for (let i = 0; i < 20; i++) {
+    const p = peekOneTime();
+    if (!p || !(await used(p.address).catch(() => false))) return p;
+    spendOneTime(p.index);
+  }
+  return peekOneTime();
+}
+
+/** The key of a one-time address this profile made (to sign its payout request, or export it). */
+export function oneTimeKeyOf(address: Address): Hex | undefined {
+  if (!state.key || !K) return undefined;
+  const last = nextOneTimeIndex() + 2;
+  for (let i = 0; i <= last; i++) if (K.oneTimeAddress(state.key, i) === getAddress(address)) return K.oneTimeKey(state.key, i);
+  return undefined;
+}
+
+/** The key module, once a profile has opened (one-time payout signatures, proof of work). */
+export const keyModule = () => K;
 
 /** Use up one-time address `index` (after a withdrawal names it). */
 export function spendOneTime(index: number) {

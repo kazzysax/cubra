@@ -40,6 +40,13 @@ export function timeLeft(close: number, now: number): string {
   return `Closes ${formatDate(close)}`;
 }
 
+/** Card meta: "Closes in 2d 4h" (under 7 days), else "Closes 9 Jan". */
+export function closesIn(close: number, now: number): string {
+  if (close <= now) return 'Closed';
+  if (close - now < 7 * 86400) return `Closes in ${countdown(close, now)}`;
+  return `Closes ${formatDate(close)}`;
+}
+
 /** Short countdown for a deadline: "2d 4h", "5h 12m", "12m". */
 export function countdown(until: number, now: number): string {
   const d = Math.max(0, until - now);

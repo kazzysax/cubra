@@ -4,14 +4,14 @@
  * decryption of its values (chain/profileChain.ts). The wallet keeps shield, deposit into a round and its own cUSDC.
  */
 import { ZamaProvider } from '@zama-fhe/react-sdk';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Hex } from 'viem';
 import { ADDRESSES } from '../config/mode';
 import { PHASE2, PROFILE_LOCKED } from '../config/phase';
 import type { Clear, CubraActions } from '../data/types';
+import type { ProfileActions } from './profileChain';
 import { useProfile } from '../profile/store';
 import { useChainActions } from './actions';
-import { profileChain } from './profileChain';
 import { zamaConfig } from './zama';
 
 const locked = (): never => {
@@ -22,11 +22,25 @@ function Inner({ onActions }: { onActions: (a: CubraActions) => void }) {
   const base = useChainActions();
   const p = useProfile();
   const key = PHASE2 && p.status === 'open' ? p.key : undefined;
-  const prof = useMemo(() => (key ? profileChain(key) : null), [key]);
-  useEffect(() => () => prof?.dispose(), [prof]);
+  // The profile's signer and client load only when a profile opens (P2-L-01): none of it is in a flag-off build.
+  const [prof, setProf] = useState<{ key: Hex; actions: ProfileActions; dispose: () => void } | null>(null);
+  useEffect(() => {
+    if (!PHASE2 || !key) return;
+    let alive = true;
+    let made: { actions: ProfileActions; dispose: () => void } | undefined;
+    void import('./profileChain').then((m) => {
+      if (!alive) return;
+      made = m.profileChain(key);
+      setProf({ key, ...made });
+    });
+    return () => {
+      alive = false;
+      made?.dispose();
+    };
+  }, [key]);
   const actions = useMemo<CubraActions>(() => {
     if (!PHASE2) return base;
-    const pa = prof?.actions;
+    const pa = prof && prof.key === key ? prof.actions : undefined;
     const isWallet = (c: string) => Boolean(ADDRESSES.cusdc) && c.toLowerCase() === ADDRESSES.cusdc?.toLowerCase();
     return {
       ...base,
@@ -35,6 +49,7 @@ function Inner({ onActions }: { onActions: (a: CubraActions) => void }) {
       claimDepositRound: pa ? pa.claimDepositRound : locked,
       requestWithdrawal: pa ? pa.requestWithdrawal : locked,
       closeWithdrawalRound: pa ? pa.closeWithdrawalRound : locked,
+      cancelWithdrawal: pa ? pa.cancelWithdrawal : locked,
       // The wallet holds only cUSDC; the profile holds the Cubra balance and the positions.
       async decrypt(items, on) {
         const mine = items.filter((i) => isWallet(i.contract));
@@ -42,6 +57,8 @@ function Inner({ onActions }: { onActions: (a: CubraActions) => void }) {
         if (theirs.length && !pa) locked();
         const out: Record<Hex, Clear> = {};
         if (mine.length) Object.assign(out, await base.decrypt(mine, on));
+        // P2-H-02: wallet and profile decrypts go to Zama's relayer as separate requests, spaced apart at random.
+        if (mine.length && theirs.length) await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500));
         if (theirs.length && pa) Object.assign(out, await pa.decrypt(theirs, on));
         return out;
       },
@@ -50,7 +67,7 @@ function Inner({ onActions }: { onActions: (a: CubraActions) => void }) {
         await pa?.resetPrivate();
       },
     };
-  }, [base, prof]);
+  }, [base, prof, key]);
   useEffect(() => onActions(actions), [actions, onActions]);
   return null;
 }

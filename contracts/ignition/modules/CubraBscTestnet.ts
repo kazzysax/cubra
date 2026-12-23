@@ -25,7 +25,8 @@ export default buildModule('CubraBscTestnet', (m) => {
 
   const minRoundSize = m.getParameter('minRoundSize', 3n); // Phase 2 rounds (founder may change)
   const roundWindow = m.getParameter('roundWindow', 3_600n); // 1 h
-  const vault = m.contract('CubraVault', [cusdc, deployer, minRoundSize, roundWindow]);
+  const stuckTimeout = m.getParameter('stuckTimeout', 86_400n); // 24 h: unclosed rounds can be taken back
+  const vault = m.contract('CubraVault', [cusdc, deployer, minRoundSize, roundWindow, stuckTimeout]);
   const markets = m.contract('CubraMarkets', [
     { vault, bondToken: usdc, oracle, admin, creatorBond, challengeBond, challengeWindow, creatorDeadline, feeBps },
   ]);

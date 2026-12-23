@@ -26,6 +26,12 @@ import {eaddress, euint64, externalEuint64, externalEaddress} from "@fhevm/solid
 /// reaches `maxRoundSize()` slots, or anyone may close it once it has at least `minRoundSize()` slots and
 /// `roundWindow()` has passed since its first slot. Claims and payouts work only on closed rounds. A new round opens
 /// with the next slot. Withdrawal rounds exist per mode: one open round for cUSDC payouts, one for USDC payouts.
+/// One slot per address per round: a wallet deposits at most once into a deposit round, and a profile requests at
+/// most once in a withdrawal round (this limits flooding from a single address; CubraVaultAlreadyInRound).
+/// Stuck rounds: once `stuckTimeout()` has passed since a round's first slot and the round is still not closed, the
+/// wallet of a deposit slot may take it back with refundDeposit(round) (as cUSDC to the wallet), and the profile of
+/// a withdrawal slot with cancelWithdrawal(round) (back to its vault balance). The depositor and requester of a slot
+/// are public already, so this reveals nothing new.
 interface ICubraVaultRounds {
     // ---------------------------------------------------------------- events (never an amount, never a slot address)
 
@@ -40,8 +46,13 @@ interface ICubraVaultRounds {
     /// Withdrawal round `round` closed with `slots` requests.
     event WithdrawalRoundClosed(uint256 indexed round, uint256 slots);
     /// Withdrawal round `round` paid `destination` (an encrypted sum, maybe 0). Emitted whether or not anything
-    /// matched.
+    /// matched; at most once per (round, destination).
     event PaidOut(uint256 indexed round, address indexed destination, bool toUSDC);
+    /// `wallet` took its deposit back from stuck deposit round `round`.
+    event DepositRefunded(uint256 indexed round, address indexed wallet);
+    /// `profile` cancelled its withdrawal request in stuck withdrawal round `round` (the amount is back in its
+    /// vault balance).
+    event WithdrawalCancelled(uint256 indexed round, address indexed profile);
 
     // ---------------------------------------------------------------- types
 
@@ -50,6 +61,7 @@ interface ICubraVaultRounds {
         uint64 openedAt; // block time of the first deposit (0: the round does not exist yet)
         bool closed;
         bool closable; // anyone may call closeDepositRound() now
+        bool refundable; // stuck: not closed and stuckTimeout() has passed since openedAt (refundDeposit works)
     }
 
     struct WithdrawalRoundInfo {
@@ -58,6 +70,7 @@ interface ICubraVaultRounds {
         bool closed;
         bool closable; // anyone may call closeWithdrawalRound(toUSDC) now
         bool toUSDC; // payout mode: false = cUSDC to the destination, true = unwrapped to USDC at the destination
+        bool refundable; // stuck: not closed and stuckTimeout() has passed since openedAt (cancelWithdrawal works)
     }
 
     // ---------------------------------------------------------------- deposit rounds
@@ -69,7 +82,8 @@ interface ICubraVaultRounds {
     // with the profile address encrypted for (contract = vault, user = cUSDC), because cUSDC is the hook's caller.
     // Empty `data` is a Phase 1 deposit (credits the wallet's own balance), exactly as before.
     // The deposit (the amount cUSDC reports as moved, 0 if the wallet lacked funds) becomes a slot of the open
-    // deposit round. Emits DepositedToRound, and DepositRoundClosed if the round is now full.
+    // deposit round. Emits DepositedToRound, and DepositRoundClosed if the round is now full. A wallet that already
+    // has a slot in the open round reverts CubraVaultAlreadyInRound (the whole transfer reverts).
     // Copying someone else's `data` into your own deposit is harmless: it credits their profile with your money.
     // The hook itself is ICubraVault.onConfidentialTransferReceived; this is its Phase 2 behaviour.
 
@@ -83,6 +97,13 @@ interface ICubraVaultRounds {
     /// matched; claiming again credits 0. Reverts CubraVaultRoundNotClosed before close.
     function claimDepositRound(uint256 roundId) external;
 
+    /// @notice Called by a wallet that has a slot in deposit round `roundId`, once the round is stuck (not closed,
+    /// and stuckTimeout() has passed since its first slot). Sends the slot's encrypted amount back to the wallet as
+    /// cUSDC and zeroes the slot (the slot still counts toward the round's size). Emits DepositRefunded. Reverts
+    /// CubraVaultNotStuck(roundId) if the round is closed or not stuck yet, CubraVaultNoSlot(roundId, wallet) if the
+    /// caller has no slot or already took it back.
+    function refundDeposit(uint256 roundId) external;
+
     // ---------------------------------------------------------------- withdrawal rounds
 
     /// @notice Called by the profile. Debits select(balance >= amount, amount, 0) from its vault balance (never
@@ -90,7 +111,8 @@ interface ICubraVaultRounds {
     /// withdrawal round for mode `toUSDC`. Both inputs encrypted in ONE call for (contract = vault, user = profile),
     /// so nobody else can reuse them. `toUSDC` is plain and only the profile chooses it (a mild, documented leak:
     /// a USDC payout is public at the destination anyway). Emits WithdrawalRequested, and WithdrawalRoundClosed if
-    /// the round is now full.
+    /// the round is now full. A profile that already has a slot in that mode's open round reverts
+    /// CubraVaultAlreadyInRound.
     function requestWithdrawal(
         externalEuint64 amount,
         externalEaddress destination,
@@ -101,6 +123,11 @@ interface ICubraVaultRounds {
     /// @notice Anyone. Closes the open withdrawal round of mode `toUSDC`, same rule as closeDepositRound().
     function closeWithdrawalRound(bool toUSDC) external;
 
+    /// @notice Called by a profile that has a slot in withdrawal round `roundId`, once the round is stuck (same rule
+    /// as refundDeposit). Credits the slot's encrypted amount back to the profile's vault balance and zeroes the
+    /// slot. Emits WithdrawalCancelled. Same errors as refundDeposit.
+    function cancelWithdrawal(uint256 roundId) external;
+
     /// @notice Anyone (normally the relayer), after the round has closed. Sums
     /// select(slot.destination == destination, slot.amount, 0) over the round's slots, zeroes the matched slots,
     /// then pays the sum to `destination`:
@@ -109,9 +136,11 @@ interface ICubraVaultRounds {
     ///   makes the burnt amount publicly decryptable and emits UnwrapRequested(destination, requestId, amount);
     ///   anyone (the relayer) then calls cUSDC.finalizeUnwrap(requestId, cleartext, decryptionProof) with Zama's
     ///   public decryption of that amount, and USDC reaches the destination.
-    /// A destination that matches no slot is paid an encrypted 0 (in USDC mode: a public 0). Paying a destination
-    /// again pays 0. Same work and events either way. Reverts CubraVaultRoundNotClosed before close and
-    /// CubraVaultZeroAddress for address(0) or the vault itself.
+    /// A destination that matches no slot is paid an encrypted 0 (in USDC mode: a public 0). Same work and events
+    /// either way. Each (round, destination) is paid at most once: a second call reverts
+    /// CubraVaultAlreadyPaid(roundId, destination). In USDC mode the wrapper's unwrap request id is stored, see
+    /// unwrapRequestOf. Reverts CubraVaultRoundNotClosed before close and CubraVaultZeroAddress for address(0) or
+    /// the vault itself.
     function payOut(uint256 roundId, address destination) external;
 
     // ---------------------------------------------------------------- views (no logs needed)
@@ -126,6 +155,10 @@ interface ICubraVaultRounds {
     /// @notice Seconds after a round's first slot before it may be closed (constructor parameter; testnet: 1 hour).
     function roundWindow() external view returns (uint256);
 
+    /// @notice Seconds after a round's first slot after which a round that is still not closed counts as stuck, and
+    /// its slots can be taken back (constructor parameter; testnet: 24 hours).
+    function stuckTimeout() external view returns (uint256);
+
     /// @notice Number of deposit rounds ever opened (ids 0 .. depositRoundCount()-1).
     function depositRoundCount() external view returns (uint256);
 
@@ -139,6 +172,10 @@ interface ICubraVaultRounds {
     /// @notice Whether `profile` has called claimDepositRound(roundId) (public anyway: DepositRoundClaimed).
     function hasClaimedDepositRound(uint256 roundId, address profile) external view returns (bool);
 
+    /// @notice Whether `wallet` has a slot in deposit round `roundId`, and whether it took it back (both public
+    /// anyway: DepositedToRound, DepositRefunded).
+    function depositSlotOf(uint256 roundId, address wallet) external view returns (bool hasSlot, bool refunded);
+
     /// @notice Number of withdrawal rounds ever opened, both modes together (ids 0 .. withdrawalRoundCount()-1).
     function withdrawalRoundCount() external view returns (uint256);
 
@@ -148,8 +185,18 @@ interface ICubraVaultRounds {
     /// @notice A withdrawal round's public state. A round that does not exist reads as all zero.
     function withdrawalRound(uint256 roundId) external view returns (WithdrawalRoundInfo memory);
 
+    /// @notice Whether `profile` has a slot in withdrawal round `roundId`, and whether it cancelled it (both public
+    /// anyway: WithdrawalRequested, WithdrawalCancelled).
+    function withdrawalSlotOf(uint256 roundId, address profile) external view returns (bool hasSlot, bool cancelled);
+
     /// @notice Whether payOut(roundId, destination) has been called (public anyway: PaidOut).
     function hasBeenPaidOut(uint256 roundId, address destination) external view returns (bool);
+
+    /// @notice USDC rounds: the wrapper's unwrap request id from payOut(roundId, destination), or 0 if not paid out
+    /// (or a cUSDC round). Anyone can finalize from it after a restart: cUSDC.unwrapAmount(id) is the handle to
+    /// public-decrypt, then cUSDC.finalizeUnwrap(id, cleartext, decryptionProof). cUSDC.unwrapRequester(id) is 0
+    /// once finalized.
+    function unwrapRequestOf(uint256 roundId, address destination) external view returns (bytes32);
 
     /// @notice A deposit slot's handles, for ACL verification only (verify:acl): both are allowed to the vault and
     /// nobody else, and never publicly decryptable.

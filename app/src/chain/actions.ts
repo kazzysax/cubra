@@ -7,7 +7,7 @@
  * - Withdraw: amount encrypted for (contract = vault, user = wallet).
  * Every stage reported to the UI is a real step: the SDK's own encrypt/submit events or our own tx lifecycle.
  */
-import { PROFILE_LOCKED } from '../config/phase';
+import { PHASE2, PROFILE_LOCKED } from '../config/phase';
 import {
   useConfidentialTransferAndCall,
   useEncrypt,
@@ -26,8 +26,7 @@ import { contractErrorName } from '../lib/errors';
 import { ALREADY_PAID, MARKET_OPENING, type Clear, type CubraActions, type OnStage } from '../data/types';
 import { zamaEvents } from './events';
 import { chainReads } from './reads';
-import { chainRoundReads, roundsAbi } from './rounds';
-import { relayerPayOut } from './relayer';
+import { roundsAbi } from '../lib/roundsAbi';
 import { wagmiConfig } from './wagmi';
 
 function need(a: Address | undefined, name: string): Address {
@@ -118,7 +117,8 @@ const locked = (): never => {
   throw new Error(PROFILE_LOCKED);
 };
 /** Phase 2 profile actions while no profile is open (ZamaBridge swaps in the profile's own). */
-const profileLocked = { claimDepositRound: locked, requestWithdrawal: locked, closeWithdrawalRound: locked } as const;
+const profileLocked = { claimDepositRound: locked, requestWithdrawal: locked, closeWithdrawalRound: locked, cancelWithdrawal: locked } as const;
+const phase2Off = { depositToRound: locked, closeDepositRound: locked, payOut: locked, refundDeposit: locked, finishPayout: locked, oneTimeGas: locked } as const;
 
 export function useChainActions(): CubraActions {
   const sdk = useZamaSDK();
@@ -160,28 +160,59 @@ export function useChainActions(): CubraActions {
         const skipBalanceCheck = !(await sdk.permits.hasPermit(contracts).catch(() => false));
         await tracked(on, () => transferAndCallAsync({ to: vault(), amount, data: '0x', skipBalanceCheck }));
       },
-      async depositToRound(amount, profile, on) {
-        me();
-        const token = need(ADDRESSES.cusdc, 'cUSDC');
-        on('encrypting');
-        // Phase 2 (ICubraVaultRounds): the profile address rides in the hook data, encrypted for
-        // (contract = vault, user = cUSDC) because cUSDC is the hook's caller. The amount is encrypted by the SDK for
-        // (contract = cUSDC, user = wallet), as in Phase 1. Still ONE wallet transaction.
-        const enc = await encryptAsync({ values: [{ type: 'eaddress', value: profile }], contractAddress: vault(), userAddress: token });
-        const data = encodeAbiParameters([{ type: 'bytes32' }, { type: 'bytes' }], [enc.encryptedValues[0], enc.inputProof]);
-        const skipBalanceCheck = !(await sdk.permits.hasPermit([token]).catch(() => false));
-        const res = await tracked(on, () => transferAndCallAsync({ to: vault(), amount, data, skipBalanceCheck }));
-        const logs = parseEventLogs({ abi: roundsAbi, eventName: 'DepositedToRound', logs: ((res as unknown as { receipt?: { logs?: readonly unknown[] } }).receipt?.logs ?? []) as never });
-        if (logs[0]) return logs[0].args.round;
-        // No receipt logs from the SDK: the deposit joined the open round, or closed the last one by filling it.
-        const open = await chainRoundReads.openDepositRound();
-        return open.slots > 0 ? open.id : open.id - 1n;
-      },
-      async closeDepositRound(on) {
-        await send(on, { address: vault(), abi: roundsAbi as Abi, functionName: 'closeDepositRound', args: [], account: me() });
-        on('done');
-      },
-      payOut: (round, destination, on) => relayerPayOut(round, destination, on),
+      // Phase 2 wallet actions; a flag-off build drops them (P2-L-01).
+      ...(PHASE2
+        ? {
+        async depositToRound(amount, profile, on) {
+          me();
+          const token = need(ADDRESSES.cusdc, 'cUSDC');
+          on('encrypting');
+          // Phase 2 (ICubraVaultRounds): the profile address rides in the hook data, encrypted for
+          // (contract = vault, user = cUSDC) because cUSDC is the hook's caller. The amount is encrypted by the SDK for
+          // (contract = cUSDC, user = wallet), as in Phase 1. Still ONE wallet transaction.
+          const enc = await encryptAsync({ values: [{ type: 'eaddress', value: profile }], contractAddress: vault(), userAddress: token });
+          const data = encodeAbiParameters([{ type: 'bytes32' }, { type: 'bytes' }], [enc.encryptedValues[0], enc.inputProof]);
+          const skipBalanceCheck = !(await sdk.permits.hasPermit([token]).catch(() => false));
+          const res = await tracked(on, () => transferAndCallAsync({ to: vault(), amount, data, skipBalanceCheck }));
+          // P2-L-03: the round comes from this transaction's own DepositedToRound event, never from a guess.
+          const r = res as unknown as { txHash?: Hex; receipt?: { logs?: readonly unknown[] } };
+          let logs = r.receipt?.logs as never;
+          if (!logs && r.txHash) logs = (await waitForTransactionReceipt(wagmiConfig, { hash: r.txHash })).logs as never;
+          const ev = parseEventLogs({ abi: roundsAbi, eventName: 'DepositedToRound', logs: logs ?? [] });
+          if (ev[0]) return ev[0].args.round;
+          throw new Error('Deposited, but the round number wasn’t in the receipt. It shows under Claim once you reload.');
+        },
+        async closeDepositRound(on) {
+          await send(on, { address: vault(), abi: roundsAbi as Abi, functionName: 'closeDepositRound', args: [], account: me() });
+          on('done');
+        },
+        async payOut(round, destination, on) {
+          // A one-time address signs its own payout request (light proof of work); any other address does more work.
+          const [{ relayerPayOut }, { oneTimeKeyOf }] = await Promise.all([import('./relayer'), import('../profile/store')]);
+          await relayerPayOut(round, destination, oneTimeKeyOf(destination), on);
+        },
+        async refundDeposit(round, on) {
+          await send(on, { address: vault(), abi: roundsAbi as Abi, functionName: 'refundDeposit', args: [round], account: me() });
+          on('done');
+        },
+        async finishPayout(round, destination, on) {
+          const { relayerFinalize } = await import('./relayer');
+          await relayerFinalize(round, destination, on);
+        },
+        async oneTimeGas(round, destination, on) {
+          // M-03: gas for a one-time address comes from the relayer, never from the wallet.
+          const [{ requestGas }, { profileClient }] = await Promise.all([import('./relayer'), import('./profileRpc')]);
+          on('gas');
+          await requestGas(destination, { kind: 'withdrawal', id: round });
+          const end = Date.now() + 8 * 60_000;
+          while (Date.now() < end) {
+            if ((await profileClient().getBalance({ address: destination }).catch(() => 0n)) > 0n) return on('done');
+            await new Promise((r) => setTimeout(r, 3000));
+          }
+          throw new Error('The relayer hasn’t topped up this address yet. Try again in a few minutes.');
+        },
+          }
+        : phase2Off),
       ...profileLocked,
       async withdraw(amount, on) {
         on('encrypting');

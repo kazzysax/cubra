@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import eclipse from '../assets/cubra-mark-glow-transparent.svg';
 import { Field } from '../components/Field';
@@ -7,12 +7,26 @@ import { categoryIcon } from '../components/icons';
 import { MarketCard, MarketCardSkeleton } from '../components/MarketCard';
 import { Empty, ErrorState, NotDeployed } from '../components/States';
 import { CONTRACTS_READY, IS_DEMO } from '../config/mode';
-import { phaseOf, useMarkets, useMine } from '../data/hooks';
+import { phaseOf, useMarkets, useMine, usePositions } from '../data/hooks';
 import { MarketKind, type Market } from '../data/types';
 import { CATEGORIES } from '../lib/categories';
 import { useNow } from '../lib/time';
 
 type Sort = 'soon' | 'new' | 'late';
+
+/** Arrow keys, Home and End move along a tab row (roving focus); the focused tab is selected, as with clicks. */
+function onTabKeys(e: ReactKeyboardEvent<HTMLElement>) {
+  const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+  if (i < 0) return;
+  const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -2;
+  if (next === -2) return;
+  e.preventDefault();
+  const t = tabs[(next + tabs.length) % tabs.length];
+  t.focus();
+  t.click();
+  t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
 
 const isLive = (m: Market, now: number) => {
   const p = phaseOf(m, now);
@@ -30,6 +44,10 @@ export function MarketsPage() {
   const mine = useMine();
   const search = useRef<HTMLInputElement>(null);
   const mineSet = useMemo(() => new Set((mine.data ?? []).map(String)), [mine.data]);
+  // "Claim" on a card: your settled or cancelled markets with a position not yet claimed (public flags only).
+  const done = (markets.data ?? []).filter((m) => mineSet.has(String(m.id)) && ['settled', 'voided'].includes(phaseOf(m, now)));
+  const positions = usePositions(done.map((m) => m.id));
+  const claimable = new Set(done.filter((_, i) => positions[i]?.data && !positions[i].data.claimed).map((m) => String(m.id)));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -52,6 +70,7 @@ export function MarketsPage() {
 
   const kind = tab === 'community' ? MarketKind.Community : MarketKind.Imported;
   const all = markets.data ?? [];
+  const count = (k: MarketKind) => (markets.isSuccess ? all.filter((m) => m.kind === k).length : undefined);
   const ofKind = all.filter((m) => m.kind === kind);
   const cats = [...CATEGORIES, ...new Set(ofKind.map((m) => m.category).filter((c) => !(CATEGORIES as readonly string[]).includes(c)))];
   const needle = q.trim().toLowerCase();
@@ -106,13 +125,27 @@ export function MarketsPage() {
       <section className="wrap" aria-labelledby="mk-h">
         <div className="controls">
           <h2 id="mk-h">Markets</h2>
-          <div className="seg" role="tablist" aria-label="Market source">
-            <button type="button" role="tab" aria-selected={tab === 'imported'} onClick={() => set('tab', null)}>
-              Imported
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'community'} onClick={() => set('tab', 'community')}>
-              Community
-            </button>
+          <div className="srcseg" role="tablist" aria-label="Market source" onKeyDown={onTabKeys}>
+            {(
+              [
+                ['imported', 'Imported', 'globe', MarketKind.Imported],
+                ['community', 'Community', 'community', MarketKind.Community],
+              ] as const
+            ).map(([key, label, icon, k]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                aria-controls="mk-grid"
+                tabIndex={tab === key ? 0 : -1}
+                onClick={() => set('tab', key === 'imported' ? null : key)}
+              >
+                <Icon name={icon} />
+                {label}
+                {count(k) !== undefined && <span className="cnt">{count(k)}</span>}
+              </button>
+            ))}
           </div>
           <span className="grow" />
           <label className="search">
@@ -145,10 +178,19 @@ export function MarketsPage() {
             <Icon name="chev" />
           </label>
         </div>
-        <div className="chips" role="group" aria-label="Category">
+        <div className="cattabs" role="tablist" aria-label="Category" onKeyDown={onTabKeys}>
           {['All', ...cats].map((c) => (
-            <button key={c} type="button" className="chip" aria-pressed={cat === c} onClick={() => set('cat', c === 'All' ? null : c)}>
-              {c !== 'All' && <Icon name={categoryIcon(c)} />}
+            <button
+              key={c}
+              type="button"
+              role="tab"
+              className="cattab"
+              aria-selected={cat === c}
+              aria-controls="mk-grid"
+              tabIndex={cat === c || (c === 'All' && !cats.includes(cat)) ? 0 : -1}
+              onClick={() => set('cat', c === 'All' ? null : c)}
+            >
+              <Icon name={c === 'All' ? 'grid' : categoryIcon(c)} />
               {c}
             </button>
           ))}
@@ -157,10 +199,10 @@ export function MarketsPage() {
         {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
         {markets.isError && <ErrorState error={markets.error} retry={() => void markets.refetch()} />}
 
-        <div className="grid" aria-busy={markets.isLoading}>
+        <div className="grid" id="mk-grid" aria-busy={markets.isLoading}>
           {markets.isLoading
             ? Array.from({ length: 8 }, (_, i) => <MarketCardSkeleton key={i} />)
-            : list.map((m) => <MarketCard key={String(m.id)} m={m} now={now} mine={mineSet.has(String(m.id))} />)}
+            : list.map((m) => <MarketCard key={String(m.id)} m={m} now={now} mine={mineSet.has(String(m.id))} claim={claimable.has(String(m.id))} />)}
         </div>
         {!markets.isLoading && markets.isSuccess && list.length === 0 && (
           <Empty

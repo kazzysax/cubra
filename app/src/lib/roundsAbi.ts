@@ -1,454 +1,734 @@
 /**
- * ICubraVaultRounds (vault v2, Phase 2), written from contracts/contracts/interfaces/ICubraVaultRounds.sol
- * (docs/interfaces/CHANGES.md, 2026-12-23) until contracts/exports carries it. JSON form, so the main bundle needs no
- * human-readable ABI parser. Regenerate from the signatures listed in the comment of chain/rounds.ts.
+ * ICubraVaultRounds (vault v3, Phase 2), generated from contracts/exports/abi/ICubraVaultRounds.json plus the
+ * vault's own CubraVault* errors (CubraVault.json), internalType dropped. JSON form: no human-readable ABI parser.
+ * Regenerate when contracts/exports changes.
  */
 export const roundsAbi = [
   {
-    name: 'DepositedToRound',
-    type: 'event',
-    inputs: [
+    "anonymous": false,
+    "inputs": [
       {
-        type: 'uint256',
-        name: 'round',
-        indexed: true
+        "indexed": true,
+        "name": "round",
+        "type": "uint256"
       },
       {
-        type: 'address',
-        name: 'wallet',
-        indexed: true
-      }
-    ]
-  },
-  {
-    name: 'DepositRoundClosed',
-    type: 'event',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'round',
-        indexed: true
-      },
-      {
-        type: 'uint256',
-        name: 'slots'
-      }
-    ]
-  },
-  {
-    name: 'DepositRoundClaimed',
-    type: 'event',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'round',
-        indexed: true
-      },
-      {
-        type: 'address',
-        name: 'profile',
-        indexed: true
-      }
-    ]
-  },
-  {
-    name: 'WithdrawalRequested',
-    type: 'event',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'round',
-        indexed: true
-      },
-      {
-        type: 'address',
-        name: 'profile',
-        indexed: true
-      },
-      {
-        type: 'bool',
-        name: 'toUSDC'
-      }
-    ]
-  },
-  {
-    name: 'WithdrawalRoundClosed',
-    type: 'event',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'round',
-        indexed: true
-      },
-      {
-        type: 'uint256',
-        name: 'slots'
-      }
-    ]
-  },
-  {
-    name: 'PaidOut',
-    type: 'event',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'round',
-        indexed: true
-      },
-      {
-        type: 'address',
-        name: 'destination',
-        indexed: true
-      },
-      {
-        type: 'bool',
-        name: 'toUSDC'
-      }
-    ]
-  },
-  {
-    name: 'CubraVaultRoundNotClosable',
-    type: 'error',
-    inputs: []
-  },
-  {
-    name: 'CubraVaultRoundNotClosed',
-    type: 'error',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'roundId'
-      }
-    ]
-  },
-  {
-    name: 'CubraVaultZeroAddress',
-    type: 'error',
-    inputs: []
-  },
-  {
-    name: 'closeDepositRound',
-    type: 'function',
-    stateMutability: 'nonpayable',
-    inputs: [],
-    outputs: []
-  },
-  {
-    name: 'claimDepositRound',
-    type: 'function',
-    stateMutability: 'nonpayable',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'roundId'
+        "indexed": true,
+        "name": "wallet",
+        "type": "address"
       }
     ],
-    outputs: []
+    "name": "DepositRefunded",
+    "type": "event"
   },
   {
-    name: 'requestWithdrawal',
-    type: 'function',
-    stateMutability: 'nonpayable',
-    inputs: [
+    "anonymous": false,
+    "inputs": [
       {
-        type: 'bytes32',
-        name: 'amount'
+        "indexed": true,
+        "name": "round",
+        "type": "uint256"
       },
       {
-        type: 'bytes32',
-        name: 'destination'
-      },
-      {
-        type: 'bool',
-        name: 'toUSDC'
-      },
-      {
-        type: 'bytes',
-        name: 'inputProof'
+        "indexed": true,
+        "name": "profile",
+        "type": "address"
       }
     ],
-    outputs: []
+    "name": "DepositRoundClaimed",
+    "type": "event"
   },
   {
-    name: 'closeWithdrawalRound',
-    type: 'function',
-    stateMutability: 'nonpayable',
-    inputs: [
+    "anonymous": false,
+    "inputs": [
       {
-        type: 'bool',
-        name: 'toUSDC'
-      }
-    ],
-    outputs: []
-  },
-  {
-    name: 'payOut',
-    type: 'function',
-    stateMutability: 'nonpayable',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'roundId'
+        "indexed": true,
+        "name": "round",
+        "type": "uint256"
       },
       {
-        type: 'address',
-        name: 'destination'
+        "indexed": false,
+        "name": "slots",
+        "type": "uint256"
       }
     ],
-    outputs: []
+    "name": "DepositRoundClosed",
+    "type": "event"
   },
   {
-    name: 'maxRoundSize',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [
+    "anonymous": false,
+    "inputs": [
       {
-        type: 'uint256'
-      }
-    ]
-  },
-  {
-    name: 'minRoundSize',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [
-      {
-        type: 'uint256'
-      }
-    ]
-  },
-  {
-    name: 'roundWindow',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [
-      {
-        type: 'uint256'
-      }
-    ]
-  },
-  {
-    name: 'depositRoundCount',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [
-      {
-        type: 'uint256'
-      }
-    ]
-  },
-  {
-    name: 'currentDepositRound',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [
-      {
-        type: 'bool',
-        name: 'open'
+        "indexed": true,
+        "name": "round",
+        "type": "uint256"
       },
       {
-        type: 'uint256',
-        name: 'id'
-      }
-    ]
-  },
-  {
-    name: 'depositRound',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'roundId'
+        "indexed": true,
+        "name": "wallet",
+        "type": "address"
       }
     ],
-    outputs: [
+    "name": "DepositedToRound",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
       {
-        type: 'tuple',
-        components: [
+        "indexed": true,
+        "name": "round",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "name": "destination",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "name": "toUSDC",
+        "type": "bool"
+      }
+    ],
+    "name": "PaidOut",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "name": "round",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "name": "profile",
+        "type": "address"
+      }
+    ],
+    "name": "WithdrawalCancelled",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "name": "round",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "name": "profile",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "name": "toUSDC",
+        "type": "bool"
+      }
+    ],
+    "name": "WithdrawalRequested",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "name": "round",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "name": "slots",
+        "type": "uint256"
+      }
+    ],
+    "name": "WithdrawalRoundClosed",
+    "type": "event"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      }
+    ],
+    "name": "cancelWithdrawal",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      }
+    ],
+    "name": "claimDepositRound",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "closeDepositRound",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "toUSDC",
+        "type": "bool"
+      }
+    ],
+    "name": "closeWithdrawalRound",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "currentDepositRound",
+    "outputs": [
+      {
+        "name": "open",
+        "type": "bool"
+      },
+      {
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "toUSDC",
+        "type": "bool"
+      }
+    ],
+    "name": "currentWithdrawalRound",
+    "outputs": [
+      {
+        "name": "open",
+        "type": "bool"
+      },
+      {
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      }
+    ],
+    "name": "depositRound",
+    "outputs": [
+      {
+        "components": [
           {
-            type: 'uint32',
-            name: 'slots'
+            "name": "slots",
+            "type": "uint32"
           },
           {
-            type: 'uint64',
-            name: 'openedAt'
+            "name": "openedAt",
+            "type": "uint64"
           },
           {
-            type: 'bool',
-            name: 'closed'
+            "name": "closed",
+            "type": "bool"
           },
           {
-            type: 'bool',
-            name: 'closable'
+            "name": "closable",
+            "type": "bool"
+          },
+          {
+            "name": "refundable",
+            "type": "bool"
           }
-        ]
+        ],
+        "name": "",
+        "type": "tuple"
       }
-    ]
+    ],
+    "stateMutability": "view",
+    "type": "function"
   },
   {
-    name: 'hasClaimedDepositRound',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [
+    "inputs": [],
+    "name": "depositRoundCount",
+    "outputs": [
       {
-        type: 'uint256',
-        name: 'roundId'
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
       },
       {
-        type: 'address',
-        name: 'profile'
+        "name": "index",
+        "type": "uint256"
       }
     ],
-    outputs: [
+    "name": "depositSlotHandles",
+    "outputs": [
       {
-        type: 'bool'
-      }
-    ]
-  },
-  {
-    name: 'withdrawalRoundCount',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [
-      {
-        type: 'uint256'
-      }
-    ]
-  },
-  {
-    name: 'currentWithdrawalRound',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [
-      {
-        type: 'bool',
-        name: 'toUSDC'
-      }
-    ],
-    outputs: [
-      {
-        type: 'bool',
-        name: 'open'
+        "name": "profile",
+        "type": "bytes32"
       },
       {
-        type: 'uint256',
-        name: 'id'
-      }
-    ]
-  },
-  {
-    name: 'withdrawalRound',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'roundId'
+        "name": "amount",
+        "type": "bytes32"
       }
     ],
-    outputs: [
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
       {
-        type: 'tuple',
-        components: [
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "wallet",
+        "type": "address"
+      }
+    ],
+    "name": "depositSlotOf",
+    "outputs": [
+      {
+        "name": "hasSlot",
+        "type": "bool"
+      },
+      {
+        "name": "refunded",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "destination",
+        "type": "address"
+      }
+    ],
+    "name": "hasBeenPaidOut",
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "profile",
+        "type": "address"
+      }
+    ],
+    "name": "hasClaimedDepositRound",
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "maxRoundSize",
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "minRoundSize",
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "destination",
+        "type": "address"
+      }
+    ],
+    "name": "payOut",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      }
+    ],
+    "name": "refundDeposit",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "amount",
+        "type": "bytes32"
+      },
+      {
+        "name": "destination",
+        "type": "bytes32"
+      },
+      {
+        "name": "toUSDC",
+        "type": "bool"
+      },
+      {
+        "name": "inputProof",
+        "type": "bytes"
+      }
+    ],
+    "name": "requestWithdrawal",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "roundWindow",
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "stuckTimeout",
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "destination",
+        "type": "address"
+      }
+    ],
+    "name": "unwrapRequestOf",
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      }
+    ],
+    "name": "withdrawalRound",
+    "outputs": [
+      {
+        "components": [
           {
-            type: 'uint32',
-            name: 'slots'
+            "name": "slots",
+            "type": "uint32"
           },
           {
-            type: 'uint64',
-            name: 'openedAt'
+            "name": "openedAt",
+            "type": "uint64"
           },
           {
-            type: 'bool',
-            name: 'closed'
+            "name": "closed",
+            "type": "bool"
           },
           {
-            type: 'bool',
-            name: 'closable'
+            "name": "closable",
+            "type": "bool"
           },
           {
-            type: 'bool',
-            name: 'toUSDC'
+            "name": "toUSDC",
+            "type": "bool"
+          },
+          {
+            "name": "refundable",
+            "type": "bool"
           }
-        ]
-      }
-    ]
-  },
-  {
-    name: 'hasBeenPaidOut',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [
-      {
-        type: 'uint256',
-        name: 'roundId'
-      },
-      {
-        type: 'address',
-        name: 'destination'
+        ],
+        "name": "",
+        "type": "tuple"
       }
     ],
-    outputs: [
-      {
-        type: 'bool'
-      }
-    ]
+    "stateMutability": "view",
+    "type": "function"
   },
   {
-    name: 'depositSlotHandles',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [
+    "inputs": [],
+    "name": "withdrawalRoundCount",
+    "outputs": [
       {
-        type: 'uint256',
-        name: 'roundId'
-      },
-      {
-        type: 'uint256',
-        name: 'index'
+        "name": "",
+        "type": "uint256"
       }
     ],
-    outputs: [
-      {
-        type: 'bytes32',
-        name: 'profile'
-      },
-      {
-        type: 'bytes32',
-        name: 'amount'
-      }
-    ]
+    "stateMutability": "view",
+    "type": "function"
   },
   {
-    name: 'withdrawalSlotHandles',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [
+    "inputs": [
       {
-        type: 'uint256',
-        name: 'roundId'
+        "name": "roundId",
+        "type": "uint256"
       },
       {
-        type: 'uint256',
-        name: 'index'
+        "name": "index",
+        "type": "uint256"
       }
     ],
-    outputs: [
+    "name": "withdrawalSlotHandles",
+    "outputs": [
       {
-        type: 'bytes32',
-        name: 'destination'
+        "name": "destination",
+        "type": "bytes32"
       },
       {
-        type: 'bytes32',
-        name: 'amount'
+        "name": "amount",
+        "type": "bytes32"
       }
-    ]
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "profile",
+        "type": "address"
+      }
+    ],
+    "name": "withdrawalSlotOf",
+    "outputs": [
+      {
+        "name": "hasSlot",
+        "type": "bool"
+      },
+      {
+        "name": "cancelled",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "name": "markets",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultAlreadyBound",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultAlreadyInRound",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "destination",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultAlreadyPaid",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CubraVaultBadRoundParams",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "caller",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultHandleNotAllowed",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultNoSlot",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      }
+    ],
+    "name": "CubraVaultNotStuck",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "caller",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultOnlyMarket",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "caller",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultOnlyToken",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CubraVaultRenounceByBinding",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CubraVaultRoundNotClosable",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "roundId",
+        "type": "uint256"
+      }
+    ],
+    "name": "CubraVaultRoundNotClosed",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "name": "markets",
+        "type": "address"
+      }
+    ],
+    "name": "CubraVaultWrongMarkets",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CubraVaultZeroAddress",
+    "type": "error"
   }
 ] as const;

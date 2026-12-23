@@ -68,8 +68,16 @@ export const deployment: Deployment | undefined = IS_DEMO ? undefined : deployme
  * Optional per-machine overrides (`VITE_ADDR_*`), for a local node whose addresses differ from the exports file,
  * e.g. written by `scripts/local-deploy.mjs` into `.env.local-node.local` (git-ignored). Never used in demo mode.
  */
-function override(name: string): Address | undefined {
-  const v = (import.meta.env as Record<string, string | undefined>)[`VITE_ADDR_${name}`];
+// Read one by one (static keys): a dynamic `import.meta.env[...]` makes Vite inline every VITE_* variable of the
+// build into the bundle, a local relayer URL included (P2-L-01).
+const OVERRIDES: Record<string, string | undefined> = {
+  MARKETS: import.meta.env.VITE_ADDR_MARKETS,
+  VAULT: import.meta.env.VITE_ADDR_VAULT,
+  CUSDC: import.meta.env.VITE_ADDR_CUSDC,
+  USDC: import.meta.env.VITE_ADDR_USDC,
+};
+function override(name: keyof typeof OVERRIDES & string): Address | undefined {
+  const v = OVERRIDES[name];
   return !IS_DEMO && v && /^0x[0-9a-fA-F]{40}$/.test(v) ? getAddress(v) : undefined;
 }
 

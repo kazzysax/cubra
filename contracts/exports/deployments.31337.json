@@ -1,9 +1,9 @@
 {
   "chainId": 31337,
   "deploymentId": "chain-31337",
-  "generatedAt": "2026-12-23T11:33:45.670Z",
+  "generatedAt": "2026-12-23T16:20:09.359Z",
   "git": {
-    "commit": "f3ddf1b3b643807ed34a9e3e32f7fc1a0c49dc3a",
+    "commit": "0dae0aa3366ef4dccc31c4bf2fc47dd59141f72c",
     "dirty": true
   },
   "compiler": {
@@ -35,7 +35,7 @@
       "abi": "abi/CubraVault.json",
       "module": "CubraLocal",
       "sourceName": "contracts/CubraVault.sol",
-      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-585e3df5fc75f84985cf97b9b3d11da13fe16ba8.json"
+      "buildInfo": "ignition/deployments/chain-31337/build-info/solc-0_8_27-9429ad4a92f183ed095472f8deea67a1f13bb8fc.json"
     },
     "CubraMarkets": {
       "address": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",

@@ -189,6 +189,13 @@ export const P2 = {
   stayShielded: 'Stay shielded: keep the cUSDC. Nothing is revealed until you unshield.',
   warnExact: 'Don’t withdraw exactly what you deposited. A matching amount can link your profile to your wallet.',
   warnBack: 'Don’t send from a one-time address straight back to your wallet. That links them in public.',
+  // §7 fixes (P2-H-01, P2-M-01, P2-M-03): mechanics only, pending the §5 rows in docs/CONFIDENTIALITY.md.
+  claimAll: (n: number) =>
+    `Your profile claims from every closed round since it was made, not only the ones your wallet used. ${n === 1 ? '1 round' : `${n} rounds`} to claim.`,
+  warnSplit: 'You already filed a withdrawal to this address. Paying more than one withdrawal to one address links them to each other.',
+  warnFund: 'Never send BNB to a one-time address from your wallet: that links them. Get its gas from the relayer.',
+  stuck: 'This round didn’t close in time, so you can take your slot back.',
+  unwrapping: 'The USDC is on its way: the unwrap waits for its public proof. Finish it here, or the relayer does.',
   warnWallet: 'This is your connected wallet. People will see it receive from Cubra. A one-time address keeps it unlinked.',
   timing: 'Wait a while between depositing and claiming, and between a result and a withdrawal. Rounds hide which deposit is yours; timing can still hint.',
   relayerPolicy:

@@ -31,6 +31,7 @@ import { formatEther } from 'viem';
 import { getNetwork, loadAddresses, publicClientFor, roleAccount, walletClientFor, LOCAL_ROLES, runDirFor } from '../lib/network.ts';
 import { makeLogger, reason, setLogLevel, sleep } from '../lib/tx.ts';
 import { Keeper } from './core.ts';
+import { closePolicy } from '../lib/rounds.ts';
 
 const argv = process.argv.slice(2);
 const flag = (f: string) => argv.includes(f);
@@ -85,6 +86,7 @@ async function main() {
     maxTxPerPass: num('--max-tx', local ? 100 : 25),
     maxEmptySettlesPerPass: num('--max-empty', local ? 2 : 1),
     vault: flag('--no-rounds') ? undefined : addrs.vault,
+    closePolicy: closePolicy(chainId),
   });
 
   const bal = await publicClient.getBalance({ address: account.address });

@@ -15,8 +15,9 @@ contract CubraVaultHarness is CubraVault {
         IERC7984 token_,
         address admin,
         uint256 minRoundSize_,
-        uint256 roundWindow_
-    ) CubraVault(token_, admin, minRoundSize_, roundWindow_) {}
+        uint256 roundWindow_,
+        uint256 stuckTimeout_
+    ) CubraVault(token_, admin, minRoundSize_, roundWindow_, stuckTimeout_) {}
 
     function setMaxRoundSize(uint256 cap) external {
         _cap = cap;

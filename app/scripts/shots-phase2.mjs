@@ -62,7 +62,9 @@ for (const width of [1440, 400]) {
   await shot('money-deposited');
   const r12 = step('Claim from the round').locator('.round').filter({ hasText: 'Round #12' });
   await r12.getByRole('button', { name: 'Close round' }).click();
-  await r12.getByRole('button', { name: 'Claim', exact: true }).click();
+  await step('Claim from the round').locator('.claim-all').waitFor();
+  await shot('money-claim-all');
+  await step('Claim from the round').locator('.claim-all').getByRole('button', { name: 'Claim', exact: true }).click();
   await r12.getByText('Claimed', { exact: true }).waitFor();
   await page.locator('.node-p').getByRole('button', { name: 'Reveal' }).click();
   await page.locator('.node-p .revealed, .node-p').getByText('1,450.00').waitFor();

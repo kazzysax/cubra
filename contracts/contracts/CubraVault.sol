@@ -62,6 +62,10 @@ contract CubraVault is
     error CubraVaultBadRoundParams();
     error CubraVaultRoundNotClosable();
     error CubraVaultRoundNotClosed(uint256 roundId);
+    error CubraVaultAlreadyInRound(uint256 roundId, address account);
+    error CubraVaultAlreadyPaid(uint256 roundId, address destination);
+    error CubraVaultNotStuck(uint256 roundId);
+    error CubraVaultNoSlot(uint256 roundId, address account);
 
     /// Most slots a round holds, from the HCU measurements (HCU_REPORT.md): claimDepositRound and payOut on a full
     /// round stay within 85% of both HCU limits.
@@ -71,6 +75,7 @@ contract CubraVault is
     IERC7984 private immutable _token;
     uint256 private immutable _minRoundSize;
     uint256 private immutable _roundWindow;
+    uint256 private immutable _stuckTimeout;
 
     /// Public round state. Deposit rounds and withdrawal rounds have their own ids.
     struct Round {
@@ -97,6 +102,19 @@ contract CubraVault is
     mapping(uint256 roundId => mapping(address profile => bool)) private _claimed;
     mapping(uint256 roundId => mapping(address destination => bool)) private _paid;
 
+    /// An address's slot in a round: index + 1 (0 = no slot), and whether it was taken back (refund or cancel).
+    /// The depositing wallet and the requesting profile of each slot are public already (DepositedToRound,
+    /// WithdrawalRequested).
+    struct SlotRef {
+        uint32 indexPlusOne;
+        bool takenBack;
+    }
+
+    mapping(uint256 roundId => mapping(address wallet => SlotRef)) private _depositSlotOf;
+    mapping(uint256 roundId => mapping(address profile => SlotRef)) private _withdrawalSlotOf;
+    /// USDC rounds: the wrapper's unwrap request id per payout, so anyone can finalize from chain state.
+    mapping(uint256 roundId => mapping(address destination => bytes32)) private _unwrapRequest;
+
     mapping(address account => euint64) private _balances;
     /// The one markets contract; address(0) until `bindMarkets`, then fixed for good.
     address private _markets;
@@ -104,15 +122,30 @@ contract CubraVault is
     /// @param minRoundSize_ fewest slots before anyone may close a round (2 .. maxRoundSize; testnet 3)
     /// @param roundWindow_ seconds after a round's first slot before anyone may close it (at most 30 days; testnet
     /// 1 hour)
-    constructor(IERC7984 token_, address admin, uint256 minRoundSize_, uint256 roundWindow_) Ownable(admin) {
+    /// @param stuckTimeout_ seconds after a round's first slot after which an unclosed round's slots may be taken
+    /// back (above roundWindow_, at most 30 days; testnet 24 hours)
+    constructor(
+        IERC7984 token_,
+        address admin,
+        uint256 minRoundSize_,
+        uint256 roundWindow_,
+        uint256 stuckTimeout_
+    ) Ownable(admin) {
         if (address(token_) == address(0)) revert CubraVaultZeroAddress();
         // A round of one would link its deposit to its claim outright.
-        if (minRoundSize_ < 2 || minRoundSize_ > _maxRoundSize() || roundWindow_ > MAX_ROUND_WINDOW) {
+        if (
+            minRoundSize_ < 2 ||
+            minRoundSize_ > _maxRoundSize() ||
+            roundWindow_ > MAX_ROUND_WINDOW ||
+            stuckTimeout_ <= roundWindow_ ||
+            stuckTimeout_ > MAX_ROUND_WINDOW
+        ) {
             revert CubraVaultBadRoundParams();
         }
         _token = token_;
         _minRoundSize = minRoundSize_;
         _roundWindow = roundWindow_;
+        _stuckTimeout = stuckTimeout_;
     }
 
     modifier onlyMarket() {
@@ -250,9 +283,11 @@ contract CubraVault is
             _openDeposit = _depositRounds.length;
         }
         uint256 id = _openDeposit - 1;
+        if (_depositSlotOf[id][wallet].indexPlusOne != 0) revert CubraVaultAlreadyInRound(id, wallet);
         Round storage r = _depositRounds[id];
         uint256 index = r.slots;
         _depositSlots[id][index] = Slot(profile, own);
+        _depositSlotOf[id][wallet] = SlotRef(uint32(index + 1), false);
         r.slots = uint32(index + 1);
 
         emit DepositedToRound(id, wallet);
@@ -273,6 +308,17 @@ contract CubraVault is
         _setBalance(msg.sender, FHE.add(_balances[msg.sender], claimed));
         _claimed[roundId][msg.sender] = true;
         emit DepositRoundClaimed(roundId, msg.sender);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    /// @dev The slot amount is cUSDC the vault holds (see Solvency), so the token moves all of it.
+    function refundDeposit(uint256 roundId) external nonReentrant {
+        Slot storage s = _takeBack(_depositRounds, _depositSlotOf, _depositSlots, roundId);
+        euint64 amount = s.amount;
+        s.amount = _sealedZero();
+        FHE.allowTransient(amount, address(_token));
+        _token.confidentialTransfer(msg.sender, amount);
+        emit DepositRefunded(roundId, msg.sender);
     }
 
     // ---------------------------------------------------------------- Phase 2: withdrawal rounds
@@ -297,9 +343,11 @@ contract CubraVault is
             _openWithdrawal[mode] = _withdrawalRounds.length;
         }
         uint256 id = _openWithdrawal[mode] - 1;
+        if (_withdrawalSlotOf[id][msg.sender].indexPlusOne != 0) revert CubraVaultAlreadyInRound(id, msg.sender);
         Round storage r = _withdrawalRounds[id];
         uint256 index = r.slots;
         _withdrawalSlots[id][index] = Slot(dest, debited);
+        _withdrawalSlotOf[id][msg.sender] = SlotRef(uint32(index + 1), false);
         r.slots = uint32(index + 1);
 
         emit WithdrawalRequested(id, msg.sender, toUSDC);
@@ -314,11 +362,21 @@ contract CubraVault is
     }
 
     /// @inheritdoc ICubraVaultRounds
+    function cancelWithdrawal(uint256 roundId) external nonReentrant {
+        Slot storage s = _takeBack(_withdrawalRounds, _withdrawalSlotOf, _withdrawalSlots, roundId);
+        euint64 amount = s.amount;
+        s.amount = _sealedZero();
+        _setBalance(msg.sender, FHE.add(_balances[msg.sender], amount));
+        emit WithdrawalCancelled(roundId, msg.sender);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
     /// @dev The sum is at most what the round's slots hold, and the vault always holds at least that much cUSDC
     /// (see Solvency above), so the token moves (or burns) the full sum.
     function payOut(uint256 roundId, address destination) external nonReentrant {
         if (destination == address(0) || destination == address(this)) revert CubraVaultZeroAddress();
         Round storage r = _closedRound(_withdrawalRounds, roundId);
+        if (_paid[roundId][destination]) revert CubraVaultAlreadyPaid(roundId, destination);
         euint64 sum = _matchAndZero(_withdrawalSlots[roundId], r.slots, destination);
         _paid[roundId][destination] = true;
 
@@ -327,7 +385,11 @@ contract CubraVault is
         if (r.toUSDC) {
             // OpenZeppelin ERC7984ERC20Wrapper 0.5.3: burns `sum` from the vault, makes the burnt amount publicly
             // decryptable and records `destination` for finalizeUnwrap (anyone, with Zama's decryption proof).
-            IERC7984Unwrap(address(_token)).unwrap(address(this), destination, sum);
+            _unwrapRequest[roundId][destination] = IERC7984Unwrap(address(_token)).unwrap(
+                address(this),
+                destination,
+                sum
+            );
         } else {
             _token.confidentialTransfer(destination, sum);
         }
@@ -352,6 +414,28 @@ contract CubraVault is
     }
 
     /// @inheritdoc ICubraVaultRounds
+    function stuckTimeout() external view returns (uint256) {
+        return _stuckTimeout;
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function depositSlotOf(uint256 roundId, address wallet) external view returns (bool hasSlot, bool refunded) {
+        SlotRef storage ref = _depositSlotOf[roundId][wallet];
+        return (ref.indexPlusOne != 0, ref.takenBack);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function withdrawalSlotOf(uint256 roundId, address profile) external view returns (bool hasSlot, bool cancelled) {
+        SlotRef storage ref = _withdrawalSlotOf[roundId][profile];
+        return (ref.indexPlusOne != 0, ref.takenBack);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    function unwrapRequestOf(uint256 roundId, address destination) external view returns (bytes32) {
+        return _unwrapRequest[roundId][destination];
+    }
+
+    /// @inheritdoc ICubraVaultRounds
     function depositRoundCount() external view returns (uint256) {
         return _depositRounds.length;
     }
@@ -365,7 +449,7 @@ contract CubraVault is
     function depositRound(uint256 roundId) external view returns (DepositRoundInfo memory info) {
         if (roundId >= _depositRounds.length) return info;
         Round storage r = _depositRounds[roundId];
-        return DepositRoundInfo(r.slots, r.openedAt, r.closed, _closable(r));
+        return DepositRoundInfo(r.slots, r.openedAt, r.closed, _closable(r), _stuck(r));
     }
 
     /// @inheritdoc ICubraVaultRounds
@@ -388,7 +472,7 @@ contract CubraVault is
     function withdrawalRound(uint256 roundId) external view returns (WithdrawalRoundInfo memory info) {
         if (roundId >= _withdrawalRounds.length) return info;
         Round storage r = _withdrawalRounds[roundId];
-        return WithdrawalRoundInfo(r.slots, r.openedAt, r.closed, _closable(r), r.toUSDC);
+        return WithdrawalRoundInfo(r.slots, r.openedAt, r.closed, _closable(r), r.toUSDC, _stuck(r));
     }
 
     /// @inheritdoc ICubraVaultRounds
@@ -417,6 +501,31 @@ contract CubraVault is
 
     function _closable(Round storage r) private view returns (bool) {
         return !r.closed && r.slots >= _minRoundSize && block.timestamp >= r.openedAt + _roundWindow;
+    }
+
+    function _stuck(Round storage r) private view returns (bool) {
+        return r.openedAt != 0 && !r.closed && block.timestamp >= r.openedAt + _stuckTimeout;
+    }
+
+    /// @dev The caller's own slot in a stuck round, marked as taken back. Reverts if the round is closed or not
+    /// stuck yet, or if the caller has no slot in it or already took it back.
+    function _takeBack(
+        Round[] storage rounds,
+        mapping(uint256 => mapping(address => SlotRef)) storage refs,
+        mapping(uint256 => mapping(uint256 => Slot)) storage slots,
+        uint256 roundId
+    ) private returns (Slot storage) {
+        if (roundId >= rounds.length || !_stuck(rounds[roundId])) revert CubraVaultNotStuck(roundId);
+        SlotRef storage ref = refs[roundId][msg.sender];
+        if (ref.indexPlusOne == 0 || ref.takenBack) revert CubraVaultNoSlot(roundId, msg.sender);
+        ref.takenBack = true;
+        return slots[roundId][ref.indexPlusOne - 1];
+    }
+
+    /// @dev A fresh encrypted 0 that only this vault holds, for a slot that was taken back.
+    function _sealedZero() private returns (euint64 zero) {
+        zero = FHE.asEuint64(0);
+        FHE.allowThis(zero);
     }
 
     function _closedRound(Round[] storage rounds, uint256 roundId) private view returns (Round storage r) {

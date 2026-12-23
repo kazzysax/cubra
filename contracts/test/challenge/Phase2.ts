@@ -1,0 +1,167 @@
+// Regressions for the contract side of the challenger's Phase 2 review (review/challenge/FINDINGS.md, "Phase 2
+// review"; docs/PHASE2.md §7 "Contracts"). Each test passes while the fix holds.
+// - P2-M-05: payOut once per (round, destination); the USDC unwrap id on-chain, so anyone finalizes after a restart.
+// - Flooding (P2-Info, linkage.mts part B): one slot per wallet per deposit round, one per profile per withdrawal
+//   round. Sybil wallets still can (each needs its own public shield first): documented, not fixed.
+// - Stuck rounds (P2-Info): refundDeposit / cancelWithdrawal after stuckTimeout on a round that never closed.
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { type TransactionReceipt, getAddress, parseAbi, parseEventLogs } from 'viem';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+
+import { DAY, ONE, createConnection, deployCubra, type CubraFixture } from '../helpers/cubra.js';
+
+const WRAPPER = parseAbi([
+  'event UnwrapRequested(address indexed receiver, bytes32 indexed unwrapRequestId, bytes32 amount)',
+  'function unwrapAmount(bytes32 unwrapRequestId) view returns (bytes32)',
+  'function unwrapRequester(bytes32 unwrapRequestId) view returns (address)',
+]);
+
+async function closeWithdrawals(c: CubraFixture, toUSDC: boolean) {
+  await c.networkHelpers.time.increase(Number(await c.vault.read.roundWindow()));
+  const [, id] = await c.vault.read.currentWithdrawalRound([toUSDC]);
+  await c.wait(c.vault.write.closeWithdrawalRound([toUSDC]));
+  return id;
+}
+
+void describe('Challenge: Phase 2 contract fixes', async function () {
+  const connection = await createConnection();
+
+  void it('regression P2-M-05: a third party pays a USDC destination first, the relayer restarts, and anyone still finalizes from the on-chain unwrap id', async function () {
+    const c = await deployCubra(connection);
+    const profiles = c.bettors.slice(0, 3);
+    for (const p of profiles) await c.fund(p, 5n * ONE);
+    const dest = privateKeyToAccount(generatePrivateKey()).address;
+    await c.requestWithdrawal(profiles[0], 4n * ONE, dest, true);
+    await c.requestWithdrawal(profiles[1], ONE, privateKeyToAccount(generatePrivateKey()).address, true);
+    await c.requestWithdrawal(profiles[2], ONE, privateKeyToAccount(generatePrivateKey()).address, true);
+    const round = await closeWithdrawals(c, true);
+
+    // Someone other than the relayer pays the destination out (the destination is known, e.g. a wallet split).
+    const outsider = c.bettors[9];
+    await c.wait(c.vault.write.payOut([round, dest], { account: outsider.account }));
+    // The relayer's own payout of the same pair now reverts instead of emitting another PaidOut and another unwrap.
+    await assert.rejects(c.vault.write.payOut([round, dest], { account: c.keeper.account }), /CubraVaultAlreadyPaid/);
+
+    // The relayer kept nothing in memory: it reads the id from the vault, then the handle from the wrapper.
+    const id = await c.vault.read.unwrapRequestOf([round, dest]);
+    assert.notEqual(BigInt(id), 0n);
+    const read = (functionName: 'unwrapAmount' | 'unwrapRequester') =>
+      c.publicClient.readContract({ address: c.cusdc.address, abi: WRAPPER, functionName, args: [id] });
+    assert.equal(getAddress(await read('unwrapRequester')), getAddress(dest));
+    const dec = await c.fhevm.helpers.decryptPublicUint64WithSignatures({ euint64: await read('unwrapAmount') });
+    await c.wait(
+      c.cusdc.write.finalizeUnwrap([id, dec.clearValue, dec.checkSignaturesArgs.decryptionProof], {
+        account: c.keeper.account,
+      }),
+    );
+    assert.equal(await c.usdc.read.balanceOf([dest]), 4n * ONE);
+    assert.equal(await read('unwrapRequester'), '0x0000000000000000000000000000000000000000', 'finalized');
+  });
+
+  void it('regression P2-M-05: repeated payouts can no longer be used to probe a destination again and again', async function () {
+    const c = await deployCubra(connection);
+    const profiles = c.bettors.slice(0, 3);
+    for (const p of profiles) await c.fund(p, 5n * ONE);
+    for (const p of profiles)
+      await c.requestWithdrawal(p, ONE, privateKeyToAccount(generatePrivateKey()).address, true);
+    const round = await closeWithdrawals(c, true);
+    const probe = privateKeyToAccount(generatePrivateKey()).address;
+    const first = await c.wait(c.vault.write.payOut([round, probe]));
+    assert.equal(parseEventLogs({ abi: WRAPPER, logs: first.logs, eventName: 'UnwrapRequested' }).length, 1);
+    for (let i = 0; i < 3; i++) await assert.rejects(c.vault.write.payOut([round, probe]), /CubraVaultAlreadyPaid/);
+  });
+
+  void it('flooding (linkage.mts part B): one attacker wallet can add only one slot to a deposit round, one profile only one request to a withdrawal round', async function () {
+    const c = await deployCubra(connection);
+    const [victim, attacker, attacker2, victimProfile] = c.bettors;
+    await c.depositToRound(victim, c.addr(victimProfile), 5n * ONE);
+    // The PoC's attacker filled the round with two 1-micro-USDC deposits; from one wallet the second now reverts.
+    await c.depositToRound(attacker, c.addr(attacker), 1n);
+    await assert.rejects(c.depositToRound(attacker, c.addr(attacker), 1n), /CubraVaultAlreadyInRound/);
+    const [, round] = await c.vault.read.currentDepositRound();
+    assert.equal((await c.vault.read.depositRound([round])).slots, 2);
+    assert.deepEqual(await c.vault.read.depositSlotOf([round, c.addr(attacker)]), [true, false]);
+    // Residual (documented): a second wallet, with its own public shield, still takes a slot.
+    await c.depositToRound(attacker2, c.addr(attacker2), 1n);
+    assert.equal((await c.vault.read.depositRound([round])).slots, 3);
+
+    // Withdrawal rounds: one request per profile per round (per mode).
+    const p = c.bettors[5];
+    await c.fund(p, 5n * ONE);
+    await c.requestWithdrawal(p, ONE, c.addr(c.bettors[6]), false);
+    await assert.rejects(c.requestWithdrawal(p, ONE, c.addr(c.bettors[7]), false), /CubraVaultAlreadyInRound/);
+    // The other mode's round is a different round.
+    await c.requestWithdrawal(p, ONE, c.addr(c.bettors[7]), true);
+  });
+
+  void describe('stuck rounds', function () {
+    void it('a deposit round that never closes: after stuckTimeout each wallet takes its own deposit back as cUSDC, once; never before, never someone else’s', async function () {
+      const c = await deployCubra(connection);
+      const [w1, w2, p1, p2, stranger] = c.bettors;
+      await c.depositToRound(w1, c.addr(p1), 3n * ONE);
+      await c.depositToRound(w2, c.addr(p2), 2n * ONE);
+      const [, round] = await c.vault.read.currentDepositRound();
+      // Two slots: below the minimum, the round can't close.
+      await c.networkHelpers.time.increase(Number(DAY) - 60);
+      assert.equal((await c.vault.read.depositRound([round])).refundable, false);
+      await assert.rejects(c.vault.write.refundDeposit([round], { account: w1.account }), /CubraVaultNotStuck/);
+      await c.networkHelpers.time.increase(60);
+      assert.equal((await c.vault.read.depositRound([round])).refundable, true);
+
+      await assert.rejects(c.vault.write.refundDeposit([round], { account: stranger.account }), /CubraVaultNoSlot/);
+      const r = await c.wait(c.vault.write.refundDeposit([round], { account: w1.account }));
+      const [e] = parseEventLogs({ abi: c.vault.abi, logs: r.logs, eventName: 'DepositRefunded' });
+      assert.deepEqual(Object.keys(e.args).sort(), ['round', 'wallet']);
+      assert.equal(await c.cusdcBalance(w1), 3n * ONE, 'the exact deposit is back');
+      await assert.rejects(c.vault.write.refundDeposit([round], { account: w1.account }), /CubraVaultNoSlot/);
+      assert.deepEqual(await c.vault.read.depositSlotOf([round, c.addr(w1)]), [true, true]);
+      // A refunded wallet still holds its slot in this round (one per wallet); the slot is a sealed 0.
+      await assert.rejects(c.depositToRound(w1, c.addr(p1), ONE), /CubraVaultAlreadyInRound/);
+      const slots = await c.slotsClear('deposit', round);
+      assert.equal(slots[0].amount, 0n);
+      assert.ok(await c.isAllowed(slots[0].amountHandle, c.vault.address));
+      for (const w of c.wallets) assert.ok(!(await c.isAllowed(slots[0].amountHandle, c.addr(w))));
+
+      // The round fills later and closes: the refunded slot credits 0, the other slot is still claimable.
+      await c.depositToRound(c.bettors[6], c.addr(p2), ONE);
+      await c.wait(c.vault.write.closeDepositRound());
+      await assert.rejects(c.vault.write.refundDeposit([round], { account: w2.account }), /CubraVaultNotStuck/);
+      await c.wait(c.vault.write.claimDepositRound([round], { account: p1.account }));
+      await c.wait(c.vault.write.claimDepositRound([round], { account: p2.account }));
+      assert.equal(await c.vaultBalance(p1), 0n);
+      assert.equal(await c.vaultBalance(p2), 3n * ONE);
+    });
+
+    void it('a withdrawal round that never closes: after stuckTimeout the profile cancels its own request back into its balance', async function () {
+      const c = await deployCubra(connection);
+      const [p, q, dest] = c.bettors;
+      await c.fund(p, 5n * ONE);
+      await c.fund(q, 5n * ONE);
+      await c.requestWithdrawal(p, 4n * ONE, c.addr(dest), false);
+      await c.requestWithdrawal(q, ONE, c.addr(dest), false);
+      const [, round] = await c.vault.read.currentWithdrawalRound([false]);
+      assert.equal(await c.vaultBalance(p), ONE);
+      await assert.rejects(c.vault.write.cancelWithdrawal([round], { account: p.account }), /CubraVaultNotStuck/);
+      await c.networkHelpers.time.increase(Number(DAY));
+      assert.equal((await c.vault.read.withdrawalRound([round])).refundable, true);
+      await assert.rejects(c.vault.write.cancelWithdrawal([round], { account: dest.account }), /CubraVaultNoSlot/);
+      const r: TransactionReceipt = await c.wait(c.vault.write.cancelWithdrawal([round], { account: p.account }));
+      const [e] = parseEventLogs({ abi: c.vault.abi, logs: r.logs, eventName: 'WithdrawalCancelled' });
+      assert.deepEqual(Object.keys(e.args).sort(), ['profile', 'round']);
+      assert.equal(await c.vaultBalance(p), 5n * ONE, 'the request is back in the balance');
+      await assert.rejects(c.vault.write.cancelWithdrawal([round], { account: p.account }), /CubraVaultNoSlot/);
+      assert.deepEqual(await c.vault.read.withdrawalSlotOf([round, c.addr(p)]), [true, true]);
+
+      // The round closes later: the destination is paid only q's request.
+      await c.fund(c.bettors[5], ONE);
+      await c.requestWithdrawal(c.bettors[5], ONE, c.addr(c.bettors[6]), false);
+      await c.wait(c.vault.write.closeWithdrawalRound([false]));
+      await assert.rejects(c.vault.write.cancelWithdrawal([round], { account: q.account }), /CubraVaultNotStuck/);
+      await c.wait(c.vault.write.payOut([round, c.addr(dest)]));
+      assert.equal(await c.cusdcBalance(dest), ONE);
+    });
+  });
+});

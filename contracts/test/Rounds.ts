@@ -13,6 +13,7 @@ import {
   parseAbi,
   parseEventLogs,
   zeroAddress,
+  zeroHash,
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
@@ -85,50 +86,61 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
       const c = await deployCubra(connection);
       const wallets = c.bettors.slice(0, 5);
       const profiles = c.bettors.slice(5, 10);
-      // wallet index, profile index, amount
-      const plan: [number, number, bigint][] = [
-        [0, 0, 2n * ONE],
-        [0, 1, 3n * ONE], // wallet 0 funds two profiles
-        [1, 2, 4n * ONE],
-        [2, 2, 5n * ONE], // profile 2 is funded by two wallets
-        [3, 3, 6n * ONE],
-        [4, 4, 7n * ONE],
+      // Rounds of [wallet index, profile index, amount]. One slot per wallet per round, so wallet 0 funds its two
+      // profiles in two rounds; profile 2 is funded by wallets 1 and 2 in the same round.
+      const rounds: [number, number, bigint][][] = [
+        [
+          [0, 0, 2n * ONE],
+          [1, 2, 4n * ONE],
+          [2, 2, 5n * ONE],
+          [3, 3, 6n * ONE],
+        ],
+        [
+          [0, 1, 3n * ONE],
+          [4, 4, 7n * ONE],
+          [1, 1, 1n * ONE],
+        ],
       ];
       const receipts: TransactionReceipt[] = [];
-      for (const [wi, pi, amount] of plan)
-        receipts.push(await c.depositToRound(wallets[wi], c.addr(profiles[pi]), amount));
-
-      const round = await closeDeposits(c);
-      assert.equal(round, 0n);
-      const info = await c.vault.read.depositRound([round]);
-      assert.equal(info.slots, plan.length);
-      assert.ok(info.closed);
-
-      // The slots hold what was deposited, for whom (test-only cleartext read), and only the vault holds them.
-      const before = await c.slotsClear('deposit', round);
-      assert.deepEqual(
-        before.map((s) => [s.who, s.amount]),
-        plan.map(([, pi, amount]) => [getAddress(c.addr(profiles[pi])), amount]),
-      );
-      for (const s of before) {
-        await assertVaultOnly(c, s.whoHandle);
-        await assertVaultOnly(c, s.amountHandle);
+      const ids: bigint[] = [];
+      for (const plan of rounds) {
+        for (const [wi, pi, amount] of plan)
+          receipts.push(await c.depositToRound(wallets[wi], c.addr(profiles[pi]), amount));
+        const round = await closeDeposits(c);
+        ids.push(round);
+        const info = await c.vault.read.depositRound([round]);
+        assert.equal(info.slots, plan.length);
+        assert.ok(info.closed);
+        // The slots hold what was deposited, for whom (test-only cleartext read), and only the vault holds them.
+        const before = await c.slotsClear('deposit', round);
+        assert.deepEqual(
+          before.map((x) => [x.who, x.amount]),
+          plan.map(([, pi, amount]) => [getAddress(c.addr(profiles[pi])), amount]),
+        );
+        for (const x of before) {
+          await assertVaultOnly(c, x.whoHandle);
+          await assertVaultOnly(c, x.amountHandle);
+        }
       }
+      assert.deepEqual(ids, [0n, 1n]);
 
       // Wallets never got a Phase 1 credit.
       for (const w of wallets) assert.equal(await c.vaultBalance(w), 0n);
 
-      for (const p of profiles)
-        receipts.push(await c.wait(c.vault.write.claimDepositRound([round], { account: p.account })));
-      const expected = [2n, 3n, 9n, 6n, 7n].map((x) => x * ONE);
+      // Every profile claims every closed round (as the app should: P2-H-01).
+      for (const round of ids)
+        for (const p of profiles)
+          receipts.push(await c.wait(c.vault.write.claimDepositRound([round], { account: p.account })));
+      const expected = [2n, 4n, 9n, 6n, 7n].map((x) => x * ONE);
       for (const [i, p] of profiles.entries())
         assert.equal(await c.vaultBalance(p), expected[i], `profile ${String(i)}`);
 
-      const after = await c.slotsClear('deposit', round);
-      for (const s of after) {
-        assert.equal(s.amount, 0n, 'every slot is claimed');
-        await assertVaultOnly(c, s.whoHandle);
-        await assertVaultOnly(c, s.amountHandle);
+      for (const round of ids) {
+        for (const x of await c.slotsClear('deposit', round)) {
+          assert.equal(x.amount, 0n, 'every slot is claimed');
+          await assertVaultOnly(c, x.whoHandle);
+          await assertVaultOnly(c, x.amountHandle);
+        }
       }
 
       // Events name the wallet or the profile, never both and never an amount.
@@ -174,17 +186,19 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
     void it('close rules: minimum slots and window, anyone closes, a full round closes by itself, the next deposit opens a new round', async function () {
       const c = await deployCubra(connection, { vaultHarness: true });
       const harness = await c.viem.getContractAt('CubraVaultHarness', c.vault.address);
-      const [w, p] = c.bettors;
+      const ws = c.bettors.slice(0, 4);
+      const p = c.bettors[9];
       assert.equal(await c.vault.read.minRoundSize(), 3n);
       assert.equal(await c.vault.read.roundWindow(), HOUR);
+      assert.equal(await c.vault.read.stuckTimeout(), DAY);
       assert.deepEqual(await c.vault.read.currentDepositRound(), [false, 0n]);
 
       // No open round.
       await assert.rejects(c.vault.write.closeDepositRound(), /CubraVaultRoundNotClosable/);
-      await c.depositToRound(w, c.addr(p), ONE);
+      await c.depositToRound(ws[0], c.addr(p), ONE);
       const opened = (await c.vault.read.depositRound([0n])).openedAt;
       assert.equal(opened, await c.now());
-      await c.depositToRound(w, c.addr(p), ONE);
+      await c.depositToRound(ws[1], c.addr(p), ONE);
       // Two slots, window passed: still too few.
       await c.networkHelpers.time.increase(Number(HOUR));
       assert.equal((await c.vault.read.depositRound([0n])).closable, false);
@@ -192,7 +206,7 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
       // Claims wait for the close.
       await assert.rejects(c.vault.write.claimDepositRound([0n], { account: p.account }), /CubraVaultRoundNotClosed/);
       await assert.rejects(c.vault.write.claimDepositRound([7n], { account: p.account }), /CubraVaultRoundNotClosed/);
-      await c.depositToRound(w, c.addr(p), ONE);
+      await c.depositToRound(ws[2], c.addr(p), ONE);
       assert.equal((await c.vault.read.depositRound([0n])).closable, true);
       const r = await c.wait(c.vault.write.closeDepositRound({ account: c.bettors[9].account }));
       const [closed] = parseEventLogs({ abi: c.vault.abi, logs: r.logs, eventName: 'DepositRoundClosed' });
@@ -201,22 +215,22 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
       await assert.rejects(c.vault.write.closeDepositRound(), /CubraVaultRoundNotClosable/);
       assert.deepEqual(await c.vault.read.currentDepositRound(), [false, 0n]);
 
-      // Three slots but the window has not passed: not closable.
-      await c.depositToRound(w, c.addr(p), ONE);
+      // Three slots but the window has not passed: not closable. The same wallets may deposit again in a new round.
+      await c.depositToRound(ws[0], c.addr(p), ONE);
       assert.deepEqual(await c.vault.read.currentDepositRound(), [true, 1n]);
-      await c.depositToRound(w, c.addr(p), ONE);
-      await c.depositToRound(w, c.addr(p), ONE);
+      await c.depositToRound(ws[1], c.addr(p), ONE);
+      await c.depositToRound(ws[2], c.addr(p), ONE);
       await c.networkHelpers.time.increase(Number(HOUR) - 10);
       await assert.rejects(c.vault.write.closeDepositRound(), /CubraVaultRoundNotClosable/);
 
       // A full round closes by itself in the deposit that fills it (cap lowered to 4 on the harness).
       await c.wait(harness.write.setMaxRoundSize([4n]));
-      const fill = await c.depositToRound(w, c.addr(p), ONE);
+      const fill = await c.depositToRound(ws[3], c.addr(p), ONE);
       const names = c.events(fill).map((e) => e.eventName);
       assert.deepEqual(names, ['DepositedToRound', 'DepositRoundClosed']);
       assert.ok((await c.vault.read.depositRound([1n])).closed);
       assert.deepEqual(await c.vault.read.currentDepositRound(), [false, 0n]);
-      await c.depositToRound(w, c.addr(p), ONE);
+      await c.depositToRound(ws[0], c.addr(p), ONE);
       assert.deepEqual(await c.vault.read.currentDepositRound(), [true, 2n]);
       assert.equal(await c.vault.read.depositRoundCount(), 3n);
       // A round that does not exist reads as zero.
@@ -225,19 +239,22 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
         openedAt: 0n,
         closed: false,
         closable: false,
+        refundable: false,
       });
     });
 
     void it('the real vault caps rounds at maxRoundSize() = 40, and rejects bad round parameters', async function () {
       const c = await deployCubra(connection);
       assert.equal(await c.vault.read.maxRoundSize(), 40n);
-      const deploy = (min: bigint, window: bigint) =>
-        c.viem.deployContract('CubraVault', [c.cusdc.address, c.addr(c.admin), min, window]);
+      const deploy = (min: bigint, window: bigint, stuck = DAY) =>
+        c.viem.deployContract('CubraVault', [c.cusdc.address, c.addr(c.admin), min, window, stuck]);
       await assert.rejects(deploy(1n, HOUR), /CubraVaultBadRoundParams/);
       await assert.rejects(deploy(41n, HOUR), /CubraVaultBadRoundParams/);
       await assert.rejects(deploy(3n, 30n * DAY + 1n), /CubraVaultBadRoundParams/);
-      await deploy(2n, 0n);
-      await deploy(40n, 30n * DAY);
+      await assert.rejects(deploy(3n, HOUR, HOUR), /CubraVaultBadRoundParams/, 'stuckTimeout must exceed the window');
+      await assert.rejects(deploy(3n, HOUR, 30n * DAY + 1n), /CubraVaultBadRoundParams/);
+      await deploy(2n, 0n, 1n);
+      await deploy(40n, 30n * DAY - 1n, 30n * DAY);
     });
 
     void it('an empty hook data is still a Phase 1 deposit (the wallet is credited, no round)', async function () {
@@ -353,9 +370,9 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
       return { c, profiles };
     }
 
-    void it('cUSDC mode: each destination is paid exactly its requests; a wrong address and a second payout get 0', async function () {
+    void it('cUSDC mode: each destination is paid exactly its requests; a wrong address gets 0; a second payout reverts (P2-M-05)', async function () {
       const { c, profiles } = await funded();
-      const [d1, d2, wrong] = c.bettors.slice(4, 7);
+      const [d1, d2, wrong, wrong2] = c.bettors.slice(4, 8);
       const receipts = [
         await c.requestWithdrawal(profiles[0], 2n * ONE, c.addr(d1), false),
         await c.requestWithdrawal(profiles[1], 3n * ONE, c.addr(d2), false),
@@ -383,17 +400,27 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
       const relayer = c.keeper;
       const p1 = await c.wait(c.vault.write.payOut([round, c.addr(d1)], { account: relayer.account }));
       const p0 = await c.wait(c.vault.write.payOut([round, c.addr(wrong)], { account: relayer.account }));
-      const p2 = await c.wait(c.vault.write.payOut([round, c.addr(d1)], { account: relayer.account }));
-      const p3 = await c.wait(c.vault.write.payOut([round, c.addr(wrong)], { account: relayer.account }));
-      await c.wait(c.vault.write.payOut([round, c.addr(d2)], { account: c.bettors[9].account }));
+      // Each (round, destination) is paid once: a repeat reverts, so it emits nothing and costs the caller only gas.
+      await assert.rejects(
+        c.vault.write.payOut([round, c.addr(d1)], { account: relayer.account }),
+        /CubraVaultAlreadyPaid/,
+      );
+      await assert.rejects(c.vault.write.payOut([round, c.addr(wrong)]), /CubraVaultAlreadyPaid/);
+      // Destinations that already hold cUSDC (public): a match and a miss again cost the same.
+      await c.shield(d2, ONE);
+      await c.shield(wrong2, ONE);
+      const p2 = await c.wait(c.vault.write.payOut([round, c.addr(d2)], { account: c.bettors[9].account }));
+      const p3 = await c.wait(c.vault.write.payOut([round, c.addr(wrong2)], { account: relayer.account }));
       assert.equal(await c.cusdcBalance(d1), 6n * ONE);
-      assert.equal(await c.cusdcBalance(d2), 3n * ONE);
+      assert.equal(await c.cusdcBalance(d2), 4n * ONE, '3 paid out + 1 shielded before');
       assert.equal(await c.cusdcBalance(wrong), 0n, 'a non-destination is paid 0');
+      assert.equal(await c.cusdcBalance(wrong2), ONE);
       const hcu = async (r: TransactionReceipt) => (await c.fhevm.computeTransactionHCU(r.transactionHash)).globalHCU;
       // Same destination state (no cUSDC yet / some cUSDC already, both public): same work, match or miss.
       assert.equal(await hcu(p0), await hcu(p1), 'same work for a match and a miss');
       assert.equal(await hcu(p3), await hcu(p2));
       assert.ok(await c.vault.read.hasBeenPaidOut([round, c.addr(wrong)]));
+      assert.equal(await c.vault.read.unwrapRequestOf([round, c.addr(d1)]), zeroHash, 'no unwrap in a cUSDC round');
       for (const s of await c.slotsClear('withdrawal', round)) assert.equal(s.amount, 0n);
       await assert.rejects(c.vault.write.payOut([round, zeroAddress]), /CubraVaultZeroAddress/);
       await assert.rejects(c.vault.write.payOut([round, c.vault.address]), /CubraVaultZeroAddress/);
@@ -429,9 +456,13 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
       const z = await c.wait(c.vault.write.payOut([round, stranger], { account: c.keeper.account }));
       assert.equal((await finalizeUnwrap(c, z)).amount, 0n);
       assert.equal(await c.usdc.read.balanceOf([stranger]), 0n);
-      // A second payout to the same address: 0.
-      const again = await c.wait(c.vault.write.payOut([round, oneTime], { account: c.keeper.account }));
-      assert.equal((await finalizeUnwrap(c, again)).amount, 0n);
+      // A second payout to the same address reverts; the unwrap id is on-chain.
+      await assert.rejects(
+        c.vault.write.payOut([round, oneTime], { account: c.keeper.account }),
+        /CubraVaultAlreadyPaid/,
+      );
+      const [req] = parseEventLogs({ abi: WRAPPER_EVENTS, logs: r.logs });
+      assert.equal(await c.vault.read.unwrapRequestOf([round, oneTime]), req.args.unwrapRequestId);
       const o = await c.wait(c.vault.write.payOut([round, other], { account: c.keeper.account }));
       assert.equal((await finalizeUnwrap(c, o)).amount, 2n * ONE);
     });

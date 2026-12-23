@@ -29,7 +29,7 @@ void describe('CubraVault', async function () {
     void it('rejects a zero token', async function () {
       const [admin] = await connection.viem.getWalletClients();
       await assert.rejects(
-        connection.viem.deployContract('CubraVault', [zeroAddress, admin.account.address, 3n, 3600n]),
+        connection.viem.deployContract('CubraVault', [zeroAddress, admin.account.address, 3n, 3600n, 86_400n]),
         /CubraVaultZeroAddress/,
       );
     });

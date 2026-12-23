@@ -36,13 +36,19 @@ async function deploy(path, args = []) {
 
 const usdc = await deploy('mocks/USDCMock.sol/USDCMock.json');
 const cusdc = await deploy('mocks/CUSDCMock.sol/CUSDCMock.json', [usdc.address]);
-// Vault v2 (Phase 2 rounds) takes (token, admin, minRoundSize, roundWindow); the testnet values are 3 and 1 hour.
+// Vault v2/v3 (Phase 2 rounds) takes (token, admin, minRoundSize, roundWindow[, stuckTimeout]); testnet: 3, 1 h, 24 h.
 // --round-window=<seconds> shortens the window for a local Phase 2 run. Vault v1 takes (token, admin).
 const vaultCtor = art('CubraVault.sol/CubraVault.json').abi.find((x) => x.type === 'constructor');
 const roundWindow = BigInt(process.argv.find((a) => a.startsWith('--round-window='))?.split('=')[1] ?? 3600);
+// Vault v3 adds stuckTimeout (after which an unclosed round's slots can be taken back): 24 h, and above the window.
+const stuckTimeout = BigInt(process.argv.find((a) => a.startsWith('--stuck-timeout='))?.split('=')[1] ?? (roundWindow >= 86400n ? roundWindow + 3600n : 86400n));
 const vault = await deploy(
   'CubraVault.sol/CubraVault.json',
-  vaultCtor?.inputs.length === 4 ? [cusdc.address, admin.address, 3n, roundWindow] : [cusdc.address, admin.address],
+  vaultCtor?.inputs.length === 5
+    ? [cusdc.address, admin.address, 3n, roundWindow, stuckTimeout]
+    : vaultCtor?.inputs.length === 4
+      ? [cusdc.address, admin.address, 3n, roundWindow]
+      : [cusdc.address, admin.address],
 );
 const markets = await deploy('CubraMarkets.sol/CubraMarkets.json', [
   {

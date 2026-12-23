@@ -66,3 +66,28 @@ One line per change to `contracts/contracts/interfaces/*.sol`: date, function, w
   - One addition: errors `CubraVaultBadRoundParams()` (constructor: `minRoundSize` must be 2–40, `roundWindow` at most 30 days), `CubraVaultRoundNotClosable()` and `CubraVaultRoundNotClosed(roundId)`.
   - `CubraMarkets` and `ICubraVault` are unchanged: CubraMarkets' Ignition bytecode is identical to before.
   - Exports are regenerated, including `exports/abi/ICubraVaultRounds.json`.
+- 2026-12-23 (contracts agent, Phase 2 fixes from the challenger's review, PHASE2.md §7 "Contracts"; **breaking** for deploy scripts and positional struct reads): `ICubraVaultRounds` / `CubraVault`. See the interface file for full NatSpec.
+  - **Constructor:** `CubraVault(token, admin, minRoundSize, roundWindow, stuckTimeout)`.
+    - Testnet values are 3, 3600 and 86400.
+    - `stuckTimeout` must be above `roundWindow` and at most 30 days.
+    - The Ignition parameter `stuckTimeout` defaults to 86400.
+  - **One slot per address per round:**
+    - A wallet deposits at most once into a deposit round. A second round deposit from the same wallet into the open round reverts `CubraVaultAlreadyInRound(roundId, account)`, and the whole transfer reverts.
+    - A profile requests at most once per withdrawal round, per mode.
+    - The app should show a clear message and wait for the next round.
+  - **Already-paid check (P2-M-05):** `payOut(round, destination)` reverts `CubraVaultAlreadyPaid(roundId, destination)` the second time. Check `hasBeenPaidOut` first.
+  - **Unwrap id on-chain:** USDC payouts store the wrapper's unwrap request id. `unwrapRequestOf(round, destination) → bytes32` (0 if not paid out, or a cUSDC round).
+    - To finalize from chain state: `cUSDC.unwrapAmount(id)` gives the handle to public-decrypt; then call `cUSDC.finalizeUnwrap(id, cleartext, proof)`.
+    - `cUSDC.unwrapRequester(id) == 0` means it is already finalized.
+  - **Stuck rounds:** once `stuckTimeout()` has passed since a round's first slot and the round is still not closed:
+    - `refundDeposit(round)`: the slot's wallet gets its encrypted amount back as cUSDC. Emits `DepositRefunded(round, wallet)`.
+    - `cancelWithdrawal(round)`: the slot's profile gets its encrypted amount back in its vault balance. Emits `WithdrawalCancelled(round, profile)`.
+    - The slot is zeroed but still counts toward the round's size.
+    - Errors: `CubraVaultNotStuck(roundId)` and `CubraVaultNoSlot(roundId, account)` (no slot, or already taken back).
+  - **New views:** `stuckTimeout()`, `depositSlotOf(round, wallet) → (hasSlot, refunded)`, `withdrawalSlotOf(round, profile) → (hasSlot, cancelled)`, `unwrapRequestOf(round, destination)`.
+  - **Struct change:** `DepositRoundInfo` and `WithdrawalRoundInfo` gain a last field, `refundable`, true when the round is stuck. Named (viem object) reads are unaffected.
+  - **Not in the contracts:** P2-H-01 (claim every round), the signed `/payout` and profile key v2 are app and services work. The challenger's `review/challenge/phase2/linkage.mts` deploys the vault with 4 constructor arguments, so it needs a fifth (`86400n`) to run against this vault.
+- 2026-12-23 (contracts agent, Phase 2 fixes built): the four fixes are implemented exactly as logged above.
+  - **HCU is unchanged** for every existing row, full-round claim and payout included (77.8% and 79.9%). `maxRoundSize()` stays 40.
+  - **New rows:** `refundDeposit` 0.59M HCU (2.9%), `cancelWithdrawal` 0.16M (0.8%).
+  - **Exports are regenerated.** `CubraMarkets` is still byte-identical.

@@ -42,7 +42,7 @@ async function deploy(path: string, args: unknown[]): Promise<Address> {
 }
 const usdcA = await deploy('mocks/USDCMock.sol/USDCMock.json', []);
 const cusdcA = await deploy('mocks/CUSDCMock.sol/CUSDCMock.json', [usdcA]);
-const vaultA = await deploy('CubraVault.sol/CubraVault.json', [cusdcA, admin.address, 3n, 3600n]);
+const vaultA = await deploy('CubraVault.sol/CubraVault.json', [cusdcA, admin.address, 3n, 3600n, 86400n]);
 const marketsA = await deploy('CubraMarkets.sol/CubraMarkets.json', [
   { vault: vaultA, bondToken: usdcA, oracle: relayer.address, admin: admin.address, creatorBond: U(10), challengeBond: U(10), challengeWindow: 86400n, creatorDeadline: 172800n, feeBps: 0 },
 ]);

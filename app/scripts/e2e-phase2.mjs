@@ -118,12 +118,15 @@ try {
     const row12 = claim.locator('.round').filter({ hasText: 'Round #12' });
     await row12.getByText('3 deposits, ready to close').waitFor();
     await row12.getByRole('button', { name: 'Close round' }).click();
-    await row12.getByRole('button', { name: 'Claim', exact: true }).waitFor({ timeout: 20_000 });
+    await row12.getByText('To claim', { exact: true }).waitFor({ timeout: 20_000 });
     await row12.getByText('Your deposit hides among the round’s others.').waitFor();
-    await row12.getByRole('button', { name: 'Claim', exact: true }).click();
+    // P2-H-01: the profile claims every closed round since it was made (here: #12), from one button.
+    await claim.getByText('Your profile claims from every closed round since it was made, not only the ones your wallet used. 1 round to claim.').waitFor();
+    await claim.locator('.claim-all').getByRole('button', { name: 'Claim', exact: true }).click();
     await row12.getByText('Claimed', { exact: true }).waitFor({ timeout: 20_000 });
+    if (await claim.locator('.claim-all').count()) fail('claim-all stayed after claiming');
     await claim.getByText(`${name} claimed from round #12`).waitFor();
-    ok('closed round #12, claimed it as the profile, public line names the profile');
+    ok('closed round #12, claimed every closed round as the profile, public line names the profile');
 
     // 6. Reveal the profile's balance: 1,250 + 37.50.
     await page.locator('.node-p').getByRole('button', { name: 'Reveal' }).click();
@@ -138,10 +141,11 @@ try {
     await wd.getByPlaceholder('0x…').fill('0x5ea1ed0000000000000000000000000000c0b4a7');
     await wd.getByText('This is your connected wallet. People will see it receive from Cubra.').waitFor();
     await wd.getByText('A one-time address', { exact: true }).click();
+    await wd.locator('.opt.on .mono').waitFor();
     const ot = (await wd.locator('.opt.on .mono').innerText()).trim();
     await wd.getByRole('textbox').first().fill('20');
     if (await wd.getByText('Don’t withdraw exactly what you deposited.').count()) fail('exact-amount warning stayed for 20');
-    await wd.getByText(`${name} filed a withdrawal in round #7`).waitFor();
+    await wd.getByText(`${name} filed a withdrawal in round #7`).waitFor({ timeout: 30_000 });
     await wd.getByRole('button', { name: 'Withdraw', exact: true }).click();
     await wd.getByText('Filed. Once the round closes, pay it out below.').waitFor({ timeout: 20_000 });
     ok(`warnings shown; filed 20.00 cUSDC to one-time address ${ot} in round #7`);
@@ -156,11 +160,30 @@ try {
     if (!/^cubra-one-time-[0-9a-f]{6}\.json$/.test(key.suggestedFilename())) fail(`one-time key file ${key.suggestedFilename()}`);
     await pay.getByText('Don’t send from a one-time address straight back to your wallet.').waitFor();
     ok('closed round #7, relayer paid out, one-time key exported');
+    // P2-M-03: gas for the one-time address from the relayer, with the warning not to fund it from the wallet.
+    await row7.getByText('Never send BNB to a one-time address from your wallet', { exact: false }).waitFor();
+    await row7.getByRole('button', { name: 'Get gas' }).click();
+    await row7.getByRole('button', { name: 'Get gas' }).waitFor({ timeout: 20_000 });
+    ok('one-time address: Get gas from the relayer, warning shown');
 
     // 9. The next one-time address is fresh.
     const ot2 = (await wd.locator('.opt.on .mono').innerText()).trim();
     if (ot2 === ot) fail('one-time address was reused');
     ok(`next one-time address is fresh (${ot2})`);
+
+    // 9b. P2-M-01: a second withdrawal to the same typed address gets a warning.
+    const other = '0x00000000000000000000000000000000000beef1';
+    await wd.getByText('Another address', { exact: true }).click();
+    await wd.getByPlaceholder('0x…').fill(other);
+    if (await wd.getByText('You already filed a withdrawal to this address.', { exact: false }).count()) fail('split warning before any split');
+    await wd.getByLabel('Withdraw into a round, amount in cUSDC').fill('5');
+    await wd.getByRole('button', { name: 'Withdraw', exact: true }).click();
+    await wd.getByText('Filed. Once the round closes, pay it out below.').waitFor({ timeout: 20_000 });
+    await wd.getByPlaceholder('0x…').fill('');
+    await wd.getByPlaceholder('0x…').fill(other);
+    await wd.getByText('You already filed a withdrawal to this address.', { exact: false }).waitFor();
+    await wd.getByText('A one-time address', { exact: true }).click();
+    ok('split to one address: warning shown on the second withdrawal');
 
     // 10. Bet as the profile.
     await nav('/market/0?side=yes');

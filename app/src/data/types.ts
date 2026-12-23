@@ -35,6 +35,8 @@ export interface Market {
   outcome: boolean;
   settleDone: number;
   settleTotal: number;
+  /** Optional logo, a file shipped under app/public/markets/ ("/markets/<file>"). Never a third-party URL. */
+  image?: string;
 }
 
 export interface Position {
@@ -181,6 +183,8 @@ export interface RoundInfo {
   closable: boolean;
   /** Withdrawal rounds: false pays cUSDC, true unwraps to USDC at the destination. */
   toUSDC: boolean;
+  /** Stuck: not closed within the stuck timeout of its first slot, so each slot can be taken back. */
+  refundable: boolean;
 }
 
 export interface RoundRules {
@@ -190,6 +194,8 @@ export interface RoundRules {
   max: number | null;
   /** Seconds after the first slot before a round may be closed. */
   window: number;
+  /** Seconds after the first slot after which an unclosed round's slots can be taken back. */
+  stuck: number;
 }
 
 /** Phase 2 reads (docs/PHASE2.md §3). Views only, no logs. */
@@ -204,6 +210,12 @@ export interface RoundReads {
   counts(): Promise<{ deposit: bigint; withdrawal: bigint }>;
   hasClaimedDepositRound(id: bigint, profile: Address): Promise<boolean>;
   hasBeenPaidOut(id: bigint, destination: Address): Promise<boolean>;
+  /** Whether this wallet has a slot in a deposit round, and whether it was refunded (refundDeposit). */
+  depositSlotOf(id: bigint, wallet: Address): Promise<{ has: boolean; back: boolean }>;
+  /** Whether this profile has a slot in a withdrawal round, and whether it was cancelled (cancelWithdrawal). */
+  withdrawalSlotOf(id: bigint, profile: Address): Promise<{ has: boolean; back: boolean }>;
+  /** A USDC payout whose unwrap still waits for its public proof (finalize). */
+  unwrapPending(id: bigint, destination: Address): Promise<boolean>;
   /** Slot handles, for the ACL check: allowed to the vault only, never public. */
   depositSlot(id: bigint, index: number): Promise<{ who: Hex; amount: Hex }>;
   withdrawalSlot(id: bigint, index: number): Promise<{ who: Hex; amount: Hex }>;
@@ -249,4 +261,12 @@ export interface CubraActions {
   closeWithdrawalRound(toUSDC: boolean, on: OnStage): Promise<void>;
   /** The relayer: pay a destination out of a closed withdrawal round (it pays the gas). */
   payOut(round: bigint, destination: Address, on: OnStage): Promise<void>;
+  /** Wallet, after the stuck timeout of a round that never closed: its deposit back as cUSDC. */
+  refundDeposit(round: bigint, on: OnStage): Promise<void>;
+  /** Profile, after the stuck timeout of a round that never closed: its request back into the Cubra balance. */
+  cancelWithdrawal(round: bigint, on: OnStage): Promise<void>;
+  /** The relayer finishes a USDC payout's unwrap (POST /finalize), whoever paid it out. */
+  finishPayout(round: bigint, destination: Address, on: OnStage): Promise<void>;
+  /** The relayer tops up a one-time address's gas (to move what it was paid), never the wallet. */
+  oneTimeGas(round: bigint, destination: Address, on: OnStage): Promise<void>;
 }

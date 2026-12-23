@@ -45,9 +45,10 @@ export type Options = {
   challengeBond?: bigint;
   challengeWindow?: bigint;
   creatorDeadline?: bigint;
-  /** Phase 2 round parameters (defaults: the testnet values, 3 slots and 1 hour). */
+  /** Phase 2 round parameters (defaults: the testnet values, 3 slots, 1 hour, stuck after 24 hours). */
   minRoundSize?: bigint;
   roundWindow?: bigint;
+  stuckTimeout?: bigint;
   /** Deploy CubraVaultHarness (settable round size cap) instead of CubraVault. */
   vaultHarness?: boolean;
 };
@@ -66,7 +67,7 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
 
   const usdc = await viem.deployContract('USDCMock');
   const cusdc = await viem.deployContract('CUSDCMock', [usdc.address]);
-  const roundArgs = [opts.minRoundSize ?? 3n, opts.roundWindow ?? 3600n] as const;
+  const roundArgs = [opts.minRoundSize ?? 3n, opts.roundWindow ?? 3600n, opts.stuckTimeout ?? 86_400n] as const;
   const vault = opts.vaultHarness
     ? ((await viem.deployContract('CubraVaultHarness', [
         cusdc.address,
@@ -349,6 +350,23 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
 
   // ------------------------------------------------------------------ Phase 2 rounds
 
+  /**
+   * `n` more local accounts beyond Hardhat's 20 (one slot per address per round needs 40 for a full round):
+   * impersonated, with gas. They can send transactions; they can't sign, so don't user-decrypt as them.
+   */
+  async function extraWallets(n: number, from = 0) {
+    const out: Wallet[] = [];
+    for (let i = from; i < from + n; i++) {
+      const a = getAddress(
+        `0x${(0xc0b4a0000000000000000000000000000000000n + BigInt(i)).toString(16).padStart(40, '0')}`,
+      );
+      await networkHelpers.impersonateAccount(a);
+      await networkHelpers.setBalance(a, 10n ** 21n);
+      out.push(await viem.getWalletClient(a));
+    }
+    return out;
+  }
+
   /** The round-deposit hook data: the profile address encrypted for (contract = vault, user = cUSDC). */
   async function roundData(profile: Address): Promise<Hex> {
     const enc = await fhevm.helpers.encryptAddress({
@@ -492,6 +510,7 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     decrypt64,
     vaultBalance,
     roundData,
+    extraWallets,
     depositToRound,
     withdrawalInputs,
     requestWithdrawal,

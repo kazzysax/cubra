@@ -120,36 +120,66 @@ Phase 2 hides *that* you bet: the wallet only shields and deposits into a **depo
 **profile** bets, claims and withdraws through **withdrawal rounds** to one-time addresses. In the app it stays off
 behind `VITE_PHASE2` until the reveal. The services pieces:
 
-- **`lib/profile.ts`** (pure viem, so the app can import it or copy it byte for byte). It holds the exact
-  `PROFILE_MESSAGE`, plus:
-  - `profileKeyFromSignature(sig)`: keccak256 of the EIP-191 signature. It rejects 0 and keys ≥ n.
+- **`lib/profile.ts`** (pure viem, so the app can import it or copy it byte for byte). **Profile key v2**
+  (docs/PHASE2.md §7, P2-H-03):
+  - `openProfileTypedData(chainId, vault)`: the EIP-712 typed data the wallet signs. Domain
+    `{name: "Cubra", version: "2", chainId, verifyingContract: vault}`, type `OpenProfile(string purpose,string warning)`,
+    and the exact §7 message.
+  - `profileKeyFromSignature(sig, {wallet, chainId, vault})`: accepts the 65-byte and the 64-byte (EIP-2098) forms,
+    normalizes to low-s and ignores v, so every form gives one key. The signature must recover to the wallet by
+    ECDSA. Then `key = keccak256(r ‖ s)`, rejecting 0 and keys ≥ n.
+  - `checkWalletCanOpenProfile(client, wallet)`: refuses wallets with code (ERC-1271 / ERC-6492 smart wallets) except
+    an EIP-7702 delegation (`0xef0100…`).
+  - `openProfile(wallet, {chainId, vault, client})`: does the check, signs twice and reports `deterministic`.
   - `profileAccount(key)`: the local viem account, also the Zama SDK signer.
-  - `openProfile(wallet)`: signs twice and reports `deterministic`.
-  - `profileName(address)`: e.g. `silentfox-3f2`, from the v1 word lists.
+  - `profileName(address)`: e.g. `silentfox-3f2`. The 64×64 word lists are unchanged; the app copies them (P2-L-02).
   - `withdrawalKey(profileKey, i)`: keccak256(key ‖ "withdraw" ‖ uint256 i), with `withdrawalAccount`.
 
-  The message, the word lists and the encodings are protocol. They are versioned v1 and must never be edited in place.
-- **`relayer/`**: `POST /gas` (top-ups in random-order batches, per-address and daily caps), `POST /payout`
-  (`payOut`, then the public decryption and `finalizeUnwrap` for USDC rounds) and round closing. It keeps no IP or
-  request logs and sets no cookies: see [`relayer/README.md`](relayer/README.md). `npm run relayer`; dev:stack
-  starts it on 8590.
-- **`lib/rounds.ts`**: round state from views only (`currentDepositRound`, `depositRound`, `withdrawalRound`, ...),
-  and `closeClosableRounds`. The **keeper** calls it first in every pass (`--no-rounds` to turn it off). A Phase 1
-  vault is detected from its bytecode and skipped.
+  The typed data, the normalization, the word lists and the encodings are protocol: never edit them in place.
+- **`lib/relayerProtocol.ts`** (pure viem, the app copies it too): the proof-of-work scheme (`solvePow`,
+  `checkPow`) and the signed-payout typed data (`payoutTypedData`, `Payout(uint256 round,address destination)`).
+- **`relayer/`** (P2-M-04, P2-M-05, P2-L-04):
+  - `GET /pow` issues a one-time challenge.
+  - `POST /gas` needs a proof of work and a closed round, and is capped per round. Top-ups go out in random-order
+    batches, under per-address and daily caps.
+  - `POST /payout` is cheap with the destination's EIP-712 signature, and heavier and rate-limited without it.
+  - `POST /finalize` finishes a USDC unwrap from chain state (`unwrapRequestOf`), whoever paid out. The tick also
+    scans `PaidOut`.
+  - Rounds close only on the tick, under the close policy, never for a payout.
+
+  It keeps no IP or request logs and sets no cookies: see [`relayer/README.md`](relayer/README.md). Run it with
+  `npm run relayer`; dev:stack starts it on 8590.
+- **`lib/rounds.ts`**: round state from views only (`currentDepositRound`, `depositRound`, `withdrawalRound`, with
+  `refundable` for stuck rounds). `closeClosableRounds` closes under `closePolicy`: local at once; testnet at 8 slots
+  or 6 h; overridable with `CUBRA_ROUND_TARGET_SIZE` and `CUBRA_ROUND_MAX_WAIT_SECONDS`. The **keeper** calls it
+  first in every pass (`--no-rounds` to turn it off). A Phase 1 vault is detected from its bytecode and skipped.
 - **`npm run e2e:phase2`**: the whole flow through the Zama SDK.
-  - 5 wallets shield and deposit for 6 profiles: one wallet funds two, one profile is funded by two, and one deposit
-    reuses another's data. A 7th profile matches nothing.
-  - The relayer tops the profiles up and the keeper closes the round. Each profile claims exactly its total, and
-    every first claim has the same shape.
-  - The profiles bet. The keeper settles and claims for them, and balances match a BigInt reference.
-  - Withdrawals go into a cUSDC round and a USDC round, to one-time addresses. The relayer pays them out. Over-balance,
-    wrong-destination and repeat payouts move 0.
-  - Then it scans every transaction and event of the run. No transaction and no event may name a wallet and a
-    profile it funded, or a profile and its withdrawal address. A self-test proves the scan catches a real link.
-  - Every slot handle must be the vault's only. The only public decryptions may be the USDC payout amounts.
+  - **Keys:** profile key v2 checks (forms, wrong wallet, smart wallet, 7702, bound to the vault).
+  - **Deposits:** 5 wallets shield and deposit into round 0, one slot each; a second deposit by the same wallet
+    reverts. In round 1, W1 funds a second profile, P2 is funded by two wallets, and a deposit reuses another's
+    data. A 7th profile matches nothing.
+  - **Gas and claims:** the relayer tops the profiles up with proof of work, and refuses missing, reused or foreign
+    work. The keeper closes both rounds. Every profile claims both rounds, and every first claim has the same shape.
+  - **Bets:** the profiles bet. The keeper settles and claims for them, and balances match a BigInt reference.
+  - **Withdrawals and payouts:**
+    - Withdrawals go into a cUSDC round and a USDC round, one slot per profile.
+    - The relayer pays the one-time addresses, signed by their keys. A bad signature, the light work without a
+      signature, and no work at all are refused.
+    - Two USDC payouts are made by a third party, then finished by `/finalize` and by the relayer's `PaidOut` scan.
+    - Over-balance and wrong-destination payouts move 0. A repeat payout is refused and reverts `CubraVaultAlreadyPaid`.
+  - **Stuck rounds:** a 1-slot deposit round and a 1-slot withdrawal round pass `stuckTimeout`; `refundDeposit` and
+    `cancelWithdrawal` give the money back once.
+  - **Link scan:** it scans every transaction and event of the run. No transaction or event may name a wallet and a
+    profile it funded, or a profile and its withdrawal address.
+  - **Request check:** every RPC request the app side sent (wallets, profiles, one-time addresses, their SDKs, through
+    a recording proxy) must not name both ends of a pair (P2-H-02).
+  - **Self-tests:** they prove that both the link scan and the request check catch a real link.
+  - **ACL:** every slot handle must be the vault's only. The only public decryptions may be the USDC payout amounts.
 
   `npm run e2e:all` runs Phase 1 and Phase 2.
-- **verify:acl** adds the rounds: each round's size, and every slot handle held by the vault only, never public.
+- **verify:acl** adds the rounds: each round's size and state (stuck rounds included), and every slot handle held by
+  the vault only, never public. Grants in `DepositRefunded` / `WithdrawalCancelled` transactions are accepted for the
+  account they name.
 
 ## Public ACL check (verifiability, SPEC §6)
 

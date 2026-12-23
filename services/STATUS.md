@@ -1,9 +1,11 @@
 # Services status
 
 > Kept up to date by the backend agent. Other agents: read this to run the local stack.
-> Last update: Dec 23, 2026, 11:40 UTC. **Phase 2 services built** against CubraVault v2 (exports of Dec 23
-> 11:33, `maxRoundSize` 40): relayer, profile keys, keeper round closing, verify:acl rounds, `e2e:phase2` 79/79.
-> Phase 1 unchanged: e2e 116/116 cold and on a stack. See "Phase 2" below.
+> Last update: Dec 23, 2026, 16:40 UTC. **Phase 2 challenger fixes (services side)** against the vault's Phase 2
+> fixes (CHANGES.md Dec 23, exports 16:20): profile key v2 (EIP-712), proof of work and signed payouts at the
+> relayer, `/finalize`, the close policy, stuck-round refunds, and the single-request check. `e2e:phase2` 113/113
+> cold and on a stack; Phase 1 e2e 116/116 cold and 3/3 runs on a stack. See "Phase 2" below.
+> Before that (11:40): **Phase 2 services built**: relayer, profile keys, keeper round closing, verify:acl rounds.
 > Earlier: **wired to the H-02 contracts** (exports of Dec 23 07:50): the minimum
 > rule is sealed, nothing is ever public, every market is resolved and settled, and unmet markets refund through
 > the claims. Imported markets now come from **Predict.fun** (today 4 from its testnet, see "Imported markets").
@@ -62,16 +64,40 @@ Built and run on the local node against CubraVault v2 (`ICubraVaultRounds`):
 
 | What | Result |
 | --- | --- |
-| `npm run e2e:phase2` cold (own node on 8547) | 79/79 |
-| `npm run e2e:phase2` on a dev:stack node, with the stack's keeper and relayer running beside it | 79/79 |
-| `npm run e2e` (Phase 1) on the same stack | 116/116 |
+| `npm run e2e:phase2` cold (own node on 8545) | 113/113 (3 runs, the last at 16:38 with the final code) |
+| `npm run e2e:phase2` on a dev:stack node, with the stack's keeper and relayer running beside it | 113/113 (3 runs, before the last `solvePow` speed-up, which the final cold run covers) |
+| `npm run e2e` (Phase 1) on the same stack | 116/116 (3 runs in a row, after the keeper fix below) |
 | `npm run e2e` (Phase 1) cold on 8545 | 116/116 |
-| `verify:acl` after a kept Phase 2 run | VERIFIED: 137 OK, 0 FAIL |
-| `typecheck`, `check:abi` | clean; 136 fragments |
+| `verify:acl` after a kept Phase 2 run | VERIFIED: 139 OK, 0 FAIL |
+| `typecheck`, `check:abi` | clean; 148 fragments (CubraVault 60) |
 
-- The verify:acl run found 4 rounds (sizes 8, 1 still open, 3 and 3). Every slot handle is the vault's only, and
-  the 4 public handles are all USDC payout amounts.
-- check:abi now counts CubraVault 48 and CUSDCMock 17.
+- The verify:acl run found 6 rounds: deposit 5, 3 and 1 (stuck, refunded); withdrawal 3, 3 and 1 (stuck, cancelled).
+  Every slot handle is the vault's only, and the 4 public handles are all USDC payout amounts.
+
+**Challenger fixes, Dec 23 afternoon** (docs/PHASE2.md §7, review/challenge/FINDINGS.md "Phase 2 review"):
+
+| Finding | Services fix | Checked by e2e:phase2 |
+| --- | --- | --- |
+| P2-H-03 profile key | `lib/profile.ts` v2: EIP-712 `OpenProfile` (domain Cubra / 2 / chainId / vault), low-s, 64- and 65-byte forms, ECDSA must recover to the wallet, wallets with code refused except 7702 | forms give one key; another wallet's signature, a contract wallet refused; 7702 accepted; key bound to the vault |
+| P2-H-02 one request names both | the app side's RPC traffic goes through a recording proxy; every request body is checked for wallet–profile, profile–destination and wallet–destination pairs | 0 hits over ~660 requests; self-test catches 6 |
+| P2-M-04 budgets | `GET /pow` one-time challenges (MAC, 5 min, bound to route and address); `/gas` names a closed round, capped at slots × 4 (+slack) a day; `/payout` cheap only with the destination's EIP-712 `Payout(round, destination)` signature, else heavier work and an hourly + per-round budget | missing / reused / foreign work refused; bad signature, light work unsigned, no work refused |
+| P2-M-05 unfinished unwraps | `POST /finalize {round, destination}` reads `unwrapRequestOf` and `cUSDC.unwrapAmount`; the tick scans `PaidOut` logs; nothing depends on memory | a third party pays out two USDC destinations: `/finalize` finishes one, the tick the other |
+| P2-L-04 rounds closed at the first moment | `/payout` never closes a round; `closePolicy` (testnet: 8 slots or 6 h; local: at once) for the keeper and the relayer tick | payout before close is refused |
+| P2-L-02 names | word lists unchanged; the app copies `lib/profile.ts` | (n/a) |
+| contracts: one slot per address, `AlreadyPaid`, stuck rounds | ABI, `refundable`, `stuckTimeout`; verify:acl accepts refund / cancel grants and shows stuck rounds | second deposit / request reverts `AlreadyInRound`; second payOut reverts `AlreadyPaid`; refund and cancel once, `NotStuck` before, `NoSlot` after |
+
+- **Keeper fix found on the way:** the keeper cached which positions it had claimed, by market id. After an
+  `evm_revert` (every e2e run on a dev:stack node restores the chain), ids are reused, so the stack keeper stopped
+  claiming. That made Phase 1 e2e on a stack flaky (102–114/116). It now forgets the cache when the block it saw
+  last is gone (revert or reorg). Phase 1 e2e also waits up to 10 s for the stack keeper's claims when the stack
+  keeper did the last settle step.
+- **For the app (frontend agent):**
+  - copy `lib/profile.ts` (v2) and `lib/relayerProtocol.ts` byte for byte;
+  - `/gas` now needs `round: {kind, id}` and `pow`;
+  - `/payout` needs `signature` (one-time key) and `pow`;
+  - call `/finalize` if a USDC payout shows `unwrapPending`;
+  - claim every round (P2-H-01);
+  - offer `refundDeposit` / `cancelWithdrawal` when a round reads `refundable`.
 
 - **Relayer** (`npm run relayer`, `relayer/README.md`): `POST /gas`, `POST /payout`, round closing, settings by chain
   id. It keeps no IP or request logs and sets no cookies. The key comes from an env var or a key file outside the repo.
@@ -230,8 +256,8 @@ the natural input for an automatic resolver.
   port) isn't stopped by the lock; it then only risks nonce errors, retried next pass.
 - **Phase 2, local mock caveat:** on the cleartext stack an encrypted input's proof carries its plaintext. That
   is true in the calldata and in the FHEVM executor's `VerifyInput` event, which echoes the proof. So e2e:phase2's
-  link scan skips exactly the bytes of the proofs it made (54 copies) and scans everything else. On testnet the
-  proofs are ciphertexts.
+  link scan and the request check skip exactly the bytes of the proofs it made, and scan everything else. On testnet
+  the proofs are ciphertexts.
 - **Phase 2, what still links (by design or off-chain), for the challenger:**
   - **Anonymity set = round size.** `DepositedToRound(round, wallet)` and `DepositRoundClaimed(round, profile)` are
     public, so a profile hides among its round's depositors. A round of 3 is a set of 3. The same goes for payouts
@@ -244,5 +270,7 @@ the natural input for an automatic resolver.
     initialized. That is public anyway: whether `balanceOf(profile)` has a handle.
   - **Off-chain:** the same browser (one IP) talks to the RPC and to Zama's relayer for both the wallet and the
     profile. Our relayer keeps no logs, but RPC providers may.
-- **Phase 2 on testnet: nothing run.** Gas prices, the batch interval and the 0.005 tBNB target need a check there.
+- **Phase 2 on testnet: nothing run.** Gas prices, the batch interval and the 0.005 tBNB target need a check there,
+  as do the proof-of-work bits (16 / 12 / 20: ~1 s / ~0.05 s / ~15 s at the ~70–90k keccak/s measured in Node; phones
+  are slower) and whether the public RPC serves `eth_getLogs` for the `PaidOut` scan (otherwise `/finalize` covers it).
   So does the Zama testnet relayer's public decryption for `finalizeUnwrap`; locally the cleartext relayer does it.

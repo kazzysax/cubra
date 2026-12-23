@@ -32,7 +32,7 @@
 import type { Address, Hex, PublicClient } from 'viem';
 import { MarketKind, MarketState, marketsAbi, stateName } from '../lib/abi.ts';
 import { bettorCount, bettorsOf } from '../lib/bets.ts';
-import { closeClosableRounds, roundLabel } from '../lib/rounds.ts';
+import { closeClosableRounds, roundLabel, type ClosePolicy } from '../lib/rounds.ts';
 import { chainNow, reason, send, type Logger, type Sender } from '../lib/tx.ts';
 
 export interface MarketRow {
@@ -58,6 +58,8 @@ export interface KeeperOptions {
   /** Phase 2: the vault, to close its closable deposit and withdrawal rounds (anyone may). Skipped for a Phase 1
    * vault (no rounds) or when unset. At most 3 closes per pass, counted in the budget. */
   vault?: Address;
+  /** When to close a closable round (lib/rounds.ts closePolicy: target size or max wait). Default: at once. */
+  closePolicy?: ClosePolicy;
 }
 
 export interface PassResult {
@@ -88,7 +90,27 @@ export class Keeper {
   private lastDeferred = 0;
   private claimedDone = new Set<bigint>(); // settled or voided markets whose every position is claimed
   private claimed = new Set<string>(); // `${id}:${account}` known claimed
+  private head?: { number: bigint; hash: Hex }; // last block seen, to notice the chain going back
   constructor(private o: KeeperOptions) {}
+
+  /**
+   * The claim caches hold market ids, which a chain that goes back (a local evm_revert after an e2e run on the
+   * dev:stack node, or a reorg) reuses for other markets: forget them when the block we saw last is gone.
+   */
+  private async checkHead() {
+    const latest = await this.publicClient.getBlock({ blockTag: 'latest' });
+    const prev = this.head;
+    this.head = { number: latest.number, hash: latest.hash };
+    if (!prev) return;
+    const same =
+      latest.number === prev.number
+        ? latest.hash === prev.hash
+        : latest.number > prev.number && (await this.publicClient.getBlock({ blockNumber: prev.number }).catch(() => undefined))?.hash === prev.hash;
+    if (same) return;
+    if (this.claimed.size || this.claimedDone.size) this.o.log.info('the chain went back (revert or reorg): forgetting which positions were claimed');
+    this.claimed.clear();
+    this.claimedDone.clear();
+  }
 
 
 
@@ -193,6 +215,7 @@ export class Keeper {
 
   async pass(): Promise<PassResult> {
     const r: PassResult = { markets: 0, actions: [], errors: [], deferred: 0, roundsClosed: [] };
+    await this.checkHead();
     await this.refreshSettleSteps();
     const rows = await this.listMarkets();
     r.markets = rows.length;
@@ -215,10 +238,10 @@ export class Keeper {
     return r;
   }
 
-  /** Phase 2: close every closable round (deposit, cUSDC and USDC withdrawal), first, within the budget. */
+  /** Phase 2: close the closable rounds (deposit, cUSDC and USDC withdrawal) the close policy allows, first, within the budget. */
   private async closeRounds(r: PassResult, b: Budget) {
     try {
-      const res = await closeClosableRounds(this.o.sender, this.o.vault!, this.o.log, Math.min(3, b.tx));
+      const res = await closeClosableRounds(this.o.sender, this.o.vault!, this.o.log, Math.min(3, b.tx), this.o.closePolicy);
       b.tx -= res.closed.length;
       for (const c of res.closed) r.roundsClosed.push({ round: roundLabel(c.round), slots: c.round.slots, tx: c.tx });
       for (const e of res.errors) this.fail(r, e.round.id, `close ${roundLabel(e.round)}`, new Error(e.reason));

@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { categoryIcon } from '../components/icons';
+import { MarketLogo } from '../components/MarketLogo';
 import { Identicon } from '../components/Identicon';
 import { WhoTag } from '../components/Sealed';
 import { Empty, ErrorState, NotDeployed } from '../components/States';
@@ -152,9 +152,7 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
 
   return (
     <article className={focus ? 'rs-row focus' : 'rs-row'}>
-      <span className="cat">
-        <Icon name={categoryIcon(m.category)} />
-      </span>
+      <MarketLogo m={m} size={40} />
       <div className="rs-b">
         <Link className="q" to={`/market/${m.id}`}>
           {m.question}

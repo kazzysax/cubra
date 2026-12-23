@@ -7,21 +7,22 @@
  */
 import { MemoryStorage, ZamaSDK } from '@zama-fhe/sdk';
 import { createConfig } from '@zama-fhe/sdk/viem';
-import { createPublicClient, createWalletClient, http, parseEther, parseEventLogs, type Abi, type Address, type Hex } from 'viem';
+import { createWalletClient, parseEther, parseEventLogs, type Abi, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { bscTestnet, hardhat } from 'viem/chains';
-import { ADDRESSES, BSC_RPC, LOCAL_RPC, MODE } from '../config/mode';
+import { ADDRESSES, MODE } from '../config/mode';
 import { runtimeAbi } from '../lib/abi';
 import { contractErrorName } from '../lib/errors';
 import { ALREADY_PAID, MARKET_OPENING, type Clear, type CubraActions, type OnStage } from '../data/types';
-import { chainReads } from './reads';
-import { requestGas } from './relayer';
-import { roundsAbi } from './rounds';
+import { roundsAbi } from '../lib/roundsAbi';
+import { chainReads, routeAccountReads } from './reads';
+import { requestGas, type RoundRef } from './relayer';
+import { chainRoundReads } from './rounds';
+import { profileChainDef, profileClient, profileTransport } from './profileRpc';
 import { fheTarget, zamaCommon } from './zama';
 
 export type ProfileActions = Pick<
   CubraActions,
-  'bet' | 'claim' | 'decrypt' | 'resetPrivate' | 'claimDepositRound' | 'requestWithdrawal' | 'closeWithdrawalRound'
+  'bet' | 'claim' | 'decrypt' | 'resetPrivate' | 'claimDepositRound' | 'requestWithdrawal' | 'closeWithdrawalRound' | 'cancelWithdrawal'
 >;
 
 /** Below this the profile asks the relayer for gas before it sends. */
@@ -36,11 +37,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function profileChain(key: Hex): { actions: ProfileActions; dispose: () => void } {
   const account = privateKeyToAccount(key);
-  const rpc = MODE === 'testnet' ? BSC_RPC : LOCAL_RPC;
-  const chain = MODE === 'testnet' ? bscTestnet : hardhat;
-  const transport = http(rpc);
-  const publicClient = createPublicClient({ chain, transport });
-  const walletClient = createWalletClient({ account, chain, transport });
+  // P2-H-02: the profile's own client: its own RPC host, no batching, never shared with the wallet's.
+  const chain = profileChainDef;
+  const publicClient = profileClient();
+  const walletClient = createWalletClient({ account, chain, transport: profileTransport() });
   const fhe = fheTarget();
   const sdk = new ZamaSDK(
     createConfig({
@@ -53,15 +53,21 @@ export function profileChain(key: Hex): { actions: ProfileActions; dispose: () =
     }),
   );
   const me = account.address;
+  // Every read that names this profile goes through its own client (positions, payouts, balances, ACL checks).
+  routeAccountReads((a) => (a.toLowerCase() === me.toLowerCase() ? (req) => publicClient.readContract(req as never) : undefined));
   const markets = () => need(ADDRESSES.markets, 'markets');
   const vault = () => need(ADDRESSES.vault, 'vault');
   const M = runtimeAbi.markets as Abi;
 
-  /** Ask the relayer for gas when the profile is low, and wait for it to land (it batches top-ups). */
-  async function gas(on: OnStage) {
+  /**
+   * Ask the relayer for gas when the profile is low, and wait for it to land (it batches top-ups). The request names
+   * a closed deposit round this profile claims from (public once it claims): the one being claimed, else the latest
+   * closed one.
+   */
+  async function gas(on: OnStage, round?: RoundRef) {
     if ((await publicClient.getBalance({ address: me })) >= MIN_GAS) return;
     on('gas');
-    await requestGas(me);
+    await requestGas(me, round ?? (await lastClosedDepositRound()));
     const end = Date.now() + 8 * 60_000;
     while (Date.now() < end) {
       await sleep(3000);
@@ -70,8 +76,14 @@ export function profileChain(key: Hex): { actions: ProfileActions; dispose: () =
     throw new Error('The relayer hasn’t topped up your profile’s gas yet. Nothing was sent; try again in a few minutes.');
   }
 
-  async function send(on: OnStage, req: { address: Address; abi: Abi; functionName: string; args: readonly unknown[] }) {
-    await gas(on);
+  async function lastClosedDepositRound(): Promise<RoundRef> {
+    const { deposit } = await chainRoundReads.counts();
+    for (let id = deposit - 1n; id >= 0n && id >= deposit - 5n; id--) if ((await chainRoundReads.depositRound(id)).closed) return { kind: 'deposit', id };
+    throw new Error('Your profile needs gas, and the relayer sends it once a deposit round has closed. Try again after the next round closes.');
+  }
+
+  async function send(on: OnStage, req: { address: Address; abi: Abi; functionName: string; args: readonly unknown[] }, round?: RoundRef) {
+    await gas(on, round);
     on('signing');
     const hash = await walletClient.writeContract({ ...req, account, chain } as never);
     on('confirming', { txHash: hash });
@@ -142,7 +154,7 @@ export function profileChain(key: Hex): { actions: ProfileActions; dispose: () =
       await sdk.permits.clear();
     },
     async claimDepositRound(round, on) {
-      await send(on, { address: vault(), abi: roundsAbi as Abi, functionName: 'claimDepositRound', args: [round] });
+      await send(on, { address: vault(), abi: roundsAbi as Abi, functionName: 'claimDepositRound', args: [round] }, { kind: 'deposit', id: round });
       on('done');
     },
     async requestWithdrawal(amount, destination, toUSDC, on) {
@@ -167,10 +179,20 @@ export function profileChain(key: Hex): { actions: ProfileActions; dispose: () =
       if (!ev[0]) throw new Error('Filed, but the round number wasn’t in the receipt. Refresh to see it.');
       return ev[0].args.round;
     },
+    async cancelWithdrawal(round, on) {
+      await send(on, { address: vault(), abi: roundsAbi as Abi, functionName: 'cancelWithdrawal', args: [round] });
+      on('done');
+    },
     async closeWithdrawalRound(toUSDC, on) {
       await send(on, { address: vault(), abi: roundsAbi as Abi, functionName: 'closeWithdrawalRound', args: [toUSDC] });
       on('done');
     },
   };
-  return { actions, dispose: () => sdk.dispose() };
+  return {
+    actions,
+    dispose: () => {
+      routeAccountReads(undefined);
+      sdk.dispose();
+    },
+  };
 }

@@ -15,14 +15,35 @@
 // - every round slot handle is allowed to the vault only and is never publicly decryptable;
 // - claims do the same work (same events, same shape) whether or not they match; copying someone's deposit
 //   data credits their profile with your money; someone else's encrypted input can't be reused (bound to the user);
-// - the only public decryptions are the USDC payout amounts the wrapper itself makes public.
+// - the only public decryptions are the USDC payout amounts the wrapper itself makes public;
+// - no single RPC request the app side sends (wallets, profiles, one-time addresses, their Zama SDKs) names both a
+//   wallet and its profile, a profile and its withdrawal address, or a wallet and a withdrawal address (P2-H-02):
+//   their traffic goes through a recording proxy and every request body is checked;
+// - profile key v2 (EIP-712, low-s, 64/65-byte forms, smart wallets refused), proof of work and signed payouts at
+//   the relayer, /finalize after a third-party payOut, one slot per wallet / profile per round, and the stuck-round
+//   refunds (refundDeposit, cancelWithdrawal).
 //
 // Local caveat: on the cleartext stack an "encrypted" input's proof carries its plaintext (it is a mock; on
 // testnet it is a real ciphertext), both in the calldata and in the FHEVM executor's VerifyInput event, which
 // echoes the proof. The link scan therefore skips exactly the bytes of the input proofs this run made, and says
 // how many copies it skipped; everything else (senders, recipients, other calldata, every other event) is scanned.
 import type { ChildProcess } from 'node:child_process';
-import { encodeAbiParameters, parseEventLogs, toEventSelector, type Account, type Address, type Hex, type PublicClient } from 'viem';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import {
+  encodeAbiParameters,
+  parseEventLogs,
+  parseSignature,
+  serializeCompactSignature,
+  serializeSignature,
+  signatureToCompactSignature,
+  toEventSelector,
+  type Account,
+  type Address,
+  type Hex,
+  type PublicClient,
+} from 'viem';
+import type { PrivateKeyAccount } from 'viem/accounts';
 import type { ZamaSDK } from '@zama-fhe/sdk';
 import { aclAbi, cTokenAbi, erc20Abi, MarketState, marketsAbi, vaultAbi } from '../lib/abi.ts';
 import {
@@ -36,7 +57,17 @@ import {
   walletClientFor,
   type Addresses,
 } from '../lib/network.ts';
-import { PROFILE_MESSAGE, profileAccount, profileKeyFromSignature, profileName, withdrawalAccount } from '../lib/profile.ts';
+import {
+  SECP256K1_N,
+  checkWalletCanOpenProfile,
+  openProfile,
+  openProfileTypedData,
+  profileAccount,
+  profileKeyFromSignature,
+  profileName,
+  withdrawalAccount,
+} from '../lib/profile.ts';
+import { payoutTypedData, solvePow, type PowChallenge, type PowRoute } from '../lib/relayerProtocol.ts';
 import { depositRound, withdrawalRound } from '../lib/rounds.ts';
 import { chainNow, makeLogger, reason, send, sleep, type Sender } from '../lib/tx.ts';
 import { Keeper } from '../keeper/core.ts';
@@ -73,9 +104,38 @@ interface Actor {
   sdk: ZamaSDK;
   key?: Hex;
 }
-async function actorOf(publicClient: PublicClient, name: string, account: Account, key?: Hex): Promise<Actor> {
-  const walletClient = walletClientFor(net, account);
-  return { name, account, s: { publicClient, walletClient, account }, sdk: await sdkFor(net, publicClient, walletClient), key };
+// The app side's RPC traffic (wallets, profiles, one-time addresses and their SDKs) goes through a recording proxy
+// (appNet), so the run can check every request body (P2-H-02). The harness, the keeper and the relayer talk to the
+// node directly.
+let appNet = net;
+let appPc: PublicClient | undefined;
+async function actorOf(_publicClient: PublicClient, name: string, account: Account, key?: Hex): Promise<Actor> {
+  const publicClient = (appPc ??= publicClientFor(appNet));
+  const walletClient = walletClientFor(appNet, account);
+  return { name, account, s: { publicClient, walletClient, account }, sdk: await sdkFor(appNet, publicClient, walletClient), key };
+}
+
+/** A JSON-RPC proxy in front of `target` that keeps every request body (memory only, for the P2-H-02 check). */
+async function recordingProxy(target: string) {
+  const bodies: string[] = [];
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', async () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      bodies.push(body);
+      try {
+        const r = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+        res.writeHead(r.status, { 'content-type': 'application/json' });
+        res.end(await r.text());
+      } catch {
+        res.writeHead(502);
+        res.end();
+      }
+    });
+  });
+  const port = await new Promise<number>((ok) => server.listen(0, '127.0.0.1', () => ok((server.address() as AddressInfo).port)));
+  return { url: `http://127.0.0.1:${port}`, bodies, close: () => new Promise((ok) => server.close(ok)) };
 }
 
 const multiplier = (total: bigint, winning: bigint, feeBps: bigint) => ((total - ((total - winning) * feeBps) / 10_000n) << F) / winning;
@@ -100,6 +160,9 @@ async function main() {
   const snapshot = node || keep ? undefined : ((await rpc(net.rpcUrl, 'evm_snapshot', [])) as string);
   if (snapshot) log.info(`reusing the dev:stack node on ${net.rpcUrl}; its state will be restored after the run`);
   const cleanup: (() => Promise<unknown> | unknown)[] = [];
+  const proxy = await recordingProxy(net.rpcUrl);
+  appNet = { ...net, rpcUrl: proxy.url };
+  cleanup.push(() => proxy.close());
 
   try {
     const pc = publicClientFor(net);
@@ -138,8 +201,11 @@ async function main() {
     const relayerA = localAccount(LOCAL_ROLES.e2eKeepers[1]);
     const wallets = await Promise.all(LOCAL_ROLES.p2Wallets.map((i, k) => actorOf(pc, `W${k + 1}`, localAccount(i))));
     const outsiderW = localAccount(LOCAL_ROLES.outsider);
-    // Profiles: P1..P5 opened by W1..W5, P6 by the outsider's wallet (funded by W5), P7 by the newcomer (funded by nobody).
-    const sigKey = async (w: Account) => profileKeyFromSignature(await (w as any).signMessage({ message: PROFILE_MESSAGE }));
+    // Profiles (key v2: EIP-712 OpenProfile for this chain and vault): P1..P5 opened by W1..W5, P6 by the outsider's
+    // wallet (funded by W5), P7 by the newcomer (funded by nobody).
+    const typed = openProfileTypedData(31337, addrs.vault);
+    const signOpen = (w: Account) => (w as PrivateKeyAccount).signTypedData(typed);
+    const sigKey = async (w: Account) => profileKeyFromSignature(await signOpen(w), { wallet: w.address, chainId: 31337, vault: addrs.vault });
     const profKeys = [...(await Promise.all(wallets.map((w) => sigKey(w.account)))), await sigKey(outsiderW), await sigKey(localAccount(LOCAL_ROLES.newcomer))];
     const profiles = await Promise.all(profKeys.map((k, i) => actorOf(pc, `P${i + 1}`, profileAccount(k), k)));
     {
@@ -149,8 +215,22 @@ async function main() {
     }
     const G0 = 'profiles';
     {
-      const sig2 = await (wallets[0].account as any).signMessage({ message: PROFILE_MESSAGE });
-      check(G0, 'signing again recovers the same profile (deterministic wallet)', profileKeyFromSignature(sig2) === profKeys[0]);
+      const w1 = wallets[0].account as PrivateKeyAccount;
+      const ctx = { wallet: w1.address, chainId: 31337, vault: addrs.vault };
+      const opened = await openProfile({ address: w1.address, signTypedData: (td) => w1.signTypedData(td) }, { chainId: 31337, vault: addrs.vault, client: pc });
+      check(G0, 'openProfile signs twice and recovers the same profile (deterministic wallet)', opened.deterministic && opened.key === profKeys[0], opened.name);
+      const sig = parseSignature(await signOpen(w1));
+      const compact = serializeCompactSignature(signatureToCompactSignature(sig));
+      const highS = serializeSignature({ r: sig.r, s: `0x${(SECP256K1_N - BigInt(sig.s)).toString(16).padStart(64, '0')}`, yParity: sig.yParity === 1 ? 0 : 1 });
+      const [kCompact, kHigh] = await Promise.all([profileKeyFromSignature(compact, ctx), profileKeyFromSignature(highS, ctx)]);
+      check(G0, 'the 64-byte (EIP-2098) and the high-s forms give the same key (low-s, v ignored)', kCompact === profKeys[0] && kHigh === profKeys[0]);
+      const refused = async (f: () => Promise<unknown>) => f().then(() => false, (e) => e?.name === 'ProfileSignatureError');
+      check(G0, "a signature by another wallet is refused (ECDSA must recover to the wallet)", await refused(() => profileKeyFromSignature(compact, { ...ctx, wallet: wallets[1].account.address })));
+      check(G0, 'a wallet with code (smart wallet) is refused', await refused(() => checkWalletCanOpenProfile(pc, addrs.vault)));
+      const delegated = { getCode: async () => `0xef0100${addrs.vault.slice(2)}` as Hex };
+      check(G0, 'an EIP-7702 delegated account is accepted', !(await refused(() => checkWalletCanOpenProfile(delegated, w1.address))));
+      const otherVault = await profileKeyFromSignature(await w1.signTypedData(openProfileTypedData(31337, addrs.markets)), { ...ctx, vault: addrs.markets });
+      check(G0, 'the key is bound to this vault (another verifyingContract gives another profile)', otherVault !== profKeys[0]);
       const bal = await Promise.all(profiles.map((p) => pc.getBalance({ address: p.account.address })));
       check(
         G0,
@@ -187,12 +267,22 @@ async function main() {
       return { status: r.status, body: (await r.json()) as any, cookie: r.headers.get('set-cookie') };
     };
     const keeper = new Keeper({ markets: addrs.markets, vault: addrs.vault, sender: keeperA.s, log: makeLogger('keeper') });
+    /** GET /pow and solve it, as the app does (lib/relayerProtocol.ts). */
+    const powFor = async (route: PowRoute, subject: Address) => {
+      const r = await fetch(`${RELAYER}/pow?route=${route}&subject=${subject}`);
+      if (r.status !== 200) throw new Error(`/pow answered ${r.status}`);
+      return solvePow((await r.json()) as PowChallenge);
+    };
+    type RoundRef = { kind: 'deposit' | 'withdrawal'; id: bigint };
+    const ref = (r: RoundRef) => ({ kind: r.kind, id: Number(r.id) });
+    let gasRound: RoundRef | undefined; // the closed round profiles name in /gas (round 0, once closed)
     let topUpCalls = 0;
     /** What the app does before a profile (or one-time address) transaction: ask the relayer for gas if low. */
-    const ensureGas = async (a: Address) => {
+    const ensureGas = async (a: Address, round: RoundRef | undefined = gasRound) => {
       const { threshold } = await relayer.levels();
       if ((await pc.getBalance({ address: a })) >= threshold) return;
-      const r = await post('/gas', { address: a });
+      if (!round) throw new Error('no closed round to name in /gas yet');
+      const r = await post('/gas', { address: a, round: ref(round), pow: await powFor('gas', a) });
       topUpCalls++;
       if (r.status !== 202) throw new Error(`/gas answered ${r.status} ${JSON.stringify(r.body)}`);
       for (let i = 0; i < 60 && (await pc.getBalance({ address: a })) < threshold; i++) await sleep(200);
@@ -220,14 +310,14 @@ async function main() {
       const e = await encrypt(w, [{ type: 'eaddress', value: profile }], addrs.vault, addrs.cUSDC);
       return encodeAbiParameters([{ type: 'bytes32' }, { type: 'bytes' }], [e.encryptedValues[0] as Hex, e.inputProof]);
     };
+    // Round 0: one slot per wallet. Round 1 (below): W1 funds a second profile, P2 is funded by two wallets, W3
+    // copies W4's deposit data.
     const depositTx: { w: number; p: number; amount: bigint }[] = [
       { w: 0, p: 0, amount: usdc(40) },
-      { w: 0, p: 1, amount: usdc(15) }, // one wallet funds two profiles
-      { w: 1, p: 1, amount: usdc(25) }, // one profile funded by two wallets
+      { w: 1, p: 1, amount: usdc(25) },
       { w: 2, p: 2, amount: usdc(30) },
       { w: 3, p: 3, amount: usdc(20) },
       { w: 4, p: 4, amount: usdc(50) },
-      { w: 4, p: 5, amount: usdc(30) },
     ];
     const datas = new Map<number, Hex>();
     let round0: bigint | undefined;
@@ -245,17 +335,31 @@ async function main() {
         cur[0] && cur[1] === round0 && (await cOf(wallets[d.w])) === cBefore - d.amount,
       );
     }
-    // W3 copies W4's data (P4's encrypted address) into its own deposit: it can only credit P4 with W3's money.
     {
-      await wallets[2].sdk.createToken(addrs.cUSDC).confidentialTransferAndCall(addrs.vault, usdc(5), datas.get(3)!);
-      depositTx.push({ w: 2, p: 3, amount: usdc(5) });
+      // One slot per wallet per round: W1 depositing again into the open round reverts, nothing moves.
+      const c0 = await cOf(wallets[0]);
+      let why = 'did not revert';
+      try {
+        await wallets[0].sdk.createToken(addrs.cUSDC).confidentialTransferAndCall(addrs.vault, usdc(1), await dataFor(wallets[0], profiles[1].account.address));
+      } catch (e) {
+        // The SDK wraps the revert; find the vault's error name anywhere in the cause chain.
+        const parts: string[] = [];
+        for (let x: any = e, i = 0; x && i < 10; x = x.cause, i++) parts.push(reason(x), String(x?.shortMessage ?? ''), String(x?.data?.errorName ?? ''));
+        why = parts.find((m) => m.includes('CubraVaultAlreadyInRound')) ?? parts.join(' | ');
+      }
+      check(
+        G1,
+        'a second deposit by the same wallet into the open round reverts CubraVaultAlreadyInRound, nothing moves',
+        why.includes('CubraVaultAlreadyInRound') && (await cOf(wallets[0])) === c0,
+        why.slice(0, 160),
+      );
     }
     const R0 = round0!;
     let info = await depositRound(pc, addrs.vault, R0);
     check(
       G1,
       'round 0 holds every deposit, open, not closable before the window',
-      info.slots === depositTx.length && !info.closed && !info.closable,
+      info.slots === depositTx.length && !info.closed && !info.closable && !info.refundable,
       `${info.slots} slots`,
     );
     await expectRevert(
@@ -267,7 +371,7 @@ async function main() {
     await expectRevert(
       G1,
       'claiming before close reverts',
-      () => asProfile(profiles[0], () => send(profiles[0].s, { address: addrs.vault, abi: vaultAbi, functionName: 'claimDepositRound', args: [R0] })),
+      () => send(profiles[0].s, { address: addrs.vault, abi: vaultAbi, functionName: 'claimDepositRound', args: [R0] }),
       'CubraVaultRoundNotClosed',
     );
     const slotHandles = async (kind: 'deposit' | 'withdrawal', id: bigint, n: number) => {
@@ -309,26 +413,75 @@ async function main() {
 
     // ---- 2. the window passes; the keeper closes the round; profiles get gas and claim
     const G2 = 'claim';
-    await warpTo(net.rpcUrl, pc, info.openedAt + roundWindow + 1n);
-    info = await depositRound(pc, addrs.vault, R0);
-    check(G2, 'after the window the round is closable', info.closable && !info.closed);
+    const closeByKeeper = async (id: bigint) => {
+      let r = await depositRound(pc, addrs.vault, id);
+      await warpTo(net.rpcUrl, pc, r.openedAt + roundWindow + 1n);
+      r = await depositRound(pc, addrs.vault, id);
+      check(G2, `after the window deposit round ${id} is closable`, r.closable && !r.closed);
+      const k = await keeper.pass();
+      r = await depositRound(pc, addrs.vault, id);
+      const mine = k.roundsClosed.find((x) => x.round === `deposit round ${id}`);
+      check(G2, `the keeper closes deposit round ${id} (anyone may)`, r.closed, mine ? `closed by the keeper with ${mine.slots} slots` : `${r.slots} slots, closed by someone else first`);
+      return r;
+    };
+    info = await closeByKeeper(R0);
+    gasRound = { kind: 'deposit', id: R0 };
     {
-      const r = await keeper.pass();
-      info = await depositRound(pc, addrs.vault, R0);
-      const mine = r.roundsClosed.find((x) => x.round === `deposit round ${R0}`);
-      check(G2, 'the keeper closes it (anyone may)', info.closed, mine ? `closed by the keeper with ${mine.slots} slots` : `${info.slots} slots, closed by someone else first`);
+      const P7 = profiles[6].account.address;
+      const noPow = await post('/gas', { address: P7, round: ref(gasRound) });
+      const otherPow = await post('/gas', { address: P7, round: ref(gasRound), pow: await powFor('gas', profiles[5].account.address) });
+      const openRound = await post('/gas', { address: P7, round: { kind: 'deposit', id: Number(R0) + 1 }, pow: await powFor('gas', P7) });
+      check(
+        G2,
+        '/gas needs a proof of work for this address and a closed round',
+        noPow.status === 400 && otherPow.status === 403 && openRound.status === 404,
+        `no pow ${noPow.status}, pow for another address ${otherPow.status}, round not opened yet ${openRound.status}`,
+      );
+      const pow = await powFor('gas', P7);
+      const r = await post('/gas', { address: P7, round: ref(gasRound), pow }); // P7: no BNB yet
+      check(G2, 'POST /gas with a proof of work queues a top-up, sets no cookie', r.status === 202 && r.body.status === 'queued' && r.cookie === null, JSON.stringify(r.body));
+      for (let i = 0; i < 60 && (await pc.getBalance({ address: P7 })) === 0n; i++) await sleep(200);
+      const again = await post('/gas', { address: P7, round: ref(gasRound), pow });
+      check(G2, 'a proof of work works once', again.status === 403, JSON.stringify(again.body));
     }
+    // Round 1: W1 funds a second profile (P2, also funded by W2 in round 0), W5 funds P6, and W3 copies W4's data
+    // (P4's encrypted address) into its own deposit: it can only credit P4 with W3's money.
+    const round1Tx = [
+      { w: 0, p: 1, amount: usdc(15) },
+      { w: 4, p: 5, amount: usdc(30) },
+    ];
+    for (const d of round1Tx) {
+      const cBefore = await cOf(wallets[d.w]);
+      await wallets[d.w].sdk.createToken(addrs.cUSDC).confidentialTransferAndCall(addrs.vault, d.amount, await dataFor(wallets[d.w], profiles[d.p].account.address));
+      check(G1, `${wallets[d.w].name} deposited ${fmtUsdc(d.amount)} into round ${R0 + 1n}`, (await cOf(wallets[d.w])) === cBefore - d.amount);
+    }
+    await wallets[2].sdk.createToken(addrs.cUSDC).confidentialTransferAndCall(addrs.vault, usdc(5), datas.get(3)!);
+    round1Tx.push({ w: 2, p: 3, amount: usdc(5) });
+    depositTx.push(...round1Tx);
+    const R1 = R0 + 1n;
     {
-      const r = await post('/gas', { address: profiles[6].account.address }); // P7: no BNB yet
-      check(G2, 'POST /gas queues a top-up, sets no cookie', r.status === 202 && r.body.status === 'queued' && r.cookie === null, JSON.stringify(r.body));
+      const cur = await read<readonly [boolean, bigint]>(addrs.vault, vaultAbi, 'currentDepositRound');
+      check(G1, 'the next deposit after a close opens a new round', cur[0] && cur[1] === R1);
     }
+    await aclSlots(G1, `deposit round ${R1}`, await slotHandles('deposit', R1, 3));
+    await closeByKeeper(R1);
+
+    // Every profile claims both rounds (the app claims every round, matched or not: P2-H-01).
+    const want0 = [40, 25, 30, 20, 50, 0, 0].map((n) => usdc(n));
     const want = [40, 40, 30, 25, 50, 30, 0].map((n) => usdc(n));
     const claimTx: Hex[] = [];
+    const claim1Tx: Hex[] = [];
     for (const [i, p] of profiles.entries()) {
       const { hash } = await asProfile(p, () => send(p.s, { address: addrs.vault, abi: vaultAbi, functionName: 'claimDepositRound', args: [R0] }));
       claimTx.push(hash);
       const got = await vaultOf(p);
-      check(G2, `${p.name} claimed exactly what was deposited for it`, got === want[i], `${fmtUsdc(got)} (want ${fmtUsdc(want[i])})`);
+      check(G2, `${p.name} claimed exactly what round ${R0} holds for it`, got === want0[i], `${fmtUsdc(got)} (want ${fmtUsdc(want0[i])})`);
+    }
+    for (const [i, p] of profiles.entries()) {
+      const { hash } = await asProfile(p, () => send(p.s, { address: addrs.vault, abi: vaultAbi, functionName: 'claimDepositRound', args: [R1] }));
+      claim1Tx.push(hash);
+      const got = await vaultOf(p);
+      check(G2, `${p.name} after round ${R1}: exactly what was deposited for it`, got === want[i], `${fmtUsdc(got)} (want ${fmtUsdc(want[i])})`);
     }
     {
       const { hash } = await send(profiles[0].s, { address: addrs.vault, abi: vaultAbi, functionName: 'claimDepositRound', args: [R0] });
@@ -337,10 +490,12 @@ async function main() {
       const shapes = [...new Set(all)];
       check(
         G2,
-        'every first claim has the same events and shape, matched or not (P7 matched nothing)',
+        'every first claim has the same events and shape, matched or not (P6, P7 matched nothing)',
         shapes.length === 1,
         `${all.length} claims, ${shapes.length} shape(s)${shapes.length > 1 ? `: ${all.map((x, i) => `${profiles[i].name}=${shapes.indexOf(x)}`).join(' ')}` : ''}`,
       );
+      const all1 = new Set(await Promise.all(claim1Tx.map(shape)));
+      check(G2, `every claim of round ${R1} has the same events and shape, matched or not`, all1.size === 1, `${claim1Tx.length} claims, ${all1.size} shape(s)`);
       // A repeated claim skips one thing only: initializing the profile's vault balance (a TrivialEncrypt of 0),
       // which is public anyway (whether balanceOf(profile) already has a handle).
       const again = (await shape(hash)).split('|');
@@ -353,18 +508,22 @@ async function main() {
         first[k].includes(trivial) &&
         [...first.slice(0, k), ...first.slice(k + 1)].join('|') === again.join('|');
       check(G2, 'a repeated claim differs only by the (public) balance initialization', onlyInit, `${first.length} vs ${again.length} events`);
-      check(G2, "copying another deposit's data credits that profile with your money", (await vaultOf(profiles[3])) === usdc(25), 'P4 got W3 5 + W4 20');
+      check(G2, "copying another deposit's data credits that profile with your money", (await vaultOf(profiles[3])) === usdc(25), 'P4 got W4 20 + W3 5');
     }
-    await aclSlots(G2, `deposit round ${R0} (after claims)`, await slotHandles('deposit', R0, info.slots));
+    await aclSlots(G2, `deposit rounds ${R0} and ${R1} (after claims)`, [
+      ...(await slotHandles('deposit', R0, info.slots)),
+      ...(await slotHandles('deposit', R1, 3)),
+    ]);
+    const R2 = R1 + 1n; // below minRoundSize: stays open, refunded once stuck (section 4b)
     {
       // A round below minRoundSize never closes, even after the window.
       await wallets[0].sdk.createToken(addrs.cUSDC).confidentialTransferAndCall(addrs.vault, usdc(1), await dataFor(wallets[0], profiles[0].account.address));
       const cur = await read<readonly [boolean, bigint]>(addrs.vault, vaultAbi, 'currentDepositRound');
-      const r1 = await depositRound(pc, addrs.vault, cur[1]);
-      await warpTo(net.rpcUrl, pc, r1.openedAt + roundWindow + 1n);
+      const r2 = await depositRound(pc, addrs.vault, cur[1]);
+      await warpTo(net.rpcUrl, pc, r2.openedAt + roundWindow + 1n);
       const after = await depositRound(pc, addrs.vault, cur[1]);
-      check(G1, 'the next deposit opens a new round', cur[0] && cur[1] === R0 + 1n && r1.slots === 1);
-      check(G1, `a round below minRoundSize (${minRound}) is never closable`, !after.closable && !after.closed);
+      check(G1, `round ${R2} opens with W1's 1 USDC`, cur[0] && cur[1] === R2 && r2.slots === 1);
+      check(G1, `a round below minRoundSize (${minRound}) is never closable`, !after.closable && !after.closed && !after.refundable);
     }
 
     // ---- 3. profiles bet; the market settles; the keeper claims for every profile
@@ -505,10 +664,57 @@ async function main() {
         }),
       );
     }
-    const payDest = async (round: bigint, d: Address) => post('/payout', { round: Number(round), destination: d });
     {
-      const r = await payDest(cw[1], dest(0).address);
-      check(G4, 'payout before close is refused', r.status === 409, JSON.stringify(r.body));
+      // One slot per profile per withdrawal round (and mode).
+      const e = await encrypt(
+        profiles[0],
+        [
+          { type: 'euint64', value: usdc(1) },
+          { type: 'eaddress', value: dest(0, 1).address },
+        ],
+        addrs.vault,
+        profiles[0].account.address,
+      );
+      await expectRevert(
+        G4,
+        'a second request by the same profile into the open round reverts (one slot per profile)',
+        () =>
+          send(profiles[0].s, {
+            address: addrs.vault,
+            abi: vaultAbi,
+            functionName: 'requestWithdrawal',
+            args: [e.encryptedValues[0], e.encryptedValues[1], false, e.inputProof],
+          }),
+        'CubraVaultAlreadyInRound',
+      );
+    }
+    /** What the app does: the one-time key signs Payout(round, destination); "open": any address, heavier work. */
+    const payDest = async (round: bigint, d: PrivateKeyAccount, how: 'signed' | 'open' = 'signed') =>
+      post(
+        '/payout',
+        how === 'signed'
+          ? {
+              round: Number(round),
+              destination: d.address,
+              signature: await d.signTypedData(payoutTypedData(31337, addrs.vault, round, d.address)),
+              pow: await powFor('payout', d.address),
+            }
+          : { round: Number(round), destination: d.address, pow: await powFor('payout-open', d.address) },
+      );
+    {
+      const r = await payDest(cw[1], dest(0));
+      check(G4, 'payout before close is refused (the relayer never closes a round for a payout)', r.status === 409, JSON.stringify(r.body));
+      const d = dest(0);
+      const wrong = await dest(0, 1).signTypedData(payoutTypedData(31337, addrs.vault, cw[1], d.address));
+      const bad = await post('/payout', { round: Number(cw[1]), destination: d.address, signature: wrong, pow: await powFor('payout', d.address) });
+      const light = await post('/payout', { round: Number(cw[1]), destination: d.address, pow: await powFor('payout', d.address) });
+      const none = await post('/payout', { round: Number(cw[1]), destination: d.address });
+      check(
+        G4,
+        "/payout refuses another key's signature, an unsigned payout with the light work, and no work at all",
+        bad.status === 403 && light.status === 403 && none.status === 400,
+        `${bad.status}, ${light.status}, ${none.status}`,
+      );
     }
     const wc = await withdrawalRound(pc, addrs.vault, cw[1]);
     const wu = await withdrawalRound(pc, addrs.vault, uw[1]);
@@ -533,16 +739,46 @@ async function main() {
     const stranger = withdrawalAccount(profKeys[6], 0); // P7's one-time address: no slot anywhere
     for (const w of W) {
       const d = dest(w.p);
+      const name = profiles[w.p].name;
       const usdcBefore = await usdcOf(d.address);
-      const r = await payDest(w.toUSDC ? uw[1] : cw[1], d.address);
-      check(
-        G4,
-        `relayer paid ${profiles[w.p].name}'s one-time address`,
-        r.status === 200 && r.body.status === 'paid' && (!w.toUSDC || !!r.body.finalizeTx),
-        `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`,
-      );
-      if (r.body.payoutTx) payTx.push(r.body.payoutTx);
+      const round = w.toUSDC ? uw[1] : cw[1];
       const wantAmt = w.moves ? w.amount : 0n;
+      if (w.p === 4 || w.p === 5) {
+        // A third party (here the keeper's key) calls payOut itself; the relayer finishes the unwrap from chain
+        // state: /finalize for P6, its own tick (PaidOut logs + unwrapRequestOf) for P5 (P2-M-05).
+        const { hash } = await send(keeperA.s, { address: addrs.vault, abi: vaultAbi, functionName: 'payOut', args: [round, d.address] });
+        payTx.push(hash);
+        const id = await read<Hex>(addrs.vault, vaultAbi, 'unwrapRequestOf', [round, d.address]);
+        const fin0 = relayer.health().unwrapsFinalized;
+        if (w.p === 5) {
+          const r = await post('/finalize', { round: Number(round), destination: d.address });
+          check(
+            G4,
+            `/finalize finishes ${name}'s USDC payout after a third party's payOut (unwrap id read on-chain)`,
+            id !== ZERO && r.status === 200 && (r.body.status === 'finalized' || r.body.status === 'already-finalized'),
+            `${r.status} ${JSON.stringify(r.body).slice(0, 100)}${r.body.status === 'already-finalized' ? ' (a dev:stack relayer was first)' : ''}`,
+          );
+          const r2 = await post('/finalize', { round: Number(round), destination: d.address });
+          check(G4, '  a second /finalize answers already-finalized', r2.status === 200 && r2.body.status === 'already-finalized', JSON.stringify(r2.body));
+        } else {
+          await relayer.tick();
+          check(
+            G4,
+            `the relayer's tick finds ${name}'s third-party payout and finalizes it (no request needed)`,
+            id !== ZERO && (await usdcOf(d.address)) - usdcBefore === wantAmt,
+            `${relayer.health().unwrapsFinalized - fin0} finalized by this relayer, ${relayer.health().pendingUnwraps} pending`,
+          );
+        }
+      } else {
+        const r = await payDest(round, d);
+        check(
+          G4,
+          `relayer paid ${name}'s one-time address (signed by its key)`,
+          r.status === 200 && r.body.status === 'paid' && (!w.toUSDC || !!r.body.finalizeTx),
+          `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`,
+        );
+        if (r.body.payoutTx) payTx.push(r.body.payoutTx);
+      }
       if (w.toUSDC) {
         const got = (await usdcOf(d.address)) - usdcBefore;
         check(G4, `  ${fmtUsdc(wantAmt)} USDC arrived (public, as any unshield)`, got === wantAmt, fmtUsdc(got));
@@ -554,31 +790,27 @@ async function main() {
       }
     }
     {
-      const again = await payDest(cw[1], dest(0).address);
+      const again = await payDest(cw[1], dest(0));
       check(G4, 'paying a destination again is refused by the relayer', again.status === 409, JSON.stringify(again.body));
-      const before = await (async () => {
-        const a = await actorOf(pc, 'D1', dest(0));
-        const v = await cOf(a);
-        a.sdk.terminate();
-        return v;
-      })();
-      await send(keeperA.s, { address: addrs.vault, abi: vaultAbi, functionName: 'payOut', args: [cw[1], dest(0).address] });
-      const a = await actorOf(pc, 'D1', dest(0));
-      check(G4, 'and pays 0 when someone calls payOut again directly', (await cOf(a)) === before);
-      a.sdk.terminate();
+      await expectRevert(
+        G4,
+        'and a second payOut called directly reverts (each destination is paid at most once)',
+        () => send(keeperA.s, { address: addrs.vault, abi: vaultAbi, functionName: 'payOut', args: [cw[1], dest(0).address] }),
+        'CubraVaultAlreadyPaid',
+      );
       for (const [round, label] of [
         [cw[1], 'cUSDC'],
         [uw[1], 'USDC'],
       ] as const) {
         const u0 = await usdcOf(stranger.address);
-        const r = await payDest(round, stranger.address);
+        const r = await payDest(round, stranger, 'open');
         if (r.body.payoutTx) payTx.push(r.body.payoutTx);
         const sa = await actorOf(pc, 'stranger', stranger);
         const c0 = await cOf(sa);
         sa.sdk.terminate();
         check(
           G4,
-          `a payout to an address with no slot moves 0 (${label} round)`,
+          `an unsigned payout (heavier work) to an address with no slot moves 0 (${label} round)`,
           r.status === 200 && c0 === 0n && (await usdcOf(stranger.address)) === u0,
           `${r.status} cUSDC ${fmtUsdc(c0)}, USDC +${fmtUsdc((await usdcOf(stranger.address)) - u0)}`,
         );
@@ -599,8 +831,61 @@ async function main() {
     {
       // A one-time address can ask for gas too (to move its cUSDC on).
       const d1 = dest(0).address;
-      await ensureGas(d1);
+      await ensureGas(d1, { kind: 'withdrawal', id: cw[1] });
       check(G4, 'a one-time address gets gas from the relayer', (await pc.getBalance({ address: d1 })) >= (await relayer.levels()).threshold);
+    }
+
+    // ---- 4b. stuck rounds: a round that never reaches minRoundSize is taken back after stuckTimeout
+    const G6 = 'stuck';
+    {
+      const stuck = await read<bigint>(addrs.vault, vaultAbi, 'stuckTimeout');
+      const p = profiles[0];
+      const e = await encrypt(
+        p,
+        [
+          { type: 'euint64', value: usdc(2) },
+          { type: 'eaddress', value: dest(0, 2).address },
+        ],
+        addrs.vault,
+        p.account.address,
+      );
+      await asProfile(p, () =>
+        send(p.s, { address: addrs.vault, abi: vaultAbi, functionName: 'requestWithdrawal', args: [e.encryptedValues[0], e.encryptedValues[1], false, e.inputProof] }),
+      );
+      const [, wid] = await read<readonly [boolean, bigint]>(addrs.vault, vaultAbi, 'currentWithdrawalRound', [false]);
+      check(G6, `P1 alone in cUSDC withdrawal round ${wid}: 2 USDC debited`, (await vaultOf(p)) === balance[0] - usdc(2));
+      const d0 = await depositRound(pc, addrs.vault, R2);
+      const w0 = await withdrawalRound(pc, addrs.vault, wid);
+      await expectRevert(
+        G6,
+        'refunding before stuckTimeout reverts',
+        () => send(wallets[0].s, { address: addrs.vault, abi: vaultAbi, functionName: 'refundDeposit', args: [R2] }),
+        'CubraVaultNotStuck',
+      );
+      await warpTo(net.rpcUrl, pc, (d0.openedAt > w0.openedAt ? d0.openedAt : w0.openedAt) + stuck + 1n);
+      const [d1, w1] = [await depositRound(pc, addrs.vault, R2), await withdrawalRound(pc, addrs.vault, wid)];
+      check(G6, `after stuckTimeout (${stuck} s) both rounds read refundable, still not closed`, d1.refundable && w1.refundable && !d1.closed && !w1.closed);
+      const c0 = await cOf(wallets[0]);
+      await send(wallets[0].s, { address: addrs.vault, abi: vaultAbi, functionName: 'refundDeposit', args: [R2] });
+      check(G6, `W1 takes its 1 USDC back from deposit round ${R2} as cUSDC (refundDeposit)`, (await cOf(wallets[0])) === c0 + usdc(1));
+      await expectRevert(
+        G6,
+        'a second refund reverts',
+        () => send(wallets[0].s, { address: addrs.vault, abi: vaultAbi, functionName: 'refundDeposit', args: [R2] }),
+        'CubraVaultNoSlot',
+      );
+      await expectRevert(
+        G6,
+        'a wallet with no slot in the round cannot refund',
+        () => send(wallets[1].s, { address: addrs.vault, abi: vaultAbi, functionName: 'refundDeposit', args: [R2] }),
+        'CubraVaultNoSlot',
+      );
+      await asProfile(p, () => send(p.s, { address: addrs.vault, abi: vaultAbi, functionName: 'cancelWithdrawal', args: [wid] }));
+      check(G6, 'P1 cancels its stuck withdrawal: the 2 USDC are back in its vault balance', (await vaultOf(p)) === balance[0], fmtUsdc(balance[0]));
+      const ds = await read<readonly [boolean, boolean]>(addrs.vault, vaultAbi, 'depositSlotOf', [R2, wallets[0].account.address]);
+      const ws = await read<readonly [boolean, boolean]>(addrs.vault, vaultAbi, 'withdrawalSlotOf', [wid, p.account.address]);
+      check(G6, 'depositSlotOf and withdrawalSlotOf show the slots as taken back', ds[0] && ds[1] && ws[0] && ws[1]);
+      await aclSlots(G6, `stuck rounds ${R2} (deposit) and ${wid} (withdrawal)`, [...(await slotHandles('deposit', R2, 1)), ...(await slotHandles('withdrawal', wid, 1))]);
     }
 
     // ---- 5. no link on-chain
@@ -615,6 +900,7 @@ async function main() {
     const pairs: [string, Address, Address][] = [];
     for (const [w, ps] of funded) for (const p of ps) pairs.push(['wallet-profile', w as Address, p as Address]);
     for (const [i, w] of wallets.entries()) pairs.push(['wallet-own profile', w.account.address, profiles[i].account.address]);
+    pairs.push(['profile-destination', profiles[0].account.address, dest(0, 2).address]);
     for (const w of W) {
       pairs.push(['profile-destination', profiles[w.p].account.address, dest(w.p).address]);
       for (const ww of wallets) pairs.push(['wallet-destination', ww.account.address, dest(w.p).address]);
@@ -671,6 +957,7 @@ async function main() {
       return { hits, txs, fromRelayer, badFunding };
     };
     const { hits, txs, fromRelayer, badFunding } = await scan(startBlock, endBlock);
+    let reqEnd = proxy.bodies.length;
     check(
       G5,
       'no transaction or event names both a wallet and a profile it funded (or its own profile)',
@@ -692,6 +979,7 @@ async function main() {
     );
     {
       // The scan must catch a real link: under a snapshot, W1 sends P1 some BNB and names P1 in calldata.
+      reqEnd = proxy.bodies.length; // the request check (below) covers everything before this self-test
       const snap = (await rpc(net.rpcUrl, 'evm_snapshot', [])) as string;
       try {
         const from = (await pc.getBlockNumber({ cacheTime: 0 })) + 1n;
@@ -709,6 +997,54 @@ async function main() {
       } finally {
         await rpc(net.rpcUrl, 'evm_revert', [snap]);
       }
+    }
+    {
+      // P2-H-02: no single RPC request from the app side names both ends of a pair.
+      const stripReq = (x: string) => {
+        let y = x.toLowerCase();
+        for (const pr of proofs) if (y.includes(pr)) y = y.split(pr).join('');
+        return y;
+      };
+      const method = (b: string) => {
+        try {
+          const j = JSON.parse(b);
+          return Array.isArray(j) ? `batch of ${j.length}` : String(j.method);
+        } catch {
+          return '?';
+        }
+      };
+      const reqHits = (bodies: string[]) => {
+        const out: string[] = [];
+        for (const [i, b] of bodies.entries()) {
+          const t = stripReq(b);
+          for (const [kind, a, z] of pairs)
+            if (t.includes(hex40(a)) && t.includes(hex40(z))) {
+              out.push(`${kind} in request #${i} (${method(b)})`);
+              if (process.env.CUBRA_E2E_DUMP) log.info(`DUMP ${kind} ${a} ${z}: ${t}`);
+            }
+        }
+        return out;
+      };
+      const n = reqEnd;
+      const hits = reqHits(proxy.bodies.slice(0, n));
+      check(
+        G5,
+        'no single RPC request from the app side names both a wallet and its profile, or a profile and its withdrawal address',
+        hits.length === 0,
+        hits.slice(0, 4).join('; ') || `${n} requests from wallets, profiles, one-time addresses and their SDKs checked`,
+      );
+      const body = JSON.stringify([
+        { jsonrpc: '2.0', id: 1, method: 'eth_getBalance', params: [wallets[0].account.address, 'latest'] },
+        { jsonrpc: '2.0', id: 2, method: 'eth_getBalance', params: [profiles[0].account.address, 'latest'] },
+      ]);
+      await (await fetch(proxy.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body })).text();
+      const t = reqHits(proxy.bodies.slice(n));
+      check(
+        G5,
+        "the request check catches a real link (self-test: the scan self-test's requests, and one batch asking for W1's and P1's balances)",
+        t.length >= 3,
+        `${t.length} hit(s)`,
+      );
     }
     log.info(
       `link scan: skipped ${skippedProofs} copies of this run's input proofs (calldata and VerifyInput events; local cleartext mock: proofs carry plaintext; on testnet they are ciphertexts)`,

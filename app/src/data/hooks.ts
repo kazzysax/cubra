@@ -5,9 +5,8 @@ import { useConnection, useDisconnect } from 'wagmi';
 import { chainReads, latestBlockTime } from '../chain/reads';
 import { ADDRESSES, CONTRACTS_READY, IS_DEMO } from '../config/mode';
 import { DEMO_ACCOUNT, DEMO_MARKETS, demoReads, demoRoundReads, onDemoChange } from '../demo/store';
-import { chainRoundReads } from '../chain/rounds';
 import { PHASE2 } from '../config/phase';
-import { depositRoundsOf, destinationOf, lockProfile, useProfile, withdrawalsOf } from '../profile/store';
+import { depositRoundsOf, destinationOf, firstRound, lockProfile, nextFreeOneTime, nextOneTimeIndex, useProfile, withdrawalsOf } from '../profile/store';
 import { useActions } from './actionsContext';
 import { demoConnection, remember, resetRevealedFor, useDemoConnected, useRevealed } from './session';
 import type { Clear, CubraActions, CubraReads, Market, OnStage, Position, RoundReads, Sealed, Stage } from './types';
@@ -18,7 +17,11 @@ import { contractErrorName } from '../lib/errors';
 
 export const reads: CubraReads = IS_DEMO ? demoReads : chainReads;
 /** Phase 2 round views (vault v2). */
-export const roundReads: RoundReads = IS_DEMO ? demoRoundReads : chainRoundReads;
+/** Phase 2 round views: demo, or the chain's (loaded only when Phase 2 asks for them: P2-L-01). */
+export const loadRoundReads = async (): Promise<RoundReads> => (IS_DEMO ? demoRoundReads : (await import('../chain/rounds')).chainRoundReads);
+
+/** P2-H-02: polls with random jitter, so the wallet's and the profile's requests don't line up in time. */
+const jittered = (ms: number) => (IS_DEMO ? false : () => Math.round(ms * (0.7 + Math.random() * 0.6)));
 const READS_READY = IS_DEMO || CONTRACTS_READY;
 
 /** The markets contract: stakes and payouts are its handles (the decryption request names it). */
@@ -144,7 +147,7 @@ export const positionQuery = (id: bigint | undefined, address: Address | undefin
   queryFn: () => reads.position(id as bigint, address as Address),
   enabled: READS_READY && id !== undefined && Boolean(address),
   // The keeper's claimFor can pay a position in while the page is open: keep unclaimed ones fresh.
-  refetchInterval: (q: { state: { data?: Position } }) => (!IS_DEMO && q.state.data && !q.state.data.claimed ? 15_000 : false),
+  refetchInterval: (q: { state: { data?: Position } }) => (!IS_DEMO && q.state.data && !q.state.data.claimed ? Math.round(15_000 * (0.7 + Math.random() * 0.6)) : false),
 });
 
 export function usePosition(id: bigint | undefined) {
@@ -188,7 +191,9 @@ export function useBalances() {
     queryKey: ['cubra', 'balances', address, actor],
     queryFn: async () => {
       const a = address as Address;
-      const [usdc, cusdc, vault] = await Promise.all([reads.usdcBalance(a), reads.cusdcBalance(a), reads.vaultBalance(actor as Address)]);
+      // Phase 2: the profile's balance is read on its own client, a moment apart from the wallet's (P2-H-02).
+      const vaultQ = PHASE2 && !IS_DEMO ? new Promise((r) => setTimeout(r, 400 + Math.random() * 1600)).then(() => reads.vaultBalance(actor as Address)) : reads.vaultBalance(actor as Address);
+      const [usdc, cusdc, vault] = await Promise.all([reads.usdcBalance(a), reads.cusdcBalance(a), vaultQ]);
       return { usdc, cusdc, vault };
     },
     enabled: READS_READY && Boolean(address) && Boolean(actor),
@@ -213,61 +218,101 @@ export function useWalletBalances() {
 }
 
 const ROUNDS_READY = PHASE2 && READS_READY;
-const roundPoll = IS_DEMO ? false : 15_000;
+const roundPoll = jittered(15_000);
 
 export function useRoundRules() {
-  return useQuery({ queryKey: ['cubra', 'p2', 'rules'], queryFn: () => roundReads.rules(), enabled: ROUNDS_READY, staleTime: 60_000 });
+  return useQuery({ queryKey: ['cubra', 'p2', 'rules'], queryFn: async () => (await loadRoundReads()).rules(), enabled: ROUNDS_READY, staleTime: 60_000 });
 }
 
 export function useOpenDepositRound() {
-  return useQuery({ queryKey: ['cubra', 'p2', 'dround'], queryFn: () => roundReads.openDepositRound(), enabled: ROUNDS_READY, refetchInterval: roundPoll });
+  return useQuery({ queryKey: ['cubra', 'p2', 'dround'], queryFn: async () => (await loadRoundReads()).openDepositRound(), enabled: ROUNDS_READY, refetchInterval: roundPoll });
 }
 
 export function useOpenWithdrawalRound(toUSDC: boolean) {
   return useQuery({
     queryKey: ['cubra', 'p2', 'wround', toUSDC],
-    queryFn: () => roundReads.openWithdrawalRound(toUSDC),
+    queryFn: async () => (await loadRoundReads()).openWithdrawalRound(toUSDC),
     enabled: ROUNDS_READY,
     refetchInterval: roundPoll,
   });
 }
 
-/** Deposit rounds this browser deposited into from the connected wallet, with their state and the profile's claim. */
+/**
+ * P2-H-01: the deposit rounds to claim. The profile claims EVERY closed round since its first one (recorded when it
+ * was made; round 0 after a recovery), not only those its wallet put money into: claiming only those would point
+ * at the wallet's rounds. `mine`: rounds this browser's wallet deposited into, shown as rows (with "Get it back"
+ * if a round got stuck).
+ */
 export function useMyDepositRounds() {
   const { address } = useMe();
   const actor = useActor();
   return useQuery({
     queryKey: ['cubra', 'p2', 'mydep', address, actor],
     queryFn: async () => {
-      const ids = depositRoundsOf(address as Address);
-      return Promise.all(
-        ids.map(async (id) => {
-          const [r, claimed] = await Promise.all([roundReads.depositRound(id), actor ? roundReads.hasClaimedDepositRound(id, actor) : Promise.resolve(false)]);
-          return { ...r, claimed };
+      const rr = await loadRoundReads();
+      const { deposit } = await rr.counts();
+      const from = actor ? firstRound() : deposit;
+      const all: bigint[] = [];
+      for (let id = from; id < deposit; id++) all.push(id);
+      const infos = await Promise.all(all.map((id) => rr.depositRound(id)));
+      const closed = infos.filter((r) => r.closed).map((r) => r.id);
+      const claimed = new Set<string>();
+      if (actor)
+        for (const id of closed) {
+          // One request per round, on the profile's client, never batched with the wallet's.
+          if (await rr.hasClaimedDepositRound(id, actor)) claimed.add(id.toString());
+        }
+      const toClaim = closed.filter((id) => !claimed.has(id.toString()));
+      const mine = await Promise.all(
+        depositRoundsOf(address as Address).map(async (id) => {
+          const [r, slot] = await Promise.all([rr.depositRound(id), rr.depositSlotOf(id, address as Address)]);
+          const done = claimed.has(id.toString()) || (id < from && actor !== undefined && r.closed && (await rr.hasClaimedDepositRound(id, actor)));
+          return { ...r, claimed: done, back: slot.back, hasSlot: slot.has };
         }),
       );
+      return { mine, toClaim, from };
     },
     enabled: ROUNDS_READY && Boolean(address),
     refetchInterval: roundPoll,
   });
 }
 
-/** Withdrawals this browser filed for the open profile, with their round state and payout. */
+/** Withdrawals this browser filed for the open profile, with their round state, payout and unwrap. */
 export function useMyWithdrawals() {
   const actor = useActor();
   return useQuery({
     queryKey: ['cubra', 'p2', 'mywd', actor],
-    queryFn: async () =>
-      Promise.all(
+    queryFn: async () => {
+      const rr = await loadRoundReads();
+      return Promise.all(
         withdrawalsOf(actor as Address).map(async (w) => {
           const id = BigInt(w.round);
           const to = destinationOf(w);
-          const [round, paid] = await Promise.all([roundReads.withdrawalRound(id), to ? roundReads.hasBeenPaidOut(id, to) : Promise.resolve(false)]);
-          return { w, to, round, paid };
+          const [round, paid, slot] = await Promise.all([
+            rr.withdrawalRound(id),
+            to ? rr.hasBeenPaidOut(id, to) : Promise.resolve(false),
+            rr.withdrawalSlotOf(id, actor as Address),
+          ]);
+          const unwrapping = paid && round.toUSDC && to ? await rr.unwrapPending(id, to).catch(() => false) : false;
+          return { w, to, round, paid, unwrapping, cancelled: slot.back };
         }),
-      ),
+      );
+    },
     enabled: ROUNDS_READY && Boolean(actor),
     refetchInterval: roundPoll,
+  });
+}
+
+/** P2-M-02: the next one-time address nobody has used on-chain (used ones are skipped). */
+export function useFreeOneTime() {
+  const actor = useActor();
+  return useQuery({
+    queryKey: ['cubra', 'p2', 'ot', actor, nextOneTimeIndex()],
+    queryFn: async () => {
+      const used = IS_DEMO ? async () => false : (await import('../chain/profileRpc')).oneTimeUsed;
+      return (await nextFreeOneTime(used)) ?? null;
+    },
+    enabled: ROUNDS_READY && Boolean(actor),
   });
 }
 
@@ -304,6 +349,13 @@ const NAMED: Record<string, string> = {
   CubraNotOracle: 'Only the oracle can do this. Nothing was taken.',
   OwnableUnauthorizedAccount: 'Only the team multisig can do this. Nothing was taken.',
   CubraCreatorCannotChallenge: 'A creator can’t challenge their own outcome.',
+  // Phase 2 rounds (vault v3)
+  CubraVaultAlreadyInRound: 'This wallet already has a deposit in the open round. Wait for the next round. Nothing was taken.',
+  CubraVaultAlreadyPaid: 'Already paid out from this round.',
+  CubraVaultRoundNotClosed: 'This round hasn’t closed yet. Nothing was taken.',
+  CubraVaultRoundNotClosable: 'This round can’t close yet. Nothing was taken.',
+  CubraVaultNotStuck: 'Not yet: a round can be taken back only once it’s stuck. Nothing was taken.',
+  CubraVaultNoSlot: 'Nothing to take back from this round: no slot, or already taken back.',
 };
 
 /** Name the cause and the next step. Never blames the user; never red (the UI shows these in Frost). */

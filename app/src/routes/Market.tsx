@@ -5,7 +5,8 @@ import { Dialog } from '../components/Dialog';
 import { PERMIT_TTL_DAYS } from '../config/mode';
 import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
-import { categoryIcon } from '../components/icons';
+import { MarketLogo } from '../components/MarketLogo';
+import { StatusBadge } from '../components/StatusBadge';
 import { Identicon } from '../components/Identicon';
 import { SealedTag, Dots, RevealText } from '../components/Sealed';
 import { Empty, ErrorState, PageLoading } from '../components/States';
@@ -20,6 +21,7 @@ import {
   isRevealed,
   isBettable,
   phaseOf,
+  useBettorCount,
   useDeadlines,
   useHasPosition,
   useMarket,
@@ -41,25 +43,6 @@ import { MOBILE, useMedia } from '../lib/media';
 import { busyLabel, TX_STEPS } from '../lib/stages';
 import { countdown, useNow } from '../lib/time';
 
-const PHASE_TAG: Record<Phase, string> = {
-  open: 'Betting open',
-  closing: 'Closing soon',
-  awaiting: 'Waiting for the outcome',
-  proposed: 'Outcome proposed',
-  challenged: 'Challenged',
-  resolved: 'Resolved',
-  settling: 'Settling',
-  settled: 'Payouts open',
-  voided: 'Cancelled, refunds open',
-};
-
-/** The status tag of a cancelled market, by why it was cancelled (same calm styling for all). */
-const VOID_TAG: Record<VoidReason, string> = {
-  resolution: 'No outcome in time, refunds',
-  settlement: 'No outcome in time, refunds',
-  timeout: 'No outcome in time, refunds',
-};
-
 /** One sentence on why a market was cancelled. `days` are the contract's timeouts, read from its views. */
 function voidLine(why: VoidReason | null, p?: { resolutionTimeout: number; settlementTimeout: number }): string {
   const res = p ? duration(p.resolutionTimeout) : '30 days';
@@ -74,6 +57,38 @@ function voidLine(why: VoidReason | null, p?: { resolutionTimeout: number; settl
     default:
       return 'This market was cancelled.';
   }
+}
+
+/** Logo, question, status and the public facts: close time, category, how it settles, how many bettors. */
+function MarketHead({ m, phase, now }: { m: Market; phase: Phase; now: number }) {
+  const bettors = useBettorCount(m.id).data;
+  return (
+    <div className="mhead">
+      <MarketLogo m={m} size={64} />
+      <div>
+        <h1 className="d-m">{m.question}</h1>
+        <div className="mmeta">
+          <StatusBadge phase={phase} />
+          <span>
+            <Icon name="clock" />
+            {now < m.closeTime ? 'Closes' : 'Closed'} {formatClose(m.closeTime)}
+          </span>
+          <i className="sep m-x" />
+          <span className="m-x">{m.category}</span>
+          {typeof bettors === 'number' && (
+            <>
+              <i className="sep" />
+              <span>
+                {bettors} {bettors === 1 ? 'bettor' : 'bettors'}
+              </span>
+            </>
+          )}
+          <i className="sep m-x" />
+          <span className="m-x">{m.kind === MarketKind.Imported ? 'Imported, settles by oracle' : 'Community, settles by its creator'}</span>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 const Word = ({ yes }: { yes: boolean }) => <span className={yes ? 'y' : 'n'}>{yes ? 'Yes' : 'No'}</span>;
@@ -122,28 +137,7 @@ export default function MarketPage() {
       </nav>
       <div className="mp">
         <div className="mp-main">
-          <div className="mhead">
-            <span className="cat lg" title={m.category}>
-              <Icon name={categoryIcon(m.category)} />
-            </span>
-            <div>
-              <h1 className="d-m">{m.question}</h1>
-              <div className="mmeta">
-                <span className="tag status-tag">
-                  <span className="sdot" aria-hidden="true" />
-                  {phase === 'voided' && why ? VOID_TAG[why] : PHASE_TAG[phase]}
-                </span>
-                <span>
-                  <Icon name="clock" />
-                  {now < m.closeTime ? 'Closes' : 'Closed'} {formatClose(m.closeTime)}
-                </span>
-                <i className="sep m-x" />
-                <span className="m-x">{m.category}</span>
-                <i className="sep m-x" />
-                <span className="m-x">{m.kind === MarketKind.Imported ? 'Imported, settles by oracle' : 'Community, settles by its creator'}</span>
-              </div>
-            </div>
-          </div>
+          <MarketHead m={m} phase={phase} now={now} />
 
           <SealedVault phase={phase} why={why} />
 

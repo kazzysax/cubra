@@ -1,30 +1,72 @@
 import { Link } from 'react-router-dom';
-import { phaseOf, useParams, useVoidReason } from '../data/hooks';
+import { phaseOf, useBettorCount, useParams, useVoidReason } from '../data/hooks';
 import { stateLine } from '../lib/marketState';
 import type { Market } from '../data/types';
-import { timeLeft } from '../lib/time';
+import { closesIn } from '../lib/time';
 import { Icon } from './Icon';
-import { categoryIcon } from './icons';
-import { SealedTag } from './Sealed';
+import { MarketLogo } from './MarketLogo';
+import { StatusBadge } from './StatusBadge';
 
-export function MarketCard({ m, now, mine }: { m: Market; now: number; mine: boolean }) {
+/** Where a price would be: the pools and odds are sealed, so there is no number to show. */
+function SealedChip() {
+  return (
+    <span className="sealchip" title="Pool sizes and odds are sealed">
+      <Icon name="lock" />
+      Sealed
+    </span>
+  );
+}
+
+/**
+ * A market in the list: logo, question, one meta line, then Yes and No. The whole card links to the market; Yes and No
+ * open it with that side picked ("Hide my side" stays on). No percentages or prices: the pools are sealed.
+ */
+export function MarketCard({ m, now, mine, claim }: { m: Market; now: number; mine: boolean; claim?: boolean }) {
   const phase = phaseOf(m, now);
   const open = phase === 'open' || phase === 'closing';
   const params = useParams();
   const why = useVoidReason(m).data;
+  const bettors = useBettorCount(m.id).data;
   const challengeUntil = m.proposedAt && params.data ? m.proposedAt + params.data.challengeWindow : undefined;
   const line = open ? null : stateLine(m, phase, { challengeUntil, voidReason: why });
-  const final = phase === 'settled' || phase === 'voided';
   return (
     <article className="mcard">
       <div className="mc-top">
-        <span className="cat" title={m.category}>
-          <Icon name={categoryIcon(m.category)} />
-        </span>
+        <MarketLogo m={m} />
         <h3 className="mc-q">
           <Link to={`/market/${m.id}`}>{m.question}</Link>
         </h3>
+        <SealedChip />
       </div>
+      <p className="mc-meta">
+        <span>{m.category}</span>
+        <i className="sep" aria-hidden="true" />
+        {open ? (
+          <span className={phase === 'closing' ? 'soon' : undefined}>
+            <Icon name="clock" />
+            {closesIn(m.closeTime, now)}
+          </span>
+        ) : (
+          <StatusBadge phase={phase} />
+        )}
+        {typeof bettors === 'number' && (
+          <>
+            <i className="sep" aria-hidden="true" />
+            <span>
+              {bettors} {bettors === 1 ? 'bettor' : 'bettors'}
+            </span>
+          </>
+        )}
+        {mine && (
+          <>
+            <i className="sep" aria-hidden="true" />
+            <span className="mine">
+              <Icon name="check" />
+              Yours
+            </span>
+          </>
+        )}
+      </p>
       {open ? (
         <div className="mc-sides">
           <Link className="sbtn yes" to={`/market/${m.id}?side=yes`} aria-label={`Yes. Open the ticket for: ${m.question}`}>
@@ -39,27 +81,16 @@ export function MarketCard({ m, now, mine }: { m: Market; now: number; mine: boo
           <div className={line.fog ? 'mc-state fog' : 'mc-state'}>
             {line.icon && <Icon name={line.icon} />}
             <span className="grow">{line.left}</span>
-            {line.right && <span className="steel">{line.right}</span>}
+            {claim ? (
+              <Link className="mc-claim" to={`/market/${m.id}`} aria-label={`Claim. Open: ${m.question}`}>
+                Claim
+              </Link>
+            ) : (
+              line.right && <span className="steel">{line.right}</span>
+            )}
           </div>
         )
       )}
-      <div className="mc-foot">
-        <SealedTag>{final ? 'Pool sealed, for good' : 'Pool sealed'}</SealedTag>
-        <span className="mc-foot-r">
-          {mine && (
-            <span className="mine">
-              <Icon name="check" />
-              Yours
-            </span>
-          )}
-          {open && (
-            <span className={phase === 'closing' ? 'tl2 soon' : 'tl2'}>
-              <Icon name="clock" />
-              {timeLeft(m.closeTime, now)}
-            </span>
-          )}
-        </span>
-      </div>
     </article>
   );
 }
@@ -68,19 +99,17 @@ export function MarketCardSkeleton() {
   return (
     <div className="mcard loading" aria-hidden="true">
       <div className="mc-top">
-        <span className="sk" style={{ width: 40, height: 40, borderRadius: 10 }} />
-        <span style={{ display: 'grid', gap: 8 }}>
+        <span className="sk" style={{ width: 46, height: 46, borderRadius: 12 }} />
+        <span style={{ display: 'grid', gap: 8, paddingTop: 2 }}>
           <span className="sk" style={{ height: 14, width: '92%' }} />
           <span className="sk" style={{ height: 14, width: '64%' }} />
         </span>
+        <SealedChip />
       </div>
+      <span className="sk" style={{ height: 10, width: 140 }} />
       <div className="mc-sides">
-        <span className="sk" style={{ height: 38 }} />
-        <span className="sk" style={{ height: 38 }} />
-      </div>
-      <div className="mc-foot">
-        <span className="sk" style={{ height: 10, width: 80 }} />
-        <span className="sk" style={{ height: 10, width: 60 }} />
+        <span className="sk" style={{ height: 44 }} />
+        <span className="sk" style={{ height: 44 }} />
       </div>
     </div>
   );

@@ -298,14 +298,17 @@ for (const n of [13, 14, 15, 16, 17]) {
 await c.wait(harness.write.setStepsPerTx([13]));
 
 // ---------------------------------------------------------------- Phase 2: rounds at the real size
-// Every Phase 2 transaction on the real vault (maxRoundSize() slots), all from the same accounts as above.
+// Every Phase 2 transaction on the real vault (maxRoundSize() slots). One slot per address per round, so the
+// round is filled by distinct (impersonated) wallets and profiles.
 {
   const MAX = Number(await c.vault.read.maxRoundSize());
-  const [wallet, profile, dest] = [b1, b2, b3];
-  await c.fund(profile, 1_000n * ONE);
+  const wallets = await c.extraWallets(MAX);
+  const profiles = await c.extraWallets(MAX, 100);
+  const [claimer, dest, other] = [b2, b3, b4];
+  for (const q of profiles) await c.fund(q, 3n * ONE);
   const dRound = await c.vault.read.depositRoundCount();
-  for (let i = 0; i < MAX; i++) {
-    const r = await c.depositToRound(wallet, c.addr(i === 0 ? profile : b4), ONE);
+  for (const [i, w] of wallets.entries()) {
+    const r = await c.depositToRound(w, c.addr(i === 0 ? claimer : other), ONE);
     if (i === 0) {
       rows.push({
         op: 'round deposit: cUSDC.confidentialTransferAndCall → vault hook (Phase 2 data)',
@@ -316,24 +319,19 @@ await c.wait(harness.write.setStepsPerTx([13]));
   }
   await measure(
     `claimDepositRound, full round (${String(MAX)} slots)`,
-    c.vault.write.claimDepositRound([dRound], { account: profile.account }),
+    c.vault.write.claimDepositRound([dRound], { account: claimer.account }),
     'per slot: eq on eaddress, 2 selects; pairwise sum; balance add',
   );
   {
     // A round that closes by the window instead (3 slots), and its close call.
-    for (let i = 0; i < 3; i++) await c.depositToRound(wallet, c.addr(b4), ONE);
+    for (const w of wallets.slice(0, 3)) await c.depositToRound(w, c.addr(other), ONE);
     await c.networkHelpers.time.increase(Number(await c.vault.read.roundWindow()));
     await measure('closeDepositRound (window passed)', c.vault.write.closeDepositRound(), 'no FHE');
   }
   for (const toUSDC of [false, true]) {
     const wRound = await c.vault.read.withdrawalRoundCount();
-    for (let i = 0; i < MAX; i++) {
-      const i0 = await c.withdrawalInputs(profile, ONE, i === 0 ? c.addr(dest) : c.addr(b5));
-      const r = await c.wait(
-        c.vault.write.requestWithdrawal([i0.amountHandle, i0.destinationHandle, toUSDC, i0.inputProof], {
-          account: profile.account,
-        }),
-      );
+    for (const [i, q] of profiles.entries()) {
+      const r = await c.requestWithdrawal(q, ONE, i === 0 ? c.addr(dest) : c.addr(b5), toUSDC);
       if (i === 0 && !toUSDC) {
         rows.push({
           op: 'requestWithdrawal',
@@ -347,9 +345,27 @@ await c.wait(harness.write.setStepsPerTx([13]));
       op: `payOut, full round (${String(MAX)} slots), ${toUSDC ? 'USDC (unwrap)' : 'cUSDC'}`,
       ...(await hcu(pay.transactionHash)),
       note: toUSDC
-        ? 'same scan + wrapper burn; the burnt amount is made public by the wrapper'
+        ? 'same scan + wrapper burn; the burnt amount is made public by the wrapper; stores the unwrap id'
         : 'same scan as a claim + cUSDC transfer to the destination',
     });
+  }
+  {
+    // Stuck rounds: one deposit and one request that never close, taken back after stuckTimeout().
+    await c.depositToRound(wallets[5], c.addr(other), ONE);
+    await c.requestWithdrawal(profiles[5], ONE, c.addr(dest), false);
+    const [, dr] = await c.vault.read.currentDepositRound();
+    const [, wr] = await c.vault.read.currentWithdrawalRound([false]);
+    await c.networkHelpers.time.increase(Number(await c.vault.read.stuckTimeout()));
+    await measure(
+      'refundDeposit (stuck round)',
+      c.vault.write.refundDeposit([dr], { account: wallets[5].account }),
+      'cUSDC transfer of the slot back to the wallet',
+    );
+    await measure(
+      'cancelWithdrawal (stuck round)',
+      c.vault.write.cancelWithdrawal([wr], { account: profiles[5].account }),
+      'one add back into the profile balance',
+    );
   }
 }
 
@@ -359,8 +375,12 @@ const roundRows: RoundRow[] = [];
 {
   const ph = await deployCubra(connection, { vaultHarness: true, minRoundSize: 2n, roundWindow: 0n });
   const cap = await ph.viem.getContractAt('CubraVaultHarness', ph.vault.address);
-  const [w, p, d, other] = ph.bettors;
-  await ph.fund(p, 10_000n * ONE);
+  const [p, d, other] = ph.bettors;
+  const sizes = [8, 16, 24, 32, 40, 42, 43, 44, 48];
+  const N = Math.max(...sizes);
+  const wallets = await ph.extraWallets(N);
+  const profiles = await ph.extraWallets(N, 100);
+  for (const q of profiles) await ph.fund(q, BigInt(2 * sizes.length));
   const tryHcu = async (hash: Promise<Hex>) => {
     try {
       const r = await ph.wait(hash);
@@ -370,14 +390,14 @@ const roundRows: RoundRow[] = [];
       return undefined;
     }
   };
-  for (const n of [8, 16, 24, 32, 40, 42, 43, 44, 48]) {
+  for (const n of sizes) {
     await ph.wait(cap.write.setMaxRoundSize([BigInt(n)]));
     const dr = await ph.vault.read.depositRoundCount();
-    for (let i = 0; i < n; i++) await ph.depositToRound(w, ph.addr(i === 0 ? p : other), ONE);
+    for (let i = 0; i < n; i++) await ph.depositToRound(wallets[i], ph.addr(i === 0 ? p : other), ONE);
     const row: RoundRow = { n, claim: await tryHcu(ph.vault.write.claimDepositRound([dr], { account: p.account })) };
     for (const toUSDC of [false, true]) {
       const wr = await ph.vault.read.withdrawalRoundCount();
-      for (let i = 0; i < n; i++) await ph.requestWithdrawal(p, 1n, ph.addr(i === 0 ? d : other), toUSDC);
+      for (let i = 0; i < n; i++) await ph.requestWithdrawal(profiles[i], 1n, ph.addr(i === 0 ? d : other), toUSDC);
       const m = await tryHcu(ph.vault.write.payOut([wr, ph.addr(d)], { account: ph.keeper.account }));
       if (toUSDC) row.payU = m;
       else row.payC = m;
