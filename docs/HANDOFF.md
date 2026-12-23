@@ -42,3 +42,4 @@ The contracts were deliberately left unchanged for both until decided.
 - Phase 2 (private deposits and withdrawals) not started; spec in docs/SPEC.md §3. Any new contract needing vault access means a new vault design, because the current vault is bound to one markets contract forever.
 - Founder review of the 25 curated markets (services/markets/curated.md).
 - Domain and name check.
+- Automatic oracle: design proposal in docs/ORACLE.md, waiting for the founder's answers (not built).
