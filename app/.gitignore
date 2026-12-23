@@ -5,3 +5,4 @@ screenshots/tmp
 *.local
 .env.local
 screenshots
+.env
