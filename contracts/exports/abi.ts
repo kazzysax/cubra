@@ -85,6 +85,22 @@ export const CubraVaultAbi = [
   {
     inputs: [
       {
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'max',
+        type: 'uint256',
+      },
+    ],
+    name: 'CubraVaultBatchTooLarge',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
         internalType: 'address',
         name: 'caller',
         type: 'address',
@@ -534,6 +550,19 @@ export const CubraVaultAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'uint256[]',
+        name: 'roundIds',
+        type: 'uint256[]',
+      },
+    ],
+    name: 'claimDepositRounds',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'closeDepositRound',
     outputs: [],
@@ -686,6 +715,11 @@ export const CubraVaultAbi = [
             internalType: 'bool',
             name: 'refundable',
             type: 'bool',
+          },
+          {
+            internalType: 'uint32',
+            name: 'liveSlots',
+            type: 'uint32',
           },
         ],
         internalType: 'struct ICubraVaultRounds.DepositRoundInfo',
@@ -1134,6 +1168,11 @@ export const CubraVaultAbi = [
             internalType: 'bool',
             name: 'refundable',
             type: 'bool',
+          },
+          {
+            internalType: 'uint32',
+            name: 'liveSlots',
+            type: 'uint32',
           },
         ],
         internalType: 'struct ICubraVaultRounds.WithdrawalRoundInfo',
@@ -3204,6 +3243,19 @@ export const ICubraVaultRoundsAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'uint256[]',
+        name: 'roundIds',
+        type: 'uint256[]',
+      },
+    ],
+    name: 'claimDepositRounds',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'closeDepositRound',
     outputs: [],
@@ -3301,6 +3353,11 @@ export const ICubraVaultRoundsAbi = [
             internalType: 'bool',
             name: 'refundable',
             type: 'bool',
+          },
+          {
+            internalType: 'uint32',
+            name: 'liveSlots',
+            type: 'uint32',
           },
         ],
         internalType: 'struct ICubraVaultRounds.DepositRoundInfo',
@@ -3606,6 +3663,11 @@ export const ICubraVaultRoundsAbi = [
             internalType: 'bool',
             name: 'refundable',
             type: 'bool',
+          },
+          {
+            internalType: 'uint32',
+            name: 'liveSlots',
+            type: 'uint32',
           },
         ],
         internalType: 'struct ICubraVaultRounds.WithdrawalRoundInfo',

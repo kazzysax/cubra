@@ -101,7 +101,7 @@ void describe('HCU limits (15% margin)', async function () {
     await measure('claim (refund, minimum not met)', c.claim(a, id));
   });
 
-  void it('Phase 2: a round deposit, a full-round claim, a withdrawal request, full-round payouts in both modes, a refund and a cancel are within the margin', async function () {
+  void it('Phase 2: a round deposit, a full-round claim, a 40-slot batch claim, a withdrawal request, full-round payouts in both modes, a refund and a cancel are within the margin', async function () {
     const c = await deployCubra(connection);
     const max = Number(await c.vault.read.maxRoundSize());
     assert.equal(max, 40);
@@ -118,6 +118,19 @@ void describe('HCU limits (15% margin)', async function () {
     await measure(
       'claimDepositRound (full round)',
       c.wait(c.vault.write.claimDepositRound([round], { account: p.account })),
+    );
+    // P2-R-02: claimDepositRounds over 2 closed rounds of 20 slots (40 in all) costs what one full-round claim does.
+    const batch: bigint[] = [];
+    for (let k = 0; k < 2; k++) {
+      batch.push(await c.vault.read.depositRoundCount());
+      for (const [i, w] of wallets.slice(20 * k, 20 * k + 20).entries())
+        await c.depositToRound(w, c.addr(i === 0 ? p : other), ONE);
+      await c.networkHelpers.time.increase(Number(await c.vault.read.roundWindow()));
+      await c.wait(c.vault.write.closeDepositRound());
+    }
+    await measure(
+      'claimDepositRounds (2 rounds, 40 slots)',
+      c.wait(c.vault.write.claimDepositRounds([batch], { account: p.account })),
     );
     for (const q of profiles) await c.fund(q, 2n * ONE);
     for (const toUSDC of [false, true]) {

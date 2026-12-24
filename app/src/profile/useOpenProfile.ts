@@ -5,7 +5,8 @@ import { wagmiConfig } from '../chain/wagmi';
 import { ADDRESSES, CHAIN_ID, IS_DEMO } from '../config/mode';
 import { useMe } from '../data/hooks';
 import { openConnect } from '../data/ui';
-import { openProfile, useProfile, type ProfileOpener } from './store';
+import { useNavigate } from 'react-router-dom';
+import { openProfile, useProfile, usesPassphrase, type ProfileOpener } from './store';
 
 /** Demo: a stand-in "vault" for the typed data's domain (no chain). */
 
@@ -55,8 +56,19 @@ export function friendlyProfileError(e: unknown): string {
 export function useOpenProfile() {
   const me = useMe();
   const p = useProfile();
+  const navigate = useNavigate();
+  const needsPassphrase = usesPassphrase(me.address as Address | undefined);
   return {
     busy: p.status === 'opening',
-    open: () => (me.address ? opener(me.address as Hex).then((o) => openProfile(me.address as Address, o)).catch(() => undefined) : openConnect()),
+    /** This wallet's profile was opened with a passphrase on this browser: open it from the profile panel. */
+    needsPassphrase,
+    open: (passphrase?: string) => {
+      if (!me.address) return openConnect();
+      // Without its passphrase this wallet would open a different, empty profile: ask for it on Money.
+      if (needsPassphrase && passphrase === undefined) return void navigate('/money#profile');
+      return opener(me.address as Hex)
+        .then((o) => openProfile(me.address as Address, o, passphrase))
+        .catch(() => undefined);
+    },
   };
 }

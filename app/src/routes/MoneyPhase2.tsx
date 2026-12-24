@@ -13,7 +13,7 @@ import { ProfilePanel } from '../components/Profile';
 import { Dots, SealedAmount, SealedTag, WhoTag } from '../components/Sealed';
 import { Empty, NotDeployed } from '../components/States';
 import { OkLine, Steps, type StepDef } from '../components/Steps';
-import { CONTRACTS_READY, IS_DEMO } from '../config/mode';
+import { CHAIN_ID, CONTRACTS_READY, IS_DEMO } from '../config/mode';
 import { usePrefetchEncryption } from '../config/zamaWorker';
 import { useActions } from '../data/actionsContext';
 import {
@@ -30,6 +30,7 @@ import {
   useRun,
   useWalletBalances,
   valueOf,
+  friendlyError,
 } from '../data/hooks';
 import { forget } from '../data/session';
 import { openConnect } from '../data/ui';
@@ -37,6 +38,9 @@ import type { RoundInfo, Sealed } from '../data/types';
 import { formatAmount, shortAddress } from '../lib/format';
 import { PLANS, REC, SEAL, TEST_MINT } from '../lib/moneyPlans';
 import { P2, P2_ROUND_RULE } from '../lib/privacy';
+import { chainNow } from '../lib/time';
+import { claimBatches } from '../profile/shared/claims';
+import { closePolicyFor, shouldClose } from '../profile/shared/closePolicy';
 import { busyLabel, TX_STEPS } from '../lib/stages';
 import { noteDepositRound, noteWithdrawal, oneTimeKeyFile, spendOneTime, useProfile, withdrawalsOf, type PendingWithdrawal } from '../profile/store';
 
@@ -57,12 +61,27 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Live slots (vault round 2: taken-back slots don't count). "Ready to close" only once the services would close it. */
 function roundState(r: RoundInfo, min: number | undefined, noun: string): string {
-  if (r.closed) return `closed with ${r.slots} ${noun}${r.slots === 1 ? '' : 's'}`;
-  if (r.closable) return `${r.slots} ${noun}${r.slots === 1 ? '' : 's'}, ready to close`;
-  if (min !== undefined && r.slots < min) return `open, ${r.slots} of ${min} ${noun}s so far`;
-  return `open, ${r.slots} ${noun}${r.slots === 1 ? '' : 's'} so far`;
+  const n = r.live;
+  const s = n === 1 ? '' : 's';
+  if (r.closed) return `closed with ${n} ${noun}${s}`;
+  if (canClose(r)) return `${n} ${noun}${s}, ready to close`;
+  if (r.closable) return `open, ${n} ${noun}${s} so far, closing at ${CLOSE_POLICY.targetSize} or ${policyWait()} after it opened`;
+  if (min !== undefined && n < min) return `open, ${n} of ${min} ${noun}s so far`;
+  return `open, ${n} ${noun}${s} so far`;
 }
+
+/**
+ * P2-L-04: the app closes a round only when the services' close policy would (target size in live slots, or the
+ * maximum wait): profile/shared/closePolicy.ts, a byte-for-byte copy of services/lib/closePolicy.ts. Demo: local.
+ */
+const CLOSE_POLICY = closePolicyFor(IS_DEMO ? 31337 : CHAIN_ID);
+const canClose = (r: RoundInfo) => shouldClose({ ...r, liveSlots: r.live, openedAt: BigInt(r.openedAt) }, CLOSE_POLICY, BigInt(chainNow()));
+const policyWait = () => {
+  const h = CLOSE_POLICY.maxWaitSeconds / 3600;
+  return Number.isInteger(h) ? `${h} ${h === 1 ? 'hour' : 'hours'}` : `${Math.round(CLOSE_POLICY.maxWaitSeconds / 60)} minutes`;
+};
 
 export default function MoneyPhase2() {
   const me = useMe();
@@ -307,16 +326,48 @@ function ClaimStep({ name, min, next }: { name: string; min: number | undefined;
   const actor = useActor();
   const { actions, ready } = useActions();
   const run = useRun();
+  const rules = useRoundRules();
+  const [results, setResults] = useState<{ id: bigint; ok: boolean; note?: string }[]>([]);
   const rows = [...(q.data?.mine ?? [])].sort((a, b) => Number(b.id - a.id));
   const toClaim = q.data?.toClaim ?? [];
-  // P2-H-01: claim every closed round since the profile's first, one after another (gas for each from the relayer).
-  const claimAll = () =>
+  // P2-H-01, P2-R-02: claim every closed round since the profile's first. Rounds go in batches of at most
+  // maxRoundSize slots (claimDepositRounds, one transaction each); a batch that fails is retried round by round,
+  // and a round that still fails doesn't stop the rest. Each round's result is listed.
+  const claimAll = () => {
+    setResults([]);
     void run.run(
       async (on) => {
-        for (const id of toClaim) await actions.claimDepositRound(id, on);
+        // profile/shared/claims.ts, a byte-for-byte copy of services/lib/claims.ts.
+        const batches = claimBatches(toClaim, rules.data?.max ?? 40);
+        const out: { id: bigint; ok: boolean; note?: string }[] = [];
+        const note = (x: { id: bigint; ok: boolean; note?: string }) => {
+          out.push(x);
+          setResults([...out]);
+        };
+        for (const b of batches) {
+          try {
+            await actions.claimDepositRounds(b, on);
+            for (const id of b) note({ id, ok: true });
+          } catch (e) {
+            if (b.length === 1) {
+              note({ id: b[0], ok: false, note: friendlyError(e) });
+              continue;
+            }
+            for (const id of b)
+              try {
+                await actions.claimDepositRound(id, on);
+                note({ id, ok: true });
+              } catch (e2) {
+                note({ id, ok: false, note: friendlyError(e2) });
+              }
+          }
+        }
+        const failed = out.filter((x) => !x.ok).length;
+        if (failed) throw new Error(`${failed} of ${out.length} ${out.length === 1 ? 'round' : 'rounds'} couldn’t be claimed yet. The rest are in your profile. Try again later.`);
       },
-      { title: toClaim.length === 1 ? `Claim from round #${toClaim[0]}` : `Claim from ${toClaim.length} rounds`, success: 'Claimed into your profile', to: '/money#claim', toLabel: 'Open Money' },
+      { title: toClaim.length === 1 ? `Claim from round #${toClaim[0].id}` : `Claim from ${toClaim.length} rounds`, success: 'Claimed into your profile', to: '/money#claim', toLabel: 'Open Money' },
     );
+  };
   return (
     <div className="mstep" id="claim">
       <StepHead n={3} title="Claim from the round" sub="After the round closes, your profile claims what your wallet put in. The vault matches it on encrypted data." />
@@ -339,6 +390,18 @@ function ClaimStep({ name, min, next }: { name: string; min: number | undefined;
           </div>
         )}
         {(run.busy || run.error) && <Steps run={run} plan={PROFILE_TX} />}
+        {results.length > 0 && (
+          <ul className="claim-res" aria-live="polite">
+            {results.map((x) => (
+              <li key={String(x.id)} className={x.ok ? 'ok' : 'no'}>
+                <Icon name={x.ok ? 'check' : 'alert'} />
+                <span>
+                  Round #{String(x.id)}: {x.ok ? 'claimed' : x.note}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         {run.error && <p className="hint">{run.error}</p>}
         {!actor && rows.some((r) => r.closed && !r.claimed) && <p className="fine">Open your profile to claim.</p>}
         <p className="who-line">
@@ -364,7 +427,7 @@ function DepositRow({ r, min }: { r: MyDeposit; min: number | undefined }) {
       <div className="round-l">
         <b className="num">Round #{String(r.id)}</b>
         <span>{r.back ? 'taken back to your wallet' : r.claimed ? 'claimed by your profile' : r.closed ? 'closed, ready to claim' : roundState(r, min, 'deposit')}</span>
-        {r.closed && !r.claimed && <small>{P2.roundHides(r.slots - 1)}</small>}
+        {r.closed && !r.claimed && <small>{P2.roundHides(r.live - 1)}</small>}
         {!r.closed && r.refundable && r.hasSlot && !r.back && <small>{P2.stuck}</small>}
       </div>
       {r.back ? (
@@ -389,7 +452,7 @@ function DepositRow({ r, min }: { r: MyDeposit; min: number | undefined }) {
         >
           {back.busy ? busyLabel(back.stage) : 'Get it back'}
         </button>
-      ) : r.closable ? (
+      ) : canClose(r) ? (
         <button
           type="button"
           className="btn btn-quiet sm"
@@ -675,7 +738,7 @@ function PayRow({
         >
           {more.busy ? busyLabel(more.stage) : 'Get it back'}
         </button>
-      ) : r.closable ? (
+      ) : canClose(r) ? (
         <button
           type="button"
           className="btn btn-quiet sm"

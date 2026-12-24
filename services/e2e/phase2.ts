@@ -69,6 +69,8 @@ import {
 } from '../lib/profile.ts';
 import { payoutTypedData, solvePow, type PowChallenge, type PowRoute } from '../lib/relayerProtocol.ts';
 import { depositRound, withdrawalRound } from '../lib/rounds.ts';
+import { claimBatches } from '../lib/claims.ts';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { chainNow, makeLogger, reason, send, sleep, type Sender } from '../lib/tx.ts';
 import { Keeper } from '../keeper/core.ts';
 import { relayerConfig } from '../relayer/config.ts';
@@ -268,8 +270,9 @@ async function main() {
     };
     const keeper = new Keeper({ markets: addrs.markets, vault: addrs.vault, sender: keeperA.s, log: makeLogger('keeper') });
     /** GET /pow and solve it, as the app does (lib/relayerProtocol.ts). */
-    const powFor = async (route: PowRoute, subject: Address) => {
-      const r = await fetch(`${RELAYER}/pow?route=${route}&subject=${subject}`);
+    const powFor = async (route: PowRoute, subject: Address, round?: { kind: 'deposit' | 'withdrawal'; id: bigint }) => {
+      const q = round ? `&kind=${round.kind}&round=${round.id}` : '';
+      const r = await fetch(`${RELAYER}/pow?route=${route}&subject=${subject}${q}`);
       if (r.status !== 200) throw new Error(`/pow answered ${r.status}`);
       return solvePow((await r.json()) as PowChallenge);
     };
@@ -282,7 +285,7 @@ async function main() {
       const { threshold } = await relayer.levels();
       if ((await pc.getBalance({ address: a })) >= threshold) return;
       if (!round) throw new Error('no closed round to name in /gas yet');
-      const r = await post('/gas', { address: a, round: ref(round), pow: await powFor('gas', a) });
+      const r = await post('/gas', { address: a, round: ref(round), pow: await powFor('gas', a, round) });
       topUpCalls++;
       if (r.status !== 202) throw new Error(`/gas answered ${r.status} ${JSON.stringify(r.body)}`);
       for (let i = 0; i < 60 && (await pc.getBalance({ address: a })) < threshold; i++) await sleep(200);
@@ -510,6 +513,51 @@ async function main() {
       check(G2, 'a repeated claim differs only by the (public) balance initialization', onlyInit, `${first.length} vs ${again.length} events`);
       check(G2, "copying another deposit's data credits that profile with your money", (await vaultOf(profiles[3])) === usdc(25), 'P4 got W4 20 + W3 5');
     }
+    {
+      // P2-R-02: one transaction claims several rounds (claimDepositRounds, total slots <= maxRoundSize).
+      const batches = claimBatches([{ id: R0, slots: info.slots }, { id: R1, slots: 3 }], Number(maxRound));
+      const pack = claimBatches(
+        [30, 15, 5, 40, 1].map((n, i) => ({ id: BigInt(i), slots: n })),
+        40,
+      );
+      check(G2, 'claimBatches packs rounds up to maxRoundSize slots per batch', batches.length === 1 && JSON.stringify(pack.map((b) => b.map(Number))) === '[[0],[1,2],[3],[4]]', JSON.stringify(pack.map((b) => b.map(Number))));
+      const p = profiles[6];
+      const { receipt } = await asProfile(p, () => send(p.s, { address: addrs.vault, abi: vaultAbi, functionName: 'claimDepositRounds', args: [batches[0]] }));
+      const claimed = parseEventLogs({ abi: vaultAbi, logs: receipt.logs, eventName: 'DepositRoundClaimed' });
+      check(G2, `claimDepositRounds([${batches[0].join(', ')}]) claims both rounds in one transaction (P7: credits 0)`, claimed.length === 2 && (await vaultOf(p)) === want[6], `${claimed.length} DepositRoundClaimed, gas ${receipt.gasUsed}`);
+      await expectRevert(G2, 'an empty batch reverts CubraVaultBatchTooLarge', () => send(p.s, { address: addrs.vault, abi: vaultAbi, functionName: 'claimDepositRounds', args: [[]] }), 'CubraVaultBatchTooLarge');
+    }
+    {
+      // P2-R-02 / P2-M-04 recheck: an address the vault shows in the named round (it claimed it) is never counted
+      // per round; a fresh address is. A second relayer with no room for unverified top-ups shows both.
+      const tight = new Relayer({
+        sender: { publicClient: pc, walletClient: walletClientFor(net, relayerA), account: relayerA },
+        config: relayerConfig(31337, {}, { unverifiedGasRoundFactor: 0, listenPort: 0 }),
+        vault: addrs.vault,
+        cUSDC: addrs.cUSDC,
+        refuse: [addrs.vault, addrs.markets, addrs.cUSDC, addrs.USDC, relayerA.address],
+        sdk: () => sdkFor(net, pc, walletClientFor(net, relayerA)),
+        log: makeLogger('relayer2'),
+      });
+      const ask = async (a: Address) => {
+        const pow = await solvePow(await tight.challenge('gas', a, 'deposit', R0));
+        return tight.requestGas({ address: a, round: { kind: 'deposit', id: Number(R0) }, pow }).then(
+          (r) => `ok ${r.status}`,
+          (e) => `refused ${e.status}`,
+        );
+      };
+      const fresh = privateKeyToAccount(generatePrivateKey()).address;
+      const [mine, theirs] = [await ask(profiles[0].account.address), await ask(fresh)];
+      const bitsMine = (await tight.challenge('gas', profiles[0].account.address, 'deposit', R0)).bits;
+      const bitsFresh = (await tight.challenge('gas', fresh, 'deposit', R0)).bits;
+      check(
+        G2,
+        'gas for a profile that claimed the round is exempt from the per-round quota; a stranger is not, and works harder',
+        mine.startsWith('ok') && theirs === 'refused 429' && bitsFresh > bitsMine,
+        `claimer: ${mine}, stranger: ${theirs}; work ${bitsMine} vs ${bitsFresh} bits`,
+      );
+      await tight.stop();
+    }
     await aclSlots(G2, `deposit rounds ${R0} and ${R1} (after claims)`, [
       ...(await slotHandles('deposit', R0, info.slots)),
       ...(await slotHandles('deposit', R1, 3)),
@@ -697,9 +745,9 @@ async function main() {
               round: Number(round),
               destination: d.address,
               signature: await d.signTypedData(payoutTypedData(31337, addrs.vault, round, d.address)),
-              pow: await powFor('payout', d.address),
+              pow: await powFor('payout', d.address, { kind: 'withdrawal', id: round }),
             }
-          : { round: Number(round), destination: d.address, pow: await powFor('payout-open', d.address) },
+          : { round: Number(round), destination: d.address, pow: await powFor('payout-open', d.address, { kind: 'withdrawal', id: round }) },
       );
     {
       const r = await payDest(cw[1], dest(0));
@@ -737,6 +785,37 @@ async function main() {
 
     const payTx: Hex[] = [];
     const stranger = withdrawalAccount(profKeys[6], 0); // P7's one-time address: no slot anywhere
+    {
+      // P2-M-04 recheck (relayer-dos.mts): fresh keys sign payouts to themselves. They are paid 0 and can't use up
+      // the round: the budget is 2 x maxRoundSize, and the work grows with each doubling past the round's slots.
+      const early = await relayer.challenge('payout', stranger.address, 'withdrawal', cw[1]);
+      const earlyPow = await solvePow(early); // solved at today's difficulty, sent after the junk
+      let junkPaid = 0;
+      for (let i = 0; i < 2 * wcA.liveSlots; i++) {
+        const j = privateKeyToAccount(generatePrivateKey());
+        const pow = await solvePow(await (await fetch(`${RELAYER}/pow?route=payout&subject=${j.address}&kind=withdrawal&round=${cw[1]}`)).json());
+        const r = await post('/payout', {
+          round: Number(cw[1]),
+          destination: j.address,
+          signature: await j.signTypedData(payoutTypedData(31337, addrs.vault, cw[1], j.address)),
+          pow,
+        });
+        if (r.status === 200) junkPaid++;
+      }
+      const after = (await relayer.challenge('payout', stranger.address, 'withdrawal', cw[1])).bits;
+      const stale = await post('/payout', {
+        round: Number(cw[1]),
+        destination: stranger.address,
+        signature: await stranger.signTypedData(payoutTypedData(31337, addrs.vault, cw[1], stranger.address)),
+        pow: earlyPow,
+      });
+      check(
+        G4,
+        `${junkPaid} junk signed payouts later, the round's work is harder (${early.bits} -> ${after} bits) and work solved before is refused`,
+        junkPaid === 2 * wcA.liveSlots && after > early.bits && stale.status === 403,
+        `${stale.status} ${JSON.stringify(stale.body).slice(0, 90)}`,
+      );
+    }
     for (const w of W) {
       const d = dest(w.p);
       const name = profiles[w.p].name;
@@ -885,6 +964,11 @@ async function main() {
       const ds = await read<readonly [boolean, boolean]>(addrs.vault, vaultAbi, 'depositSlotOf', [R2, wallets[0].account.address]);
       const ws = await read<readonly [boolean, boolean]>(addrs.vault, vaultAbi, 'withdrawalSlotOf', [wid, p.account.address]);
       check(G6, 'depositSlotOf and withdrawalSlotOf show the slots as taken back', ds[0] && ds[1] && ws[0] && ws[1]);
+      const [d2, w2] = [await depositRound(pc, addrs.vault, R2), await withdrawalRound(pc, addrs.vault, wid)];
+      check(G6, 'taken-back slots no longer count as live (P2-R-01)', d2.liveSlots === 0 && w2.liveSlots === 0 && d2.slots === 1 && !d2.closable, `deposit ${d2.liveSlots}/${d2.slots}, withdrawal ${w2.liveSlots}/${w2.slots}`);
+      await wallets[1].sdk.createToken(addrs.cUSDC).confidentialTransferAndCall(addrs.vault, usdc(1), await dataFor(wallets[1], profiles[1].account.address));
+      const cur = await read<readonly [boolean, bigint]>(addrs.vault, vaultAbi, 'currentDepositRound');
+      check(G6, 'a stuck round takes no new slots: the next deposit opens a fresh round', cur[0] && cur[1] > R2 && (await depositRound(pc, addrs.vault, R2)).slots === 1, `deposit went to round ${cur[1]}`);
       await aclSlots(G6, `stuck rounds ${R2} (deposit) and ${wid} (withdrawal)`, [...(await slotHandles('deposit', R2, 1)), ...(await slotHandles('withdrawal', wid, 1))]);
     }
 

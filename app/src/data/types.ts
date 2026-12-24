@@ -175,7 +175,10 @@ export interface CubraReads {
 /** A deposit or withdrawal round's public state (ICubraVaultRounds). Never an amount or a slot's address. */
 export interface RoundInfo {
   id: bigint;
+  /** Slot indices ever filled, taken-back ones included (what the slot-handle views iterate). */
   slots: number;
+  /** Live slots: not refunded or cancelled. The round's real size; the one to show (vault round 2). */
+  live: number;
   /** Block time of the first slot; 0 while the round has no slot yet. */
   openedAt: number;
   closed: boolean;
@@ -255,6 +258,8 @@ export interface CubraActions {
   closeDepositRound(on: OnStage): Promise<void>;
   /** Profile: claim from a closed deposit round. */
   claimDepositRound(round: bigint, on: OnStage): Promise<void>;
+  /** Several closed deposit rounds in one transaction (vault round 2); their total slots at most maxRoundSize. */
+  claimDepositRounds(rounds: bigint[], on: OnStage): Promise<void>;
   /** Profile: file a withdrawal (amount and destination encrypted together). Returns the round it joined. */
   requestWithdrawal(amount: bigint, destination: Address, toUSDC: boolean, on: OnStage): Promise<bigint>;
   /** Anyone: close the open withdrawal round of a mode once it is closable. */

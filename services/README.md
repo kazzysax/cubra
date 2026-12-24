@@ -136,6 +136,10 @@ behind `VITE_PHASE2` until the reveal. The services pieces:
   - `withdrawalKey(profileKey, i)`: keccak256(key ‖ "withdraw" ‖ uint256 i), with `withdrawalAccount`.
 
   The typed data, the normalization, the word lists and the encodings are protocol: never edit them in place.
+- **`lib/closePolicy.ts`** (pure, the app copies it for "Close round"): `closePolicyFor(chainId)`, `shouldClose`,
+  `secondsUntilClose`. Local: close at once. Testnet: 8 **live** slots or 6 h.
+- **`lib/claims.ts`** (pure, the app copies it): `claimBatches(rounds, maxRoundSize)` packs `claimDepositRounds`
+  batches of at most 40 slots (P2-R-02).
 - **`lib/relayerProtocol.ts`** (pure viem, the app copies it too): the proof-of-work scheme (`solvePow`,
   `checkPow`) and the signed-payout typed data (`payoutTypedData`, `Payout(uint256 round,address destination)`).
 - **`relayer/`** (P2-M-04, P2-M-05, P2-L-04):

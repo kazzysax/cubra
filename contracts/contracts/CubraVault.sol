@@ -66,6 +66,7 @@ contract CubraVault is
     error CubraVaultAlreadyPaid(uint256 roundId, address destination);
     error CubraVaultNotStuck(uint256 roundId);
     error CubraVaultNoSlot(uint256 roundId, address account);
+    error CubraVaultBatchTooLarge(uint256 slots, uint256 max);
 
     /// Most slots a round holds, from the HCU measurements (HCU_REPORT.md): claimDepositRound and payOut on a full
     /// round stay within 85% of both HCU limits.
@@ -79,7 +80,8 @@ contract CubraVault is
 
     /// Public round state. Deposit rounds and withdrawal rounds have their own ids.
     struct Round {
-        uint32 slots;
+        uint32 slots; // slot indices filled
+        uint32 live; // slots not taken back
         uint64 openedAt;
         bool closed;
         bool toUSDC; // withdrawal rounds only
@@ -278,8 +280,14 @@ contract CubraVault is
         FHE.allowThis(profile);
         FHE.allowThis(own);
 
+        uint256 open = _openDeposit;
+        if (open != 0 && _stuck(_depositRounds[open - 1])) {
+            // A stuck round takes no new slots: close it if it may close, otherwise leave it (refundable).
+            if (_closable(_depositRounds[open - 1])) _closeDeposit(open - 1, _depositRounds[open - 1]);
+            else _openDeposit = 0;
+        }
         if (_openDeposit == 0) {
-            _depositRounds.push(Round(0, uint64(block.timestamp), false, false));
+            _depositRounds.push(Round(0, 0, uint64(block.timestamp), false, false));
             _openDeposit = _depositRounds.length;
         }
         uint256 id = _openDeposit - 1;
@@ -289,6 +297,7 @@ contract CubraVault is
         _depositSlots[id][index] = Slot(profile, own);
         _depositSlotOf[id][wallet] = SlotRef(uint32(index + 1), false);
         r.slots = uint32(index + 1);
+        r.live += 1;
 
         emit DepositedToRound(id, wallet);
         if (index + 1 == _maxRoundSize()) _closeDeposit(id, r);
@@ -304,10 +313,32 @@ contract CubraVault is
     /// @inheritdoc ICubraVaultRounds
     function claimDepositRound(uint256 roundId) external nonReentrant {
         Round storage r = _closedRound(_depositRounds, roundId);
-        euint64 claimed = _matchAndZero(_depositSlots[roundId], r.slots, msg.sender);
-        _setBalance(msg.sender, FHE.add(_balances[msg.sender], claimed));
+        euint64[] memory parts = new euint64[](r.slots);
+        _takeMatching(_depositSlots[roundId], r.slots, msg.sender, FHE.asEuint64(0), parts, 0);
+        _setBalance(msg.sender, FHE.add(_balances[msg.sender], _treeSum(parts)));
         _claimed[roundId][msg.sender] = true;
         emit DepositRoundClaimed(roundId, msg.sender);
+    }
+
+    /// @inheritdoc ICubraVaultRounds
+    /// @dev All the rounds' taken parts go into one balanced tree, then one add to the balance: the same HCU and
+    /// depth as a single claim over the same total number of slots.
+    function claimDepositRounds(uint256[] calldata roundIds) external nonReentrant {
+        uint256 total = 0;
+        for (uint256 k = 0; k < roundIds.length; ++k) total += _closedRound(_depositRounds, roundIds[k]).slots;
+        if (total == 0 || total > _maxRoundSize()) revert CubraVaultBatchTooLarge(total, _maxRoundSize());
+        euint64 zero = FHE.asEuint64(0);
+        euint64[] memory parts = new euint64[](total);
+        uint256 offset = 0;
+        for (uint256 k = 0; k < roundIds.length; ++k) {
+            uint256 id = roundIds[k];
+            uint256 count = _depositRounds[id].slots;
+            _takeMatching(_depositSlots[id], count, msg.sender, zero, parts, offset);
+            offset += count;
+            _claimed[id][msg.sender] = true;
+            emit DepositRoundClaimed(id, msg.sender);
+        }
+        _setBalance(msg.sender, FHE.add(_balances[msg.sender], _treeSum(parts)));
     }
 
     /// @inheritdoc ICubraVaultRounds
@@ -338,8 +369,14 @@ contract CubraVault is
         FHE.allowThis(debited);
 
         uint256 mode = toUSDC ? 1 : 0;
+        uint256 open = _openWithdrawal[mode];
+        if (open != 0 && _stuck(_withdrawalRounds[open - 1])) {
+            // A stuck round takes no new slots: close it if it may close, otherwise leave it (cancellable).
+            if (_closable(_withdrawalRounds[open - 1])) _closeWithdrawal(open - 1, _withdrawalRounds[open - 1]);
+            else _openWithdrawal[mode] = 0;
+        }
         if (_openWithdrawal[mode] == 0) {
-            _withdrawalRounds.push(Round(0, uint64(block.timestamp), false, toUSDC));
+            _withdrawalRounds.push(Round(0, 0, uint64(block.timestamp), false, toUSDC));
             _openWithdrawal[mode] = _withdrawalRounds.length;
         }
         uint256 id = _openWithdrawal[mode] - 1;
@@ -349,6 +386,7 @@ contract CubraVault is
         _withdrawalSlots[id][index] = Slot(dest, debited);
         _withdrawalSlotOf[id][msg.sender] = SlotRef(uint32(index + 1), false);
         r.slots = uint32(index + 1);
+        r.live += 1;
 
         emit WithdrawalRequested(id, msg.sender, toUSDC);
         if (index + 1 == _maxRoundSize()) _closeWithdrawal(id, r);
@@ -377,7 +415,9 @@ contract CubraVault is
         if (destination == address(0) || destination == address(this)) revert CubraVaultZeroAddress();
         Round storage r = _closedRound(_withdrawalRounds, roundId);
         if (_paid[roundId][destination]) revert CubraVaultAlreadyPaid(roundId, destination);
-        euint64 sum = _matchAndZero(_withdrawalSlots[roundId], r.slots, destination);
+        euint64[] memory parts = new euint64[](r.slots);
+        _takeMatching(_withdrawalSlots[roundId], r.slots, destination, FHE.asEuint64(0), parts, 0);
+        euint64 sum = _treeSum(parts);
         _paid[roundId][destination] = true;
 
         // The token needs transient access to move `sum`; the vault holds it (it computed `sum`).
@@ -449,7 +489,7 @@ contract CubraVault is
     function depositRound(uint256 roundId) external view returns (DepositRoundInfo memory info) {
         if (roundId >= _depositRounds.length) return info;
         Round storage r = _depositRounds[roundId];
-        return DepositRoundInfo(r.slots, r.openedAt, r.closed, _closable(r), _stuck(r));
+        return DepositRoundInfo(r.slots, r.openedAt, r.closed, _closable(r), _stuck(r), r.live);
     }
 
     /// @inheritdoc ICubraVaultRounds
@@ -472,7 +512,7 @@ contract CubraVault is
     function withdrawalRound(uint256 roundId) external view returns (WithdrawalRoundInfo memory info) {
         if (roundId >= _withdrawalRounds.length) return info;
         Round storage r = _withdrawalRounds[roundId];
-        return WithdrawalRoundInfo(r.slots, r.openedAt, r.closed, _closable(r), r.toUSDC, _stuck(r));
+        return WithdrawalRoundInfo(r.slots, r.openedAt, r.closed, _closable(r), r.toUSDC, _stuck(r), r.live);
     }
 
     /// @inheritdoc ICubraVaultRounds
@@ -500,7 +540,7 @@ contract CubraVault is
     }
 
     function _closable(Round storage r) private view returns (bool) {
-        return !r.closed && r.slots >= _minRoundSize && block.timestamp >= r.openedAt + _roundWindow;
+        return !r.closed && r.live >= _minRoundSize && block.timestamp >= r.openedAt + _roundWindow;
     }
 
     function _stuck(Round storage r) private view returns (bool) {
@@ -519,6 +559,7 @@ contract CubraVault is
         SlotRef storage ref = refs[roundId][msg.sender];
         if (ref.indexPlusOne == 0 || ref.takenBack) revert CubraVaultNoSlot(roundId, msg.sender);
         ref.takenBack = true;
+        rounds[roundId].live -= 1;
         return slots[roundId][ref.indexPlusOne - 1];
     }
 
@@ -536,34 +577,40 @@ contract CubraVault is
     function _closeDeposit(uint256 id, Round storage r) private {
         r.closed = true;
         _openDeposit = 0;
-        emit DepositRoundClosed(id, r.slots);
+        emit DepositRoundClosed(id, r.live);
     }
 
     function _closeWithdrawal(uint256 id, Round storage r) private {
         r.closed = true;
         _openWithdrawal[r.toUSDC ? 1 : 0] = 0;
-        emit WithdrawalRoundClosed(id, r.slots);
+        emit WithdrawalRoundClosed(id, r.live);
     }
 
-    /// @dev For every slot: m = (slot.who == account) on encrypted data; takes select(m, amount, 0) and leaves
-    /// select(m, 0, amount) in the slot. Every slot gets a new handle and the same operations run whether or not
-    /// anything matched. The taken parts are summed as a balanced tree, so the depth grows with log2(slots).
-    function _matchAndZero(
+    /// @dev For every slot: m = (slot.who == account) on encrypted data; puts select(m, amount, 0) into
+    /// parts[offset + i] and leaves select(m, 0, amount) in the slot. Every slot gets a new handle and the same
+    /// operations run whether or not anything matched.
+    function _takeMatching(
         mapping(uint256 => Slot) storage slots,
         uint256 count,
-        address account
-    ) private returns (euint64) {
-        euint64 zero = FHE.asEuint64(0);
-        euint64[] memory parts = new euint64[](count);
+        address account,
+        euint64 zero,
+        euint64[] memory parts,
+        uint256 offset
+    ) private {
         for (uint256 i = 0; i < count; ++i) {
             Slot storage s = slots[i];
             ebool m = FHE.eq(s.who, account);
-            parts[i] = FHE.select(m, s.amount, zero);
+            parts[offset + i] = FHE.select(m, s.amount, zero);
             euint64 rest = FHE.select(m, zero, s.amount);
             FHE.allowThis(rest);
             s.amount = rest;
         }
-        uint256 n = count;
+    }
+
+    /// @dev Sums the parts as a balanced tree, so the depth grows with log2(parts.length). Needs at least one
+    /// part (a closed round has at least minRoundSize() >= 2 slots; a batch at least one). Overwrites `parts`.
+    function _treeSum(euint64[] memory parts) private returns (euint64) {
+        uint256 n = parts.length;
         while (n > 1) {
             uint256 half = n / 2;
             for (uint256 i = 0; i < half; ++i) parts[i] = FHE.add(parts[2 * i], parts[2 * i + 1]);

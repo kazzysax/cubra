@@ -30,3 +30,4 @@ export const RELAYER_URL = PHASE2
 export const PROFILE_RPC = PHASE2
   ? String(import.meta.env.VITE_PROFILE_RPC ?? (MODE === 'testnet' ? 'https://bsc-testnet-rpc.publicnode.com' : LOCAL_RPC))
   : '';
+

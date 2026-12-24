@@ -191,6 +191,24 @@ node's `eth_signTypedData_v4`, claim all with relayer gas, signed payouts, relay
 chain, stuck deposit and withdrawal taken back after `stuckTimeout`, 689 browser requests with none naming a wallet
 and its profile, and the chain scan. Screenshots: `screenshots/p2-*.png` (18, incl. `p2-money-claim-all-*`).
 
+## Phase 2 round 2 (PHASE2 §8 "App", challenger recheck), Dec 24
+
+| Finding | Fix |
+|---|---|
+| P2-R-02 | Claim all packs rounds into `claimDepositRounds` batches with `claimBatches` (`profile/shared/claims.ts`, byte-for-byte copy of services) of at most `maxRoundSize` slots; a failed batch is retried round by round, a failed round doesn't stop the rest, and each round's result is listed under the button |
+| P2-R-04 | A new profile starts 1 to 5 rounds (random) before the latest round; those rounds credit 0 |
+| P2-R-03 | Profile key v3 in `src/profile/shared/profile.ts`: the signed warning tells the user to check the site address (domain version 3), and an optional passphrase is mixed in, `keccak256(r ‖ s ‖ PBKDF2-SHA256(NFKC(passphrase), salt bound to chain, vault and wallet, 600000))`; empty means none. The panel shows "check that your wallet shows <host>", an "Add a passphrase" field, and asks for it again when this browser has seen the wallet use one (a hashed-tag flag, never the passphrase). Backups (v3) carry `passphrase: true`, never the passphrase. **The services copy (`services/lib/profile.ts`) must be synced from this file** |
+| P2-L-04 | "Close round" shows only when the services' close policy would close the round (`closePolicyFor` / `shouldClose` from `profile/shared/closePolicy.ts`, byte-for-byte copy of services): 8 live slots or 6 h on testnet, as soon as closable on a local node and in the demo. Otherwise the row says when it will close |
+| P2-M-04 recheck | `GET /pow` now carries the request's `kind` and `round` |
+| Vault round 2 | Round sizes shown are `liveSlots`; a stuck open round is skipped (the next deposit or request opens a fresh round, as the vault does); `CubraVaultBatchTooLarge` decoded. `lib/roundsAbi.ts` adds `liveSlots`, `claimDepositRounds` and the error by hand from the interface, checked against the compiled artifact; regenerate once `contracts/exports` has them |
+
+**Checks (Dec 24):** `npm run check`, `npm run build:testnet` clean; `check-phase2-off.mjs` PASS. Phase 1
+`e2e-local.mjs` PASS (fresh node, round-2 vault). `e2e-phase2.mjs` off PASS; on PASS, 17 steps (random early start:
+2 to 6 rounds to claim, per-round results, site check, passphrase profile and backup flag). `e2e-phase2-local.mjs`
+PASS: key v3 profiles from the node's typed-data signature, every claim sent as `claimDepositRounds` (checked on
+chain), signed payouts, relayer gas to a one-time address, stuck deposit and withdrawal taken back, 700 browser
+requests with none naming a wallet and its profile, and the chain scan.
+
 ## H-02 and Predict.fun (docs/interfaces/CHANGES.md, Dec 23)
 
 | Change | In the app | Checked |

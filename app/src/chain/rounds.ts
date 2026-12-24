@@ -61,10 +61,11 @@ const cusdcUnwrapAbi = [
   { type: 'function', name: 'unwrapRequester', stateMutability: 'view', inputs: [{ name: 'id', type: 'bytes32' }], outputs: [{ name: '', type: 'address' }] },
 ] as const;
 
-type RawRound = { slots: number; openedAt: bigint; closed: boolean; closable: boolean; toUSDC?: boolean; refundable?: boolean };
+type RawRound = { slots: number; openedAt: bigint; closed: boolean; closable: boolean; toUSDC?: boolean; refundable?: boolean; liveSlots?: number };
 const toRound = (id: bigint, r: RawRound): RoundInfo => ({
   id,
   slots: Number(r.slots),
+  live: Number(r.liveSlots ?? r.slots),
   openedAt: Number(r.openedAt),
   closed: r.closed,
   closable: r.closable,
@@ -84,7 +85,11 @@ export const chainRoundReads: RoundReads = {
   },
   async openDepositRound() {
     const [open, id] = await read<[boolean, bigint]>('currentDepositRound');
-    if (open) return chainRoundReads.depositRound(id);
+    if (open) {
+      const r = await chainRoundReads.depositRound(id);
+      // A stuck round takes no new slots: the next deposit opens a fresh round.
+      if (!r.refundable) return r;
+    }
     const next = await read<bigint>('depositRoundCount');
     return toRound(next, { slots: 0, openedAt: 0n, closed: false, closable: false, refundable: false });
   },
@@ -93,7 +98,10 @@ export const chainRoundReads: RoundReads = {
   },
   async openWithdrawalRound(toUSDC) {
     const [open, id] = await read<[boolean, bigint]>('currentWithdrawalRound', [toUSDC]);
-    if (open) return chainRoundReads.withdrawalRound(id);
+    if (open) {
+      const r = await chainRoundReads.withdrawalRound(id);
+      if (!r.refundable) return r;
+    }
     const next = await read<bigint>('withdrawalRoundCount');
     return toRound(next, { slots: 0, openedAt: 0n, closed: false, closable: false, toUSDC });
   },

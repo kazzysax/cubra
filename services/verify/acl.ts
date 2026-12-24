@@ -402,8 +402,8 @@ async function main() {
         complete &&= x.complete;
         for (const o of x.others) bad.push(`${h.slice(0, 10)}… ${o === 'PUBLIC' ? 'is PUBLIC' : `held by ${o}`}`);
       }
-      const size = `${r.slots} slot(s), ${r.closed ? 'closed' : r.refundable ? 'stuck (slots can be taken back)' : r.closable ? 'open, closable' : 'open'}`;
-      const small = r.closed && BigInt(r.slots) < pr.minRoundSize;
+      const size = `${r.liveSlots} live of ${r.slots} slot(s), ${r.closed ? 'closed' : r.refundable ? 'stuck (slots can be taken back)' : r.closable ? 'open, closable' : 'open'}`;
+      const small = r.closed && BigInt(r.liveSlots) < pr.minRoundSize;
       add('rounds', `${roundLabel(r)}: size and slot handles`, bad.length ? 'FAIL' : small ? 'WARN' : 'OK', bad.length ? bad.slice(0, 5).join('; ') + (bad.length > 5 ? `; and ${bad.length - 5} more` : '') : `${size}${small ? ` (below minRoundSize ${pr.minRoundSize})` : ''}; ${hs.filter((h) => h !== ZERO).length} handle(s), the vault's only, never public: ${scopeNote(complete)}`);
     }
     if (logsOk) add('rounds', 'who used the rounds (public anyway, from the vault events)', 'INFO', `${roundWallets.size} depositing wallet(s), ${roundProfiles.size} profile(s), ${destinations.size} payout destination(s)`);

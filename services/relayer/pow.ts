@@ -13,7 +13,7 @@ export class PowIssuer {
   private used = new Map<string, number>(); // challenge -> expiresAt
 
   constructor(
-    private bits: Record<PowRoute, number>,
+    readonly bits: Record<PowRoute, number>,
     private ttlSeconds: number,
     private now: () => number = () => Math.floor(Date.now() / 1000),
   ) {}
@@ -27,17 +27,16 @@ export class PowIssuer {
     return v as PowRoute;
   }
 
-  /** GET /pow?route=…&subject=0x… */
-  issue(route: PowRoute, subject: Address): PowChallenge {
+  /** GET /pow?route=…&subject=0x…; `bits` defaults to the route's base difficulty. */
+  issue(route: PowRoute, subject: Address, bits = this.bits[route]): PowChallenge {
     const expiresAt = this.now() + this.ttlSeconds;
-    const bits = this.bits[route];
     const rand = randomBytes(12).toString('hex');
     const challenge = `${expiresAt}.${bits}.${rand}.${this.mac(route, subject, expiresAt, bits, rand)}`;
     return { route, subject, challenge, bits, expiresAt };
   }
 
   /** Throws a 403 unless `pow` solves a challenge this relayer issued for (route, subject), unexpired and unused. */
-  verify(pow: unknown, route: PowRoute, subject: Address): void {
+  verify(pow: unknown, route: PowRoute, subject: Address, minBits = this.bits[route]): void {
     const p = pow as { challenge?: unknown; nonce?: unknown } | undefined;
     if (!p || typeof p.challenge !== 'string' || (typeof p.nonce !== 'string' && typeof p.nonce !== 'number'))
       throw new RelayerError(400, `this request needs a proof of work: GET /pow?route=${route}&subject=<address>, then send {challenge, nonce} as "pow"`);
@@ -50,7 +49,7 @@ export class PowIssuer {
     if (!timingSafeEqual(want, Buffer.from(mac, 'hex'))) throw new RelayerError(403, 'this challenge was not issued for this route and address');
     const now = this.now();
     if (expiresAt < now) throw new RelayerError(403, 'the proof-of-work challenge has expired; ask for a new one');
-    if (bits < this.bits[route]) throw new RelayerError(403, 'the proof-of-work challenge is easier than this route needs now; ask for a new one');
+    if (bits < minBits) throw new RelayerError(403, 'the proof-of-work challenge is easier than this route needs now; ask for a new one');
     if (this.used.has(p.challenge)) throw new RelayerError(403, 'this proof of work was already used; ask for a new challenge');
     if (!checkPow(p.challenge, route, subject, String(p.nonce), bits)) throw new RelayerError(403, 'the proof of work does not solve the challenge');
     this.prune(now);

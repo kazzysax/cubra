@@ -2,4 +2,4 @@
 import type * as Real from '../useOpenProfile';
 
 export const friendlyProfileError: typeof Real.friendlyProfileError = () => '';
-export const useOpenProfile: typeof Real.useOpenProfile = () => ({ busy: false, open: async () => undefined });
+export const useOpenProfile: typeof Real.useOpenProfile = () => ({ busy: false, needsPassphrase: false, open: () => undefined });

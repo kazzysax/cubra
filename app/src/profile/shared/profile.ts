@@ -1,14 +1,22 @@
-// Phase 2 profile keys, v2 (docs/PHASE2.md §2 and §7, challenger P2-H-03). Nothing here sends a transaction: a
+// Phase 2 profile keys, v3 (docs/PHASE2.md §2, §7 and §8; challenger P2-H-03, P2-R-03). Nothing here sends a transaction: a
 // profile is derived from ONE wallet signature over EIP-712 typed data, kept in memory only, and recovered by
 // signing again on any device.
 //
-//   signature        = the wallet's EIP-712 signature of OpenProfile (domain: Cubra, version 2, chainId, vault)
-//   profileKey       = keccak256(r ‖ s), s normalized to low-s, v ignored: the 65-byte and the 64-byte (EIP-2098)
-//                      forms give the same key. Only an ECDSA signature that recovers to the wallet counts; wallets
+//   signature        = the wallet's EIP-712 signature of OpenProfile (domain: Cubra, version 3, chainId, vault)
+//   profileKey       = keccak256(r ‖ s), or keccak256(r ‖ s ‖ kdf(passphrase)) with the optional passphrase;
+//                      s normalized to low-s, v ignored: the 65-byte and the 64-byte (EIP-2098) forms give the same
+//                      key. Only an ECDSA signature that recovers to the wallet counts; wallets
 //                      with code (ERC-1271 / ERC-6492 smart wallets) are refused, except an EIP-7702 delegation
 //                      (code 0xef0100 ‖ address), whose own EOA key signs.
 //   profile name     = adjective + animal + "-" + 3 hex chars of the profile address (display only)
 //   withdrawal key i = keccak256(profileKey ‖ "withdraw" ‖ uint256(i))   (one-time withdrawal addresses)
+//   kdf(passphrase)  = PBKDF2-HMAC-SHA256(NFKC(passphrase), salt, 600000 iterations, 32 bytes), salt =
+//                      utf8("cubra-profile-passphrase-v1|" ‖ chainId ‖ "|" ‖ lowercase(vault) ‖ "|" ‖ lowercase(wallet))
+//                      (WebCrypto, in browsers and Node). An empty passphrase means none.
+//
+// v3 (P2-R-03): the warning tells the user to check the site address in the wallet's prompt, since any site can
+// ask for the same typed data; the optional passphrase means a phished signature alone doesn't give the key. Only
+// the user knows the passphrase: nothing stores it (a backup notes that the profile has one, never what it is).
 //
 // The domain binds the key to one chain and one vault: wallets show the requesting site, the Cubra domain and the
 // warning, so another site can't quietly ask for "the same signature"; a new vault means new profiles (intended:
@@ -55,13 +63,14 @@ export const OPEN_PROFILE_TYPES = {
 
 export const OPEN_PROFILE_MESSAGE = {
   purpose: 'Open my private Cubra profile',
-  warning: 'This signature is the key to your Cubra profile and its funds. Only sign it on the Cubra app. Never sign it for any other site.',
+  warning:
+    'This signature is the key to your Cubra profile and its funds. Before you sign, check that the site address your wallet shows is the Cubra app. Never sign it for any other site.',
 } as const;
 
 /** The exact typed data for the wallet's eth_signTypedData_v4 (viem: walletClient.signTypedData({ account, ...this })). */
 export function openProfileTypedData(chainId: number, vault: Address) {
   return {
-    domain: { name: 'Cubra', version: '2', chainId, verifyingContract: vault },
+    domain: { name: 'Cubra', version: '3', chainId, verifyingContract: vault },
     types: OPEN_PROFILE_TYPES,
     primaryType: 'OpenProfile' as const,
     message: OPEN_PROFILE_MESSAGE,
@@ -109,18 +118,36 @@ export function normalizeSignature(signature: Hex): { r: Hex; s: Hex; yParity: 0
   return { r: toHex(r, { size: 32 }), s: toHex(s, { size: 32 }), yParity };
 }
 
+export const PASSPHRASE_KDF = { name: 'PBKDF2', hash: 'SHA-256', iterations: 600_000, salt: 'cubra-profile-passphrase-v1' } as const;
+
+/** kdf(passphrase) above, or undefined for no passphrase (empty after NFKC). 32 bytes. */
+export async function passphraseKdf(passphrase: string | undefined, ctx: { wallet: Address; chainId: number; vault: Address }): Promise<Hex | undefined> {
+  const p = (passphrase ?? '').normalize('NFKC');
+  if (p === '') return undefined;
+  const enc = new TextEncoder();
+  const salt = enc.encode(`${PASSPHRASE_KDF.salt}|${ctx.chainId}|${ctx.vault.toLowerCase()}|${ctx.wallet.toLowerCase()}`);
+  const subtle = globalThis.crypto.subtle;
+  const base = await subtle.importKey('raw', enc.encode(p), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle.deriveBits({ name: 'PBKDF2', hash: PASSPHRASE_KDF.hash, salt, iterations: PASSPHRASE_KDF.iterations }, base, 256);
+  return toHex(new Uint8Array(bits));
+}
+
 /**
- * profileKey from the wallet's signature of openProfileTypedData(chainId, vault). Throws ProfileSignatureError
- * unless the normalized signature recovers to `wallet` by ECDSA, InvalidProfileKeyError for a key of 0 or >= n.
- * Call checkWalletCanOpenProfile first, to refuse smart wallets with a clear message.
+ * profileKey from the wallet's signature of openProfileTypedData(chainId, vault), with the optional passphrase.
+ * Throws ProfileSignatureError unless the normalized signature recovers to `wallet` by ECDSA, InvalidProfileKeyError
+ * for a key of 0 or >= n. Call checkWalletCanOpenProfile first, to refuse smart wallets with a clear message.
  */
-export async function profileKeyFromSignature(signature: Hex, ctx: { wallet: Address; chainId: number; vault: Address }): Promise<Hex> {
+export async function profileKeyFromSignature(
+  signature: Hex,
+  ctx: { wallet: Address; chainId: number; vault: Address; passphrase?: string },
+): Promise<Hex> {
   const { r, s, yParity } = normalizeSignature(signature);
   const hash = hashTypedData(openProfileTypedData(ctx.chainId, ctx.vault));
   const signer = await recoverAddress({ hash, signature: serializeSignature({ r, s, yParity }) });
   if (signer.toLowerCase() !== ctx.wallet.toLowerCase())
     throw new ProfileSignatureError('the signature does not recover to this wallet by ECDSA (smart-wallet and ERC-6492 signatures are not supported)');
-  return checkKey(keccak256(concat([r, s])), 'profile key');
+  const kdf = await passphraseKdf(ctx.passphrase, ctx);
+  return checkKey(keccak256(kdf ? concat([r, s, kdf]) : concat([r, s])), 'profile key');
 }
 
 /** EIP-7702 delegation designator: 0xef0100 ‖ 20-byte address (23 bytes). */
@@ -158,11 +185,11 @@ export interface TypedDataSigner {
  */
 export async function openProfile(
   wallet: TypedDataSigner,
-  ctx: { chainId: number; vault: Address; client: Pick<PublicClient, 'getCode'> },
+  ctx: { chainId: number; vault: Address; client: Pick<PublicClient, 'getCode'>; passphrase?: string },
 ): Promise<{ key: Hex; account: PrivateKeyAccount; name: string; deterministic: boolean }> {
   await checkWalletCanOpenProfile(ctx.client, wallet.address);
   const td = openProfileTypedData(ctx.chainId, ctx.vault);
-  const at = { wallet: wallet.address, chainId: ctx.chainId, vault: ctx.vault };
+  const at = { wallet: wallet.address, chainId: ctx.chainId, vault: ctx.vault, passphrase: ctx.passphrase };
   const k1 = await profileKeyFromSignature(await wallet.signTypedData(td), at);
   const k2 = await profileKeyFromSignature(await wallet.signTypedData(td), at);
   const account = profileAccount(k1);

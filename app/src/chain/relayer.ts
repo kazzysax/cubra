@@ -51,17 +51,20 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   }
 }
 
-/** A fresh challenge for (route, subject), solved in this browser (a fraction of a second to a few seconds). */
-async function pow(route: PowRoute, subject: Address) {
-  const c = await call<PowChallenge>('GET', `/pow?route=${route}&subject=${subject}`);
+export type RoundRef = { kind: 'deposit' | 'withdrawal'; id: bigint };
+
+/**
+ * A fresh challenge for (route, subject), solved in this browser (a fraction of a second to a few seconds). The
+ * round the request is about goes along (`kind`, `round`), so the relayer asks for the work needed for that round now.
+ */
+async function pow(route: PowRoute, subject: Address, round: RoundRef) {
+  const c = await call<PowChallenge>('GET', `/pow?route=${route}&subject=${subject}&kind=${round.kind}&round=${round.id}`);
   return solvePow(c);
 }
 
-export type RoundRef = { kind: 'deposit' | 'withdrawal'; id: bigint };
-
 /** Ask for a gas top-up of `address`, which takes part in the closed round `round`. */
 export async function requestGas(address: Address, round: RoundRef): Promise<void> {
-  const p = await pow('gas', address);
+  const p = await pow('gas', address, round);
   await call('POST', '/gas', { address, round: { kind: round.kind, id: round.id.toString() }, pow: p });
 }
 
@@ -80,7 +83,7 @@ export async function relayerPayOut(round: bigint, destination: Address, key: He
     if (!ADDRESSES.vault) throw new Error('No vault address yet.');
     signature = await privateKeyToAccount(key).signTypedData(payoutTypedData(CHAIN_ID, ADDRESSES.vault, round, destination));
   }
-  const p = await pow(signature ? 'payout' : 'payout-open', destination);
+  const p = await pow(signature ? 'payout' : 'payout-open', destination, { kind: 'withdrawal', id: round });
   await call('POST', '/payout', { round: round.toString(), destination, ...(signature ? { signature } : {}), pow: p });
   on('confirming');
   // The vault's own view is the truth.

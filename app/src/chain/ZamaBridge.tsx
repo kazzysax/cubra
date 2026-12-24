@@ -47,6 +47,7 @@ function Inner({ onActions }: { onActions: (a: CubraActions) => void }) {
       bet: pa ? pa.bet : locked,
       claim: pa ? pa.claim : locked,
       claimDepositRound: pa ? pa.claimDepositRound : locked,
+      claimDepositRounds: pa ? pa.claimDepositRounds : locked,
       requestWithdrawal: pa ? pa.requestWithdrawal : locked,
       closeWithdrawalRound: pa ? pa.closeWithdrawalRound : locked,
       cancelWithdrawal: pa ? pa.cancelWithdrawal : locked,

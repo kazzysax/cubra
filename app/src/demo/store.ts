@@ -90,6 +90,8 @@ interface DemoRound {
   mine: DemoSlot[];
   /** Profiles that claimed (deposit rounds) or destinations paid (withdrawal rounds). Public on the real vault. */
   done: string[];
+  /** Stuck and left behind: takes no new slots, never closes (vault round 2). */
+  left?: boolean;
 }
 
 const KEY = 'cubra.demo.v7';
@@ -418,16 +420,24 @@ export const demoReads: CubraReads = {
 export const demoRoundRules: RoundRules = { min: 3, max: 40, window: H, stuck: 24 * H };
 
 function roundInfo(r: DemoRound | undefined, id: number): RoundInfo {
-  if (!r) return { id: BigInt(id), slots: 0, openedAt: 0, closed: false, closable: false, toUSDC: false, refundable: false };
-  const closable = !r.closed && r.slots >= demoRoundRules.min && nowS() >= r.openedAt + demoRoundRules.window;
-  const refundable = !r.closed && r.slots > 0 && nowS() >= r.openedAt + demoRoundRules.window + demoRoundRules.stuck;
-  return { id: BigInt(id), slots: r.slots, openedAt: r.openedAt, closed: r.closed, closable, toUSDC: r.toUSDC, refundable };
+  if (!r) return { id: BigInt(id), slots: 0, live: 0, openedAt: 0, closed: false, closable: false, toUSDC: false, refundable: false };
+  // Like vault round 2: only live slots (not taken back) count toward closing.
+  const live = r.slots - r.mine.filter((x) => x.back).length;
+  const refundable = !r.closed && r.slots > 0 && nowS() >= r.openedAt + demoRoundRules.stuck;
+  const closable = !r.closed && !r.left && live >= demoRoundRules.min && nowS() >= r.openedAt + demoRoundRules.window;
+  return { id: BigInt(id), slots: r.slots, live, openedAt: r.openedAt, closed: r.closed, closable, toUSDC: r.toUSDC, refundable };
 }
-const openIndex = (rs: DemoRound[], toUSDC?: boolean) => rs.findIndex((r) => !r.closed && (toUSDC === undefined || r.toUSDC === toUSDC));
+const openIndex = (rs: DemoRound[], toUSDC?: boolean) => rs.findIndex((r) => !r.closed && !r.left && (toUSDC === undefined || r.toUSDC === toUSDC));
 const slotHandle = (kind: string, id: bigint, i: number, part: string) => keccak256(toHex(`slot-${kind}-${id}-${i}-${part}`));
 
 function joinRound(rs: DemoRound[], toUSDC: boolean, slot: Omit<DemoSlot, 'index'>): bigint {
   let i = openIndex(rs, rs === state.wRounds ? toUSDC : undefined);
+  // Vault round 2: a stuck open round takes no new slots. Closed first if it can close, else left behind.
+  if (i >= 0 && roundInfo(rs[i], i).refundable) {
+    if (roundInfo(rs[i], i).closable) rs[i].closed = true;
+    else rs[i].left = true;
+    i = -1;
+  }
   if (i < 0) {
     rs.push({ slots: 0, openedAt: nowS(), closed: false, toUSDC, mine: [], done: [] });
     i = rs.length - 1;
@@ -453,6 +463,18 @@ function needProfile(): Address {
   return p.address;
 }
 
+/** Like the vault's claim: every slot is checked against the caller on encrypted data; matches are credited and zeroed. */
+function claimInto(me: Address, r: DemoRound) {
+  let sum = 0n;
+  for (const slot of r.mine)
+    if (sameAddr(slot.who, me)) {
+      sum += BigInt(slot.amount);
+      slot.amount = '0';
+    }
+  state.vault = addSealed(state.vault, sum);
+  if (!r.done.some((x) => sameAddr(x, me))) r.done.push(me);
+}
+
 /** The profile signs in the browser and sends its own transaction (no wallet prompt). */
 async function profileTx(on: OnStage, ms = 900) {
   on('signing');
@@ -467,7 +489,8 @@ export const demoRoundReads: RoundReads = {
   },
   async openDepositRound() {
     const i = openIndex(state.dRounds);
-    return i < 0 ? roundInfo(undefined, state.dRounds.length) : roundInfo(state.dRounds[i], i);
+    // A stuck open round takes no new slots: the next deposit opens a fresh round.
+    return i < 0 || roundInfo(state.dRounds[i], i).refundable ? roundInfo(undefined, state.dRounds.length) : roundInfo(state.dRounds[i], i);
   },
   async depositRound(id) {
     return roundInfo(state.dRounds[Number(id)], Number(id));
@@ -538,20 +561,21 @@ export const demoActions: CubraActions = {
     save();
     on('done');
   },
+  async claimDepositRounds(rounds, on) {
+    const total = rounds.reduce((n, id) => n + (state.dRounds[Number(id)]?.slots ?? 0), 0);
+    if (rounds.length === 0 || total > (demoRoundRules.max ?? 40)) throw new Error('The contract refused it: too many slots for one claim. Nothing was sent.');
+    if (rounds.some((id) => !state.dRounds[Number(id)]?.closed)) throw new Error('The contract refused it: this round hasn’t closed yet. Nothing was sent.');
+    await profileTx(on, 1100);
+    for (const id of rounds) claimInto(needProfile(), state.dRounds[Number(id)]);
+    save();
+    on('done');
+  },
   async claimDepositRound(round, on) {
     const me = needProfile();
     const r = state.dRounds[Number(round)];
     if (!r?.closed) throw new Error('The contract refused it: this round hasn’t closed yet. Nothing was sent.');
     await profileTx(on, 1100);
-    // Like the vault: every slot is checked against the caller on encrypted data; matches are credited and zeroed.
-    let sum = 0n;
-    for (const slot of r.mine)
-      if (sameAddr(slot.who, me)) {
-        sum += BigInt(slot.amount);
-        slot.amount = '0';
-      }
-    state.vault = addSealed(state.vault, sum);
-    if (!r.done.some((x) => sameAddr(x, me))) r.done.push(me);
+    claimInto(me, r);
     save();
     on('done');
   },

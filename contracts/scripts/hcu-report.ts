@@ -328,6 +328,22 @@ await c.wait(harness.write.setStepsPerTx([13]));
     await c.networkHelpers.time.increase(Number(await c.vault.read.roundWindow()));
     await measure('closeDepositRound (window passed)', c.vault.write.closeDepositRound(), 'no FHE');
   }
+  {
+    // claimDepositRounds (P2-R-02): two closed rounds of half the size, MAX slots in all, in one transaction.
+    const batch: bigint[] = [];
+    for (let k = 0; k < 2; k++) {
+      batch.push(await c.vault.read.depositRoundCount());
+      for (const [i, w] of wallets.slice((k * MAX) / 2, ((k + 1) * MAX) / 2).entries())
+        await c.depositToRound(w, c.addr(i === 0 ? claimer : other), ONE);
+      await c.networkHelpers.time.increase(Number(await c.vault.read.roundWindow()));
+      await c.wait(c.vault.write.closeDepositRound());
+    }
+    await measure(
+      `claimDepositRounds, 2 rounds (${String(MAX)} slots in all)`,
+      c.vault.write.claimDepositRounds([batch], { account: claimer.account }),
+      'same scan as one full-round claim, one tree over both rounds; batches are capped at maxRoundSize() slots',
+    );
+  }
   for (const toUSDC of [false, true]) {
     const wRound = await c.vault.read.withdrawalRoundCount();
     for (const [i, q] of profiles.entries()) {

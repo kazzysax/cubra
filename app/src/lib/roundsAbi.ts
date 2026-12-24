@@ -1,7 +1,8 @@
 /**
- * ICubraVaultRounds (vault v3, Phase 2), generated from contracts/exports/abi/ICubraVaultRounds.json plus the
+ * ICubraVaultRounds (vault v4, Phase 2 round 2), generated from contracts/exports/abi/ICubraVaultRounds.json plus the
  * vault's own CubraVault* errors (CubraVault.json), internalType dropped. JSON form: no human-readable ABI parser.
  * Regenerate when contracts/exports changes.
+ * Added by hand from ICubraVaultRounds.sol until the exports have them: depositRound, withdrawalRound, claimDepositRounds, CubraVaultBatchTooLarge.
  */
 export const roundsAbi = [
   {
@@ -260,6 +261,10 @@ export const roundsAbi = [
           {
             "name": "refundable",
             "type": "bool"
+          },
+          {
+            "name": "liveSlots",
+            "type": "uint32"
           }
         ],
         "name": "",
@@ -528,6 +533,10 @@ export const roundsAbi = [
           {
             "name": "refundable",
             "type": "bool"
+          },
+          {
+            "name": "liveSlots",
+            "type": "uint32"
           }
         ],
         "name": "",
@@ -730,5 +739,31 @@ export const roundsAbi = [
     "inputs": [],
     "name": "CubraVaultZeroAddress",
     "type": "error"
+  },
+  {
+    "type": "function",
+    "name": "claimDepositRounds",
+    "inputs": [
+      {
+        "name": "roundIds",
+        "type": "uint256[]"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "error",
+    "name": "CubraVaultBatchTooLarge",
+    "inputs": [
+      {
+        "name": "slots",
+        "type": "uint256"
+      },
+      {
+        "name": "max",
+        "type": "uint256"
+      }
+    ]
   }
 ] as const;

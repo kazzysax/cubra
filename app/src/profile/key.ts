@@ -1,5 +1,5 @@
 /**
- * Profile key v2 (docs/PHASE2.md §2 and §7, P2-H-03), lazy-loaded with the first profile open. The protocol itself
+ * Profile key v3 (docs/PHASE2.md §2, §7 and §8; P2-H-03, P2-R-03), lazy-loaded with the first profile open. The protocol itself
  * (typed data, signature normalization, word lists, one-time keys) is ./shared/profile.ts, a byte-for-byte copy of
  * services/lib/profile.ts: the app and the services must derive the same keys and names.
  */
@@ -10,8 +10,9 @@ import { profileAccount, profileKeyFromSignature, withdrawalKey } from './shared
 export { checkWalletCanOpenProfile, openProfileTypedData, profileName } from './shared/profile';
 export { payoutTypedData, solvePow, type PowChallenge } from './shared/relayerProtocol';
 
-/** profileKey = keccak256(r ‖ low-s) of the wallet's EIP-712 OpenProfile signature; only an ECDSA signature by `wallet` counts. */
-export const profileKeyFrom = (signature: Hex, ctx: { wallet: Address; chainId: number; vault: Address }) => profileKeyFromSignature(signature, ctx);
+/** profileKey = keccak256(r ‖ low-s [‖ kdf(passphrase)]) of the wallet's EIP-712 OpenProfile signature; only an ECDSA signature by `wallet` counts. */
+export const profileKeyFrom = (signature: Hex, ctx: { wallet: Address; chainId: number; vault: Address; passphrase?: string }) =>
+  profileKeyFromSignature(signature, ctx);
 
 export const addressOf = (key: Hex): Address => profileAccount(key).address;
 

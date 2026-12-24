@@ -14,7 +14,7 @@ import { randomInt } from 'node:crypto';
 import { getAddress, isAddress, parseAbiItem, type Address, type Hex, type PublicClient } from 'viem';
 import type { ZamaSDK } from '@zama-fhe/sdk';
 import { cTokenAbi, vaultAbi } from '../lib/abi.ts';
-import { isPayoutSignedByDestination, type PowChallenge } from '../lib/relayerProtocol.ts';
+import { isPayoutSignedByDestination, type PowChallenge, type PowRoute } from '../lib/relayerProtocol.ts';
 import { closeClosableRounds, depositRound, vaultHasRounds, withdrawalRound, type ClosePolicy, type RoundInfo } from '../lib/rounds.ts';
 import { reason, send, sleep, type Logger, type Sender } from '../lib/tx.ts';
 import type { RelayerConfig } from './config.ts';
@@ -94,9 +94,58 @@ export class Relayer {
     this.openBucket = { tokens: c.payoutOpenPerHour, at: Date.now() };
   }
 
-  /** GET /pow?route=…&subject=… */
-  challenge(route: unknown, subject: unknown): PowChallenge {
-    return this.pow.issue(this.pow.route(route), this.address(subject, 'subject'));
+  /**
+   * GET /pow?route=…&subject=…[&kind=deposit|withdrawal][&round=<id>]: a challenge at the difficulty the request
+   * needs now (requiredBits). Without a round, /gas gets the unverified difficulty and /payout the round-free one.
+   */
+  async challenge(route: unknown, subject: unknown, kind?: unknown, round?: unknown): Promise<PowChallenge> {
+    const r = this.pow.route(route);
+    const a = this.address(subject, 'subject');
+    const id = round === undefined || round === null || round === '' ? undefined : this.roundId(round);
+    const k = kind === 'withdrawal' ? 'withdrawal' : 'deposit';
+    return this.pow.issue(r, a, await this.requiredBits(r, a, id === undefined ? undefined : { kind: r === 'gas' ? k : 'withdrawal', id }));
+  }
+
+  private maxRound?: number;
+  private async maxRoundSize(): Promise<number> {
+    this.maxRound ??= Number(await this.pc.readContract({ address: this.d.vault, abi: vaultAbi, functionName: 'maxRoundSize' }));
+    return this.maxRound;
+  }
+
+  /** +powScaleBits at 50%, 75% and 90% of a daily budget. */
+  private dailySteps(used: number): number {
+    return (used >= 0.5 ? 1 : 0) + (used >= 0.75 ? 1 : 0) + (used >= 0.9 ? 1 : 0);
+  }
+
+  /**
+   * Whether the vault shows `a` in the named round: claimed the deposit round; has a slot in, or was paid from, the
+   * withdrawal round. All public views (DepositRoundClaimed, WithdrawalRequested, PaidOut are public anyway).
+   */
+  private async inRound(a: Address, round: { kind: 'deposit' | 'withdrawal'; id: bigint }): Promise<boolean> {
+    const v = this.d.vault;
+    if (round.kind === 'deposit') return (await this.pc.readContract({ address: v, abi: vaultAbi, functionName: 'hasClaimedDepositRound', args: [round.id, a] })) as boolean;
+    const [slot] = (await this.pc.readContract({ address: v, abi: vaultAbi, functionName: 'withdrawalSlotOf', args: [round.id, a] })) as readonly [boolean, boolean];
+    return slot || ((await this.pc.readContract({ address: v, abi: vaultAbi, functionName: 'hasBeenPaidOut', args: [round.id, a] })) as boolean);
+  }
+
+  /** Proof-of-work bits a request needs right now (P2-M-04 recheck: work grows with use, nobody is counted out). */
+  async requiredBits(route: PowRoute, a: Address, round?: { kind: 'deposit' | 'withdrawal'; id: bigint }): Promise<number> {
+    const c = this.d.config;
+    let bits = this.pow.bits[route];
+    if (route === 'gas') {
+      bits += this.dailySteps(Number((this.sentToday * 1000n) / (c.maxWeiPerDay || 1n)) / 1000) * c.powScaleBits;
+      if (!round || !(await this.inRound(a, round).catch(() => false))) bits += c.unverifiedGasExtraBits;
+    } else {
+      bits += this.dailySteps(this.payoutsToday / Math.max(1, c.maxPayoutsPerDay)) * c.powScaleBits;
+      if (round) {
+        const done = this.payoutsPerRound.get(round.id)?.all ?? 0;
+        const slots = Math.max(1, (await withdrawalRound(this.pc, this.d.vault, round.id).catch(() => undefined))?.liveSlots ?? 1);
+        let steps = 0;
+        for (let x = slots; done >= x; x *= 2) steps++;
+        bits += steps * c.powScaleBits;
+      }
+    }
+    return Math.min(bits, 32);
   }
 
   private get pc(): PublicClient {
@@ -111,12 +160,12 @@ export class Relayer {
     this.sentToday = 0n;
     this.payoutsToday = 0;
     this.payoutsPerRound.clear();
-    this.gasPerRound.clear();
+    this.gasPerRound.clear(); // unverified top-ups per round
     this.finalizesToday = 0;
   }
 
   private roundId(v: unknown, what = 'round'): bigint {
-    if (!(typeof v === 'number' || typeof v === 'string') || !/^\d{1,18}$/.test(String(v))) throw new RelayerError(400, `${what} must be a round id`);
+    if (!(typeof v === 'number' || typeof v === 'string' || typeof v === 'bigint') || !/^\d{1,18}$/.test(String(v))) throw new RelayerError(400, `${what} must be a round id`);
     return BigInt(v);
   }
 
@@ -133,7 +182,9 @@ export class Relayer {
    * POST /gas {address, round: {kind: "deposit" | "withdrawal", id}, pow}: queue a top-up for the next batch (or
    * say the balance is enough already). The round is the one the address belongs to (a profile: the deposit round
    * it claims from; a one-time address: the withdrawal round that pays it), which it shows publicly anyway when it
-   * claims or is paid. It must be closed; each round gets at most slots x gasPerSlot (+ slack) top-ups a day.
+   * claims or is paid. It must be closed. An address the vault shows in that round is not counted per round
+   * (claims are exempt: P2-R-02); others (a new profile's first claim) share unverifiedGasRoundFactor x maxRoundSize
+   * a day per round and need harder work. Work also grows as the day's budget is used (P2-M-04 recheck).
    */
   async requestGas(body: unknown): Promise<GasResult> {
     this.roll();
@@ -146,7 +197,8 @@ export class Relayer {
     if (kind !== 'deposit' && kind !== 'withdrawal')
       throw new RelayerError(400, 'round must be {"kind": "deposit" | "withdrawal", "id": <round id>}: the closed round this address takes part in');
     const id = this.roundId(b?.round?.id, 'round.id');
-    this.pow.verify(b?.pow, 'gas', a);
+    const verified = await this.inRound(a, { kind, id }).catch(() => false);
+    this.pow.verify(b?.pow, 'gas', a, await this.requiredBits('gas', a, { kind, id }));
     const code = await this.pc.getCode({ address: a });
     if (code && code !== '0x') throw new RelayerError(400, 'only externally owned accounts are topped up');
     if (!(await vaultHasRounds(this.pc, this.d.vault))) throw new RelayerError(501, 'this vault has no rounds (Phase 1 vault)');
@@ -154,8 +206,8 @@ export class Relayer {
     if (info.openedAt === 0n) throw new RelayerError(404, `no such ${kind} round`);
     if (!info.closed) throw new RelayerError(409, `this ${kind} round has not closed yet; gas is sent once it has`);
     const rk = `${kind}:${id}`;
-    if ((this.gasPerRound.get(rk) ?? 0) >= info.slots * this.d.config.gasPerSlot + this.d.config.gasSlackPerRound)
-      throw new RelayerError(429, 'this round has had all its top-ups for today; try again after 00:00 UTC');
+    if (!verified && (this.gasPerRound.get(rk) ?? 0) >= this.d.config.unverifiedGasRoundFactor * (await this.maxRoundSize()))
+      throw new RelayerError(429, "this round has had all its top-ups for addresses that haven't claimed it yet today; try again after 00:00 UTC");
     const used = this.topUps.get(a);
     if (used && used.n >= this.d.config.maxTopUpsPerAddressPerDay)
       throw new RelayerError(429, 'daily top-up limit reached for this address; try again after 00:00 UTC');
@@ -166,7 +218,7 @@ export class Relayer {
     const bal = await this.pc.getBalance({ address: a });
     if (bal >= (await this.levels()).threshold) return { status: 'enough' };
     this.queue.add(a);
-    this.gasPerRound.set(rk, (this.gasPerRound.get(rk) ?? 0) + 1);
+    if (!verified) this.gasPerRound.set(rk, (this.gasPerRound.get(rk) ?? 0) + 1);
     return { status: 'queued', nextBatchInSeconds };
   }
 
@@ -259,7 +311,8 @@ export class Relayer {
         throw new RelayerError(403, "signature is not the destination's EIP-712 Payout(round, destination) signature for this vault");
       signed = true;
     }
-    this.pow.verify(b?.pow, signed ? 'payout' : 'payout-open', destination);
+    const route = signed ? 'payout' : 'payout-open';
+    this.pow.verify(b?.pow, route, destination, await this.requiredBits(route, destination, { kind: 'withdrawal', id: round }));
     if (!(await vaultHasRounds(this.pc, this.d.vault))) throw new RelayerError(501, 'this vault has no withdrawal rounds (Phase 1 vault)');
     const info = await withdrawalRound(this.pc, this.d.vault, round);
     if (info.openedAt === 0n) throw new RelayerError(404, 'no such withdrawal round');
@@ -267,8 +320,8 @@ export class Relayer {
     const paid = await this.pc.readContract({ address: this.d.vault, abi: vaultAbi, functionName: 'hasBeenPaidOut', args: [round, destination] });
     if (paid) throw new RelayerError(409, 'this destination has already been paid out from this round');
     const per = this.payoutsPerRound.get(round) ?? { all: 0, open: 0 };
-    if (per.all >= info.slots + c.payoutSlackPerRound)
-      throw new RelayerError(429, 'the relayer has paid out this round as often as it has slots; the destination can call payOut itself');
+    if (per.all >= c.payoutRoundFactor * (await this.maxRoundSize()))
+      throw new RelayerError(429, 'the relayer has paid out this round as often as it pays any round; the destination can call payOut itself');
     if (this.payoutsToday >= c.maxPayoutsPerDay) throw new RelayerError(503, 'the relayer has reached its daily payout budget; try again after 00:00 UTC');
     if (!signed) {
       if (per.open >= c.payoutOpenPerRound)

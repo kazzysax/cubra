@@ -23,9 +23,10 @@ export interface RelayerConfig {
   maxQueue: number;
   /** Seconds between checks for closable rounds and unfinished USDC unwraps. */
   tickSeconds: number;
-  /** Most payOut transactions per UTC day; per round, at most slots + payoutSlackPerRound. */
+  /** Most payOut transactions per UTC day; per round, at most payoutRoundFactor x maxRoundSize (P2-M-04 recheck:
+   * high enough that strangers can't use up a round's payouts before its real destinations). */
   maxPayoutsPerDay: number;
-  payoutSlackPerRound: number;
+  payoutRoundFactor: number;
   /** Most round-closing transactions per tick. */
   maxClosesPerTick: number;
   /** Proof-of-work difficulty (leading zero bits, ~2^bits hashes) per route (lib/relayerProtocol.ts). */
@@ -34,9 +35,15 @@ export interface RelayerConfig {
   powBitsPayoutOpen: number;
   /** Seconds a GET /pow challenge stays valid. */
   powTtlSeconds: number;
-  /** /gas names a closed round; per round and UTC day at most slots x gasPerSlot + gasSlackPerRound top-ups. */
-  gasPerSlot: number;
-  gasSlackPerRound: number;
+  /** /gas names a closed round. An address the vault shows in that round (claimed it, has a withdrawal slot or was
+   * paid from it) is not counted per round (P2-R-02: claims are exempt). Any other address (a new profile before
+   * its first claim) counts toward unverifiedGasRoundFactor x maxRoundSize per round per UTC day, and its proof of
+   * work is unverifiedGasExtraBits harder. */
+  unverifiedGasRoundFactor: number;
+  unverifiedGasExtraBits: number;
+  /** Proof of work gets powScaleBits harder per step: for payouts, each doubling of a round's payouts past its slots;
+   * for both, at 50%, 75% and 90% of the day's budget. */
+  powScaleBits: number;
   /** Payouts without the destination's signature: at most this many per hour (all rounds) and per round. */
   payoutOpenPerHour: number;
   payoutOpenPerRound: number;
@@ -58,23 +65,24 @@ const DEFAULTS: Record<number, Omit<RelayerConfig, 'chainId'>> = {
     thresholdWei: parseEther('0.01'),
     targetWei: parseEther('0.03'),
     profileTxGas: 12_000_000n,
-    maxTopUpsPerAddressPerDay: 3,
-    maxWeiPerAddressPerDay: parseEther('0.15'),
+    maxTopUpsPerAddressPerDay: 6,
+    maxWeiPerAddressPerDay: parseEther('0.3'),
     maxWeiPerDay: parseEther('5'),
     batchSeconds: 3,
     batchJitterSeconds: 2,
     maxQueue: 500,
     tickSeconds: 2,
     maxPayoutsPerDay: 1000,
-    payoutSlackPerRound: 2,
+    payoutRoundFactor: 2,
     maxClosesPerTick: 3,
     // Light work locally (the e2e solves dozens); testnet values below are the real ones.
     powBitsGas: 8,
     powBitsPayout: 6,
     powBitsPayoutOpen: 10,
     powTtlSeconds: 300,
-    gasPerSlot: 4,
-    gasSlackPerRound: 4,
+    unverifiedGasRoundFactor: 2,
+    unverifiedGasExtraBits: 2,
+    powScaleBits: 2,
     payoutOpenPerHour: 100,
     payoutOpenPerRound: 4,
     maxFinalizesPerDay: 1000,
@@ -90,15 +98,16 @@ const DEFAULTS: Record<number, Omit<RelayerConfig, 'chainId'>> = {
     thresholdWei: parseEther('0.002'),
     targetWei: parseEther('0.005'),
     profileTxGas: 12_000_000n,
-    maxTopUpsPerAddressPerDay: 3,
-    maxWeiPerAddressPerDay: parseEther('0.05'),
+    // 6 top-ups of ~4 full claims each: a profile can claim its backlog of rounds in a day (P2-R-02).
+    maxTopUpsPerAddressPerDay: 6,
+    maxWeiPerAddressPerDay: parseEther('0.1'),
     maxWeiPerDay: parseEther('0.5'),
     batchSeconds: 180,
     batchJitterSeconds: 60,
     maxQueue: 500,
     tickSeconds: 30,
     maxPayoutsPerDay: 200,
-    payoutSlackPerRound: 2,
+    payoutRoundFactor: 2,
     maxClosesPerTick: 3,
     // solvePow measured ~70-90k keccak/s in Node (Dec 23; a browser is in the same range, slower phones less):
     // 16 bits ~1 s for a top-up, 12 bits ~0.05 s for a signed payout, 20 bits ~15 s for an unsigned one.
@@ -106,8 +115,9 @@ const DEFAULTS: Record<number, Omit<RelayerConfig, 'chainId'>> = {
     powBitsPayout: 12,
     powBitsPayoutOpen: 20,
     powTtlSeconds: 300,
-    gasPerSlot: 4,
-    gasSlackPerRound: 2,
+    unverifiedGasRoundFactor: 2,
+    unverifiedGasExtraBits: 2,
+    powScaleBits: 2,
     payoutOpenPerHour: 10,
     payoutOpenPerRound: 2,
     maxFinalizesPerDay: 400,
@@ -132,7 +142,9 @@ const ENV: Record<string, [keyof RelayerConfig, 'wei' | 'int' | 'str']> = {
   CUBRA_RELAYER_POW_BITS_GAS: ['powBitsGas', 'int'],
   CUBRA_RELAYER_POW_BITS_PAYOUT: ['powBitsPayout', 'int'],
   CUBRA_RELAYER_POW_BITS_PAYOUT_OPEN: ['powBitsPayoutOpen', 'int'],
-  CUBRA_RELAYER_GAS_PER_SLOT: ['gasPerSlot', 'int'],
+  CUBRA_RELAYER_UNVERIFIED_GAS_ROUND_FACTOR: ['unverifiedGasRoundFactor', 'int'],
+  CUBRA_RELAYER_PAYOUT_ROUND_FACTOR: ['payoutRoundFactor', 'int'],
+  CUBRA_RELAYER_POW_SCALE_BITS: ['powScaleBits', 'int'],
   CUBRA_RELAYER_PAYOUT_OPEN_PER_HOUR: ['payoutOpenPerHour', 'int'],
   CUBRA_RELAYER_FINALIZE_SCAN_BLOCKS: ['finalizeScanBlocks', 'int'],
   CUBRA_RELAYER_LISTEN_PORT: ['listenPort', 'int'],
@@ -175,11 +187,12 @@ export function publicConfig(c: RelayerConfig) {
     },
     payouts: {
       maxPerDay: c.maxPayoutsPerDay,
-      perRound: `at most the round's slots + ${c.payoutSlackPerRound}`,
+      perRound: `at most ${c.payoutRoundFactor} x maxRoundSize; proof of work +${c.powScaleBits} bits per doubling of the round's payouts past its slots`,
       unsigned: { perHour: c.payoutOpenPerHour, perRound: c.payoutOpenPerRound },
       signature: 'EIP-712 Payout(uint256 round,address destination), domain Cubra v2 (chainId, vault), by the destination',
     },
-    gasPerRound: `at most slots x ${c.gasPerSlot} + ${c.gasSlackPerRound} top-ups per round per UTC day`,
+    gasPerRound: `not counted for an address the vault shows in the named round; others: at most ${c.unverifiedGasRoundFactor} x maxRoundSize per round per UTC day, proof of work +${c.unverifiedGasExtraBits} bits`,
+    powDailyScaling: `+${c.powScaleBits} bits each at 50%, 75% and 90% of the day's gas or payout budget; GET /pow?route&subject&round gives the bits needed now`,
     pow: {
       scheme: 'keccak256("cubra-pow-v1|" + challenge + "|" + route + "|" + lowercase(subject) + "|" + nonce) has `bits` leading zero bits',
       bits: { gas: c.powBitsGas, payout: c.powBitsPayout, 'payout-open': c.powBitsPayoutOpen },

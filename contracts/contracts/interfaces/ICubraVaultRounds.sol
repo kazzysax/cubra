@@ -23,27 +23,31 @@ import {eaddress, euint64, externalEuint64, externalEaddress} from "@fhevm/solid
 ///   USDC payout unwraps (the same as any unshield: the USDC arriving at the destination is public anyway).
 ///
 /// Round rules (deposit and withdrawal rounds alike): a round opens with its first slot. It closes by itself when it
-/// reaches `maxRoundSize()` slots, or anyone may close it once it has at least `minRoundSize()` slots and
-/// `roundWindow()` has passed since its first slot. Claims and payouts work only on closed rounds. A new round opens
+/// reaches `maxRoundSize()` slots, or anyone may close it once it has at least `minRoundSize()` live slots and
+/// `roundWindow()` has passed since its first slot. Live slots are slots not taken back (refunded or cancelled). Claims and payouts work only on closed rounds. A new round opens
 /// with the next slot. Withdrawal rounds exist per mode: one open round for cUSDC payouts, one for USDC payouts.
 /// One slot per address per round: a wallet deposits at most once into a deposit round, and a profile requests at
 /// most once in a withdrawal round (this limits flooding from a single address; CubraVaultAlreadyInRound).
 /// Stuck rounds: once `stuckTimeout()` has passed since a round's first slot and the round is still not closed, the
 /// wallet of a deposit slot may take it back with refundDeposit(round) (as cUSDC to the wallet), and the profile of
 /// a withdrawal slot with cancelWithdrawal(round) (back to its vault balance). The depositor and requester of a slot
-/// are public already, so this reveals nothing new.
+/// are public already, so this reveals nothing new. A taken-back slot no longer counts as live.
+/// A stuck round takes no new slots: the next deposit (or request, same mode) first closes it if it is closable,
+/// and otherwise leaves it as it is (no longer the open round, never closable, refundable forever); either way that
+/// deposit or request goes into a fresh round. So taken-back slots exist only in rounds that take no new slots,
+/// and `maxRoundSize()` (which bounds the HCU cost) can count every slot index.
 interface ICubraVaultRounds {
     // ---------------------------------------------------------------- events (never an amount, never a slot address)
 
     /// A wallet's deposit joined deposit round `round` (Phase 2 deposit, non-empty hook data).
     event DepositedToRound(uint256 indexed round, address indexed wallet);
-    /// Deposit round `round` closed with `slots` deposits.
+    /// Deposit round `round` closed with `slots` live deposits.
     event DepositRoundClosed(uint256 indexed round, uint256 slots);
     /// `profile` claimed from deposit round `round`. Emitted whether or not anything matched.
     event DepositRoundClaimed(uint256 indexed round, address indexed profile);
     /// `profile` filed a withdrawal into withdrawal round `round` (mode `toUSDC`).
     event WithdrawalRequested(uint256 indexed round, address indexed profile, bool toUSDC);
-    /// Withdrawal round `round` closed with `slots` requests.
+    /// Withdrawal round `round` closed with `slots` live requests.
     event WithdrawalRoundClosed(uint256 indexed round, uint256 slots);
     /// Withdrawal round `round` paid `destination` (an encrypted sum, maybe 0). Emitted whether or not anything
     /// matched; at most once per (round, destination).
@@ -57,20 +61,22 @@ interface ICubraVaultRounds {
     // ---------------------------------------------------------------- types
 
     struct DepositRoundInfo {
-        uint32 slots; // deposits in the round
+        uint32 slots; // slot indices filled (depositSlotHandles(id, 0 .. slots-1)), refunded ones included
         uint64 openedAt; // block time of the first deposit (0: the round does not exist yet)
         bool closed;
         bool closable; // anyone may call closeDepositRound() now
         bool refundable; // stuck: not closed and stuckTimeout() has passed since openedAt (refundDeposit works)
+        uint32 liveSlots; // slots not refunded: the round's real size (show this one)
     }
 
     struct WithdrawalRoundInfo {
-        uint32 slots; // withdrawal requests in the round
+        uint32 slots; // slot indices filled (withdrawalSlotHandles(id, 0 .. slots-1)), cancelled ones included
         uint64 openedAt; // block time of the first request (0: the round does not exist yet)
         bool closed;
         bool closable; // anyone may call closeWithdrawalRound(toUSDC) now
         bool toUSDC; // payout mode: false = cUSDC to the destination, true = unwrapped to USDC at the destination
         bool refundable; // stuck: not closed and stuckTimeout() has passed since openedAt (cancelWithdrawal works)
+        uint32 liveSlots; // slots not cancelled: the round's real size (show this one)
     }
 
     // ---------------------------------------------------------------- deposit rounds
@@ -87,7 +93,7 @@ interface ICubraVaultRounds {
     // Copying someone else's `data` into your own deposit is harmless: it credits their profile with your money.
     // The hook itself is ICubraVault.onConfidentialTransferReceived; this is its Phase 2 behaviour.
 
-    /// @notice Anyone. Closes the open deposit round once it has at least minRoundSize() slots and roundWindow()
+    /// @notice Anyone. Closes the open deposit round once it has at least minRoundSize() live slots and roundWindow()
     /// has passed since its first slot. Reverts CubraVaultRoundNotClosable otherwise (or if no round is open).
     function closeDepositRound() external;
 
@@ -96,6 +102,12 @@ interface ICubraVaultRounds {
     /// balance and sets slot.amount = select(m, 0, slot.amount). Same work and events whether or not anything
     /// matched; claiming again credits 0. Reverts CubraVaultRoundNotClosed before close.
     function claimDepositRound(uint256 roundId) external;
+
+    /// @notice claimDepositRound for each id in one transaction (same work, one DepositRoundClaimed per id). The
+    /// rounds' total `slots` must be at most maxRoundSize(), so a batch costs no more HCU than one full-round claim;
+    /// otherwise (or for an empty list) reverts CubraVaultBatchTooLarge(totalSlots, maxRoundSize()). Reverts
+    /// CubraVaultRoundNotClosed for any id that is not closed.
+    function claimDepositRounds(uint256[] calldata roundIds) external;
 
     /// @notice Called by a wallet that has a slot in deposit round `roundId`, once the round is stuck (not closed,
     /// and stuckTimeout() has passed since its first slot). Sends the slot's encrypted amount back to the wallet as

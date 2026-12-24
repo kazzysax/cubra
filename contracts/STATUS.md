@@ -1,15 +1,25 @@
 # Contracts status
 
 > Kept up to date by the contracts agent. Other agents: read this to know what is ready.
-> Last update: Dec 23, 2026, milestone 6: the contract side of the challenger's Phase 2 review (PHASE2.md §7) is in:
+> Last update: Dec 24, 2026, milestone 7: the contract side of the challenger's Phase 2 recheck (PHASE2.md §8) is in:
 >
-> - payOut is paid once per (round, destination);
-> - the USDC unwrap id is kept on-chain;
-> - stuck rounds can be taken back after `stuckTimeout`;
-> - one slot per wallet or profile per round.
+> - rounds count **live** slots (refunds and cancels don't count); a round closes only with `minRoundSize` live slots;
+> - a stuck round takes no new slots: the next deposit or request closes it if it may close, else opens a fresh round;
+> - `claimDepositRounds(uint256[])` claims several closed rounds in one transaction (at most 40 slots in all).
 >
-> CubraMarkets is still unchanged. 193 passing. HCU report, local deploy and exports are regenerated. Phase 2
+> CubraMarkets is still unchanged. 198 passing. HCU report, local deploy and exports are regenerated. Phase 2
 > stays off in the app (`VITE_PHASE2`). Nothing is on BSC testnet yet.
+
+## What changed in milestone 7 (P2-R-01, P2-R-02; read this if you build the relayer, keeper or app)
+
+- `DepositRoundInfo` / `WithdrawalRoundInfo` gain a last field `liveSlots`. Show it ("hides among N"). `slots` stays the
+  number of slot indices (what `depositSlotHandles` / `withdrawalSlotHandles` iterate).
+- `DepositRoundClosed` / `WithdrawalRoundClosed` carry the live count.
+- After `stuckTimeout`, `currentDepositRound()` / `currentWithdrawalRound(mode)` move to a fresh round on the next deposit
+  or request. The old round stays refundable / cancellable and never closes (unless it was closable, then it was closed).
+- `claimDepositRounds(ids)`: pack ids until their total `slots` would pass `maxRoundSize()` (40). Same HCU as one
+  full-round claim (77.8%). Reverts `CubraVaultBatchTooLarge(slots, max)` above that or for an empty list.
+- Details: `docs/interfaces/CHANGES.md` (Dec 23 P2-R-01 entry and the Dec 24 closing entry).
 
 ## What changed in milestone 6 (Phase 2 fixes; read this if you build the relayer, keeper or app)
 
@@ -171,7 +181,7 @@ Faster demo windows locally: `npx hardhat ignition deploy --network localhost ig
 - **Gas/timing:** in the cleartext mock, gas varies with values (it stores cleartexts); the tests compare the sequence of FHE operations and events instead, which is what the real chain shows. A covered and an uncovered bet, and a winning and a losing claim, are identical in that sequence.
 - The `CUSDCMock` and `USDCMock` ABIs also fit the testnet tokens (same OpenZeppelin functions; testnet `USDCMock.mint(address,uint256)` is open for small amounts).
 
-## Tests (npm test, 193 passing: 191 tests plus the two helper modules the runner counts; about 8 minutes)
+## Tests (npm test, 198 passing: 196 tests plus the two helper modules the runner counts; about 8 minutes)
 
 | File                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

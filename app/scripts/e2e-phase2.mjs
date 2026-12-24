@@ -121,9 +121,15 @@ try {
     await row12.getByText('To claim', { exact: true }).waitFor({ timeout: 20_000 });
     await row12.getByText('Your deposit hides among the round’s others.').waitFor();
     // P2-H-01: the profile claims every closed round since it was made (here: #12), from one button.
-    await claim.getByText('Your profile claims from every closed round since it was made, not only the ones your wallet used. 1 round to claim.').waitFor();
-    await claim.locator('.claim-all').getByRole('button', { name: 'Claim', exact: true }).click();
+    // P2-R-04: a new profile starts 1 to 5 rounds before its first round, so there are 2 to 6 rounds to claim.
+    const allText = await claim.locator('.claim-all .fine').innerText();
+    const nClaim = Number(/(\d+) rounds? to claim/.exec(allText)?.[1]);
+    if (!(nClaim >= 2 && nClaim <= 6)) fail(`expected 2 to 6 rounds to claim (random early start), got "${allText}"`);
+    // P2-R-02: claimDepositRounds in batches; each round's result is listed.
+    await claim.locator('.claim-all').getByRole('button', { name: `Claim all ${nClaim}`, exact: true }).click();
     await row12.getByText('Claimed', { exact: true }).waitFor({ timeout: 20_000 });
+    if ((await claim.locator('.claim-res li.ok').count()) !== nClaim) fail('claim results do not list every round as claimed');
+    await claim.locator('.claim-res').getByText('Round #12: claimed').waitFor();
     if (await claim.locator('.claim-all').count()) fail('claim-all stayed after claiming');
     await claim.getByText(`${name} claimed from round #12`).waitFor();
     ok('closed round #12, claimed every closed round as the profile, public line names the profile');
@@ -217,6 +223,29 @@ try {
     const again = (await page.locator('.prof-name').innerText()).trim();
     if (again !== name) fail(`re-open gave ${again}, expected ${name}`);
     ok('re-opened the same profile with one signature');
+
+    // 13b. P2-R-03: the panel tells the user to check the site address; an optional passphrase gives another
+    // profile, the browser remembers only that there is one, and the same passphrase opens the same profile.
+    await page.getByRole('button', { name: 'Lock profile' }).click();
+    await page.getByText(`Before you sign, check that your wallet shows ${new URL(base).host} as the site asking.`, { exact: false }).waitFor();
+    await page.getByRole('button', { name: 'Add a passphrase' }).click();
+    await page.getByLabel('Passphrase', { exact: true }).fill('blue harbor lantern');
+    await page.getByRole('button', { name: 'Open your private profile' }).click();
+    await page.locator('.prof.on').waitFor({ timeout: 30_000 });
+    const withPp = (await page.locator('.prof-name').innerText()).trim();
+    if (withPp === name) fail('a passphrase gave the same profile');
+    const storedPp = await page.evaluate(() => Object.entries(localStorage).map((e) => e.join('=')).join('\n'));
+    if (storedPp.includes('blue harbor')) fail('the passphrase reached localStorage');
+    const [bk] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
+    const bkText = await (await import('node:fs/promises')).readFile(await bk.path(), 'utf8');
+    if (!/"passphrase": true/.test(bkText) || bkText.includes('blue harbor')) fail('backup must flag the passphrase and never hold it');
+    await page.getByRole('button', { name: 'Lock profile' }).click();
+    await page.getByText('This wallet’s profile has a passphrase. Enter it to open the same profile.').waitFor();
+    await page.getByLabel('Your passphrase').fill('blue harbor lantern');
+    await page.getByRole('button', { name: 'Open your private profile' }).click();
+    await page.locator('.prof.on').waitFor({ timeout: 30_000 });
+    if ((await page.locator('.prof-name').innerText()).trim() !== withPp) fail('the same passphrase gave another profile');
+    ok(`site check shown; passphrase profile ${withPp} differs, reopens with the passphrase, backup flags it, never stores it`);
 
     // 14. Verify: Phase 2 tables, round sizes and slot ACL, market ACL with the profile.
     await nav('/verify');

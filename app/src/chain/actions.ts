@@ -117,7 +117,7 @@ const locked = (): never => {
   throw new Error(PROFILE_LOCKED);
 };
 /** Phase 2 profile actions while no profile is open (ZamaBridge swaps in the profile's own). */
-const profileLocked = { claimDepositRound: locked, requestWithdrawal: locked, closeWithdrawalRound: locked, cancelWithdrawal: locked } as const;
+const profileLocked = { claimDepositRound: locked, claimDepositRounds: locked, requestWithdrawal: locked, closeWithdrawalRound: locked, cancelWithdrawal: locked } as const;
 const phase2Off = { depositToRound: locked, closeDepositRound: locked, payOut: locked, refundDeposit: locked, finishPayout: locked, oneTimeGas: locked } as const;
 
 export function useChainActions(): CubraActions {

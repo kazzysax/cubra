@@ -91,3 +91,24 @@ One line per change to `contracts/contracts/interfaces/*.sol`: date, function, w
   - **HCU is unchanged** for every existing row, full-round claim and payout included (77.8% and 79.9%). `maxRoundSize()` stays 40.
   - **New rows:** `refundDeposit` 0.59M HCU (2.9%), `cancelWithdrawal` 0.16M (0.8%).
   - **Exports are regenerated.** `CubraMarkets` is still byte-identical.
+- 2026-12-23 (contracts agent, P2-R-01 and P2-R-02 recheck fixes, PHASE2.md §8 "Contracts"; **breaking** only for positional struct reads): `ICubraVaultRounds` / `CubraVault`. See the interface file for full NatSpec.
+  - **Live slots.** Each round now counts its live slots: slots that are not refunded or cancelled. `refundDeposit` and `cancelWithdrawal` decrement the count.
+    - A round is closable only when it has at least `minRoundSize()` **live** slots (and `roundWindow()` has passed). A round can no longer close as "3 slots" with only 1 real one.
+    - `DepositRoundClosed(round, slots)` and `WithdrawalRoundClosed(round, slots)` now carry the **live** count at close.
+    - `DepositRoundInfo` and `WithdrawalRoundInfo` gain a last field, `liveSlots`. `slots` stays the total number of slot indices ever filled (what `depositSlotHandles` / `withdrawalSlotHandles` iterate). **The app should show `liveSlots`** ("hides among N").
+  - **A stuck round takes no new slots.** When the open round is stuck (past `stuckTimeout()`), the next round deposit or withdrawal request (same mode) does not join it:
+    - If the stuck round is closable, it is closed first (emits the usual `...RoundClosed`).
+    - Otherwise it is left as it is: no longer the open round, never closable, refundable or cancellable forever.
+    - Either way, the deposit or request goes into a fresh round. `currentDepositRound()` / `currentWithdrawalRound(mode)` then return the new id.
+    - The maximum (`maxRoundSize()`) still counts every slot index, because taken-back slots exist only in stuck rounds, which take no new slots.
+  - **New: `claimDepositRounds(uint256[] roundIds)`** (P2-R-02). Claims several closed deposit rounds in one transaction.
+    - It does the same work as calling `claimDepositRound` for each id, and emits `DepositRoundClaimed(round, profile)` for each id.
+    - The rounds' total `slots` must be at most `maxRoundSize()` (40), so a batch costs no more HCU than one full-round claim (77.8%). Otherwise it reverts `CubraVaultBatchTooLarge(slots, max)`. An empty list reverts `CubraVaultBatchTooLarge(0, max)`.
+    - A non-closed id reverts `CubraVaultRoundNotClosed(roundId)`, like the single claim.
+    - Services/app: pack ids in order until the next round would push the total past 40, then send the batch; repeat.
+  - Nothing else changes: `CubraMarkets`, `ICubraVault`, the constructor and all other functions are unchanged.
+- 2026-12-24 (contracts agent, P2-R-01 and P2-R-02 fixes built): implemented exactly as logged above. No other change.
+  - **HCU:** every existing row is unchanged (full-round claim 77.8%, payout 79.9%). New row: `claimDepositRounds` over 2 rounds of 20 slots, 15.56M HCU (77.8%), the same as one full-round claim. `maxRoundSize()` stays 40.
+  - **Tests:** 198 passing. The P2-R-01 PoC (`stuck-refund.mts`) is a regression in `contracts/test/challenge/Phase2.ts`: after two cancels, P3's request goes into a fresh round, and nothing closes until 3 live requests are in.
+  - **Exports regenerated** (`ICubraVaultRounds` and `CubraVault` ABIs). `CubraMarkets` is byte-identical.
+  - The challenger's `stuck-refund.mts` now ends with P3 in a new round and `closeWithdrawalRound` reverting, so its "LINKED" exit no longer applies. Its `withdrawalRound` reads gain `liveSlots`.

@@ -190,6 +190,11 @@ export const P2 = {
   warnExact: 'Don’t withdraw exactly what you deposited. A matching amount can link your profile to your wallet.',
   warnBack: 'Don’t send from a one-time address straight back to your wallet. That links them in public.',
   // §7 fixes (P2-H-01, P2-M-01, P2-M-03): mechanics only, pending the §5 rows in docs/CONFIDENTIALITY.md.
+  // §8 (P2-R-03): mechanics only, pending a §5 row in docs/CONFIDENTIALITY.md.
+  siteCheck: (host: string) => `Before you sign, check that your wallet shows ${host} as the site asking. Any site can ask for this signature.`,
+  passphrase:
+    'Optional. It’s mixed into your profile key, so a signature alone can’t open your profile. It’s never stored or sent, and nobody can recover it: without it, this wallet opens a different, empty profile.',
+  passphraseAgain: 'This wallet’s profile has a passphrase. Enter it to open the same profile.',
   claimAll: (n: number) =>
     `Your profile claims from every closed round since it was made, not only the ones your wallet used. ${n === 1 ? '1 round' : `${n} rounds`} to claim.`,
   warnSplit: 'You already filed a withdrawal to this address. Paying more than one withdrawal to one address links them to each other.',

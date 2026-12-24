@@ -1,10 +1,11 @@
 # Services status
 
 > Kept up to date by the backend agent. Other agents: read this to run the local stack.
-> Last update: Dec 23, 2026, 16:40 UTC. **Phase 2 challenger fixes (services side)** against the vault's Phase 2
-> fixes (CHANGES.md Dec 23, exports 16:20): profile key v2 (EIP-712), proof of work and signed payouts at the
-> relayer, `/finalize`, the close policy, stuck-round refunds, and the single-request check. `e2e:phase2` 113/113
-> cold and on a stack; Phase 1 e2e 116/116 cold and 3/3 runs on a stack. See "Phase 2" below.
+> Last update: Dec 24, 2026, 08:55 UTC. **Round-2 fixes (services side, PHASE2.md §8)** against the recheck
+> contracts (live slots, `claimDepositRounds`). The fixes are the payout quota (P2-M-04), the claim backlog against
+> the gas caps (P2-R-02), and the shared close policy. `e2e:phase2` 120/120 cold and twice on a stack; Phase 1 e2e
+> 116/116 cold and on a stack; verify:acl VERIFIED 140 OK.
+> Dec 23 16:40: Phase 2 challenger fixes (key v2, proof of work, signed payouts, `/finalize`, stuck rounds).
 > Before that (11:40): **Phase 2 services built**: relayer, profile keys, keeper round closing, verify:acl rounds.
 > Earlier: **wired to the H-02 contracts** (exports of Dec 23 07:50): the minimum
 > rule is sealed, nothing is ever public, every market is resolved and settled, and unmet markets refund through
@@ -73,6 +74,25 @@ Built and run on the local node against CubraVault v2 (`ICubraVaultRounds`):
 
 - The verify:acl run found 6 rounds: deposit 5, 3 and 1 (stuck, refunded); withdrawal 3, 3 and 1 (stuck, cancelled).
   Every slot handle is the vault's only, and the 4 public handles are all USDC payout amounts.
+
+**Round-2 fixes, Dec 24** (PHASE2.md §8 "Services", FINDINGS.md "Phase 2 recheck"):
+
+| Finding | Fix | e2e:phase2 check |
+| --- | --- | --- |
+| P2-M-04 strangers use up a round's payouts (relayer-dos.mts) | per-round payout budget 2 × maxRoundSize; work +2 bits per doubling of the round's payouts past its live slots, and +2 at 50/75/90% of the day's budget; `GET /pow` takes `kind` and `round` and returns the bits needed now | 6 junk signed payouts on a 3-slot round: work 6 → 10 bits, work solved earlier refused, every real destination still paid |
+| P2-M-04 gas drain by fresh addresses | work +2 at 50/75/90% of the day's gas budget; addresses not shown in the named round need +2 bits and share 2 × maxRoundSize a round | a stranger is refused (429) where a claimer is not, and needs more bits |
+| P2-R-02 claim backlog vs caps | claims are exempt from the per-round quota (the vault shows the claimer in the round); 6 top-ups per address per day; `lib/claims.ts` `claimBatches` packs `claimDepositRounds` batches (≤ 40 slots) | `claimBatches` packing; `claimDepositRounds([0, 1])` claims both in one tx; an empty batch reverts `CubraVaultBatchTooLarge` |
+| shared close policy (P2-L-04) | `lib/closePolicy.ts` (pure, the app copies it): `closePolicyFor`, `shouldClose`, `secondsUntilClose`, counting **live** slots | keeper and relayer use it |
+| contracts round 2 (P2-R-01) | ABI: `liveSlots`, `claimDepositRounds`, `CubraVaultBatchTooLarge`; rounds, relayer and verify:acl use live slots | taken-back slots are not live; a stuck round takes no new slots |
+
+- `check:abi` currently reports `claimDepositRounds` and `CubraVaultBatchTooLarge` missing because the contracts
+  agent's `exports/abi/CubraVault.json` is still from Dec 23 16:20, while the source (17:27) has them; the e2e
+  deploys from the source. It goes green when exports are regenerated.
+- For the app:
+  - copy `lib/closePolicy.ts` and `lib/claims.ts`;
+  - pass `kind` and `round` to `GET /pow`;
+  - claim with `claimDepositRounds` batches;
+  - show `liveSlots`.
 
 **Challenger fixes, Dec 23 afternoon** (docs/PHASE2.md §7, review/challenge/FINDINGS.md "Phase 2 review"):
 

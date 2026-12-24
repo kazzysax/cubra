@@ -3,6 +3,7 @@
 // the keeper and the relayer. A Phase 1 vault (no rounds) is detected from its bytecode and simply skipped.
 import type { Address, Hex, PublicClient } from 'viem';
 import { vaultAbi } from './abi.ts';
+import { closePolicyFor, shouldClose, type ClosePolicy } from './closePolicy.ts';
 import { hasFunction, reason, send, type Logger, type Sender } from './tx.ts';
 
 export interface RoundInfo {
@@ -16,6 +17,8 @@ export interface RoundInfo {
   toUSDC: boolean;
   /** Stuck: not closed and stuckTimeout passed since the first slot; refundDeposit / cancelWithdrawal work. */
   refundable: boolean;
+  /** Slots not refunded or cancelled: the round's real size (the anonymity set). `slots` counts every index. */
+  liveSlots: number;
 }
 
 export interface RoundParams {
@@ -25,20 +28,13 @@ export interface RoundParams {
   stuckTimeout: bigint;
 }
 
-/**
- * When the keeper and the relayer close a closable round (P2-L-04). Closing at the first possible moment makes
- * rounds as small as minRoundSize; waiting for `targetSize` slots makes the anonymity set larger. `maxWaitSeconds`
- * after the first slot the round is closed anyway (if closable), well before stuckTimeout. targetSize 0 = close as
- * soon as closable (local default, so tests and demos don't wait). Anyone may still close a closable round
- * directly: this is only what our services do.
- */
-export interface ClosePolicy {
-  targetSize: number;
-  maxWaitSeconds: number;
-}
+export type { ClosePolicy } from './closePolicy.ts';
+export { closePolicyFor, secondsUntilClose, shouldClose } from './closePolicy.ts';
 
+/** closePolicyFor(chainId) (lib/closePolicy.ts, shared with the app) with env overrides CUBRA_ROUND_TARGET_SIZE
+ * and CUBRA_ROUND_MAX_WAIT_SECONDS. */
 export function closePolicy(chainId: number, env: NodeJS.ProcessEnv = process.env): ClosePolicy {
-  const base: ClosePolicy = chainId === 31337 ? { targetSize: 0, maxWaitSeconds: 0 } : { targetSize: 8, maxWaitSeconds: 6 * 3600 };
+  const base = closePolicyFor(chainId);
   const num = (name: string, def: number) => {
     const v = env[name];
     if (v === undefined || v === '') return def;
@@ -47,13 +43,6 @@ export function closePolicy(chainId: number, env: NodeJS.ProcessEnv = process.en
     return n;
   };
   return { targetSize: num('CUBRA_ROUND_TARGET_SIZE', base.targetSize), maxWaitSeconds: num('CUBRA_ROUND_MAX_WAIT_SECONDS', base.maxWaitSeconds) };
-}
-
-/** Whether our services close round `r` now under `policy` (it must be closable in any case). */
-export function shouldClose(r: RoundInfo, policy: ClosePolicy, now: bigint): boolean {
-  if (!r.closable || r.closed) return false;
-  if (policy.targetSize === 0 || r.slots >= policy.targetSize) return true;
-  return now >= r.openedAt + BigInt(policy.maxWaitSeconds);
 }
 
 const cache = new Map<string, boolean>();
@@ -78,12 +67,22 @@ export async function roundParams(c: PublicClient, vault: Address): Promise<Roun
 }
 
 export async function depositRound(c: PublicClient, vault: Address, id: bigint): Promise<RoundInfo> {
-  const r = await read<{ slots: number; openedAt: bigint; closed: boolean; closable: boolean; refundable: boolean }>(c, vault, 'depositRound', [id]);
-  return { kind: 'deposit', id, slots: Number(r.slots), openedAt: r.openedAt, closed: r.closed, closable: r.closable, toUSDC: false, refundable: r.refundable };
+  const r = await read<{ slots: number; openedAt: bigint; closed: boolean; closable: boolean; refundable: boolean; liveSlots: number }>(c, vault, 'depositRound', [id]);
+  return {
+    kind: 'deposit',
+    id,
+    slots: Number(r.slots),
+    openedAt: r.openedAt,
+    closed: r.closed,
+    closable: r.closable,
+    toUSDC: false,
+    refundable: r.refundable,
+    liveSlots: Number(r.liveSlots),
+  };
 }
 
 export async function withdrawalRound(c: PublicClient, vault: Address, id: bigint): Promise<RoundInfo> {
-  const r = await read<{ slots: number; openedAt: bigint; closed: boolean; closable: boolean; toUSDC: boolean; refundable: boolean }>(
+  const r = await read<{ slots: number; openedAt: bigint; closed: boolean; closable: boolean; toUSDC: boolean; refundable: boolean; liveSlots: number }>(
     c,
     vault,
     'withdrawalRound',
@@ -98,6 +97,7 @@ export async function withdrawalRound(c: PublicClient, vault: Address, id: bigin
     closable: r.closable,
     toUSDC: r.toUSDC,
     refundable: r.refundable,
+    liveSlots: Number(r.liveSlots),
   };
 }
 
@@ -155,7 +155,7 @@ export async function closeClosableRounds(
         args: r.kind === 'deposit' ? [] : [r.toUSDC],
       });
       res.closed.push({ round: r, tx: hash });
-      log.info(`closed ${roundLabel(r)} with ${r.slots} slots (tx ${hash})`);
+      log.info(`closed ${roundLabel(r)} with ${r.liveSlots} live slots (tx ${hash})`);
     } catch (e) {
       const why = reason(e);
       // Someone else closed it between our read and our simulation: not an error.

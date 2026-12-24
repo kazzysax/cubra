@@ -255,14 +255,16 @@ export function useMyDepositRounds() {
       const all: bigint[] = [];
       for (let id = from; id < deposit; id++) all.push(id);
       const infos = await Promise.all(all.map((id) => rr.depositRound(id)));
-      const closed = infos.filter((r) => r.closed).map((r) => r.id);
+      const closedInfos = infos.filter((r) => r.closed);
+      const closed = closedInfos.map((r) => r.id);
       const claimed = new Set<string>();
       if (actor)
         for (const id of closed) {
           // One request per round, on the profile's client, never batched with the wallet's.
           if (await rr.hasClaimedDepositRound(id, actor)) claimed.add(id.toString());
         }
-      const toClaim = closed.filter((id) => !claimed.has(id.toString()));
+      // With each round's total slots, for packing claimDepositRounds batches (at most maxRoundSize slots each).
+      const toClaim = closedInfos.filter((r) => !claimed.has(r.id.toString())).map((r) => ({ id: r.id, slots: r.slots }));
       const mine = await Promise.all(
         depositRoundsOf(address as Address).map(async (id) => {
           const [r, slot] = await Promise.all([rr.depositRound(id), rr.depositSlotOf(id, address as Address)]);

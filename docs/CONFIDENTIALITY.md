@@ -161,3 +161,6 @@ You decide what becomes public, item by item. Off by default.
 - **Splits to one address link it to your profile:** each split uses a fresh one-time address by default, with a warning otherwise.
 - **One slot per address per round** limits flooding from one wallet; many wallets can still flood.
 - **Profile key v2:** EIP-712 typed data tied to the chain and the vault, ECDSA wallets only.
+- **Check the site before you sign (profile key v3):** a signature can't be tied to a website, so the wallet prompt tells you to check the site address. An optional passphrase is mixed into the key, so a stolen signature alone can't open your profile. Only the fact that you use one is stored, never the passphrase.
+- **Stuck rounds:** a round past its timeout takes no new deposits, and only live slots count toward closing, so a refund can't leave one real slot in a round that looks bigger.
+- **Open:** the profile and wallet connections still poll on related timers, and many wallets can still flood a round (no cheap fix before mainnet).

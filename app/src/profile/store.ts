@@ -26,6 +26,8 @@ export interface ProfileState {
   determinism: Determinism;
   /** A backup was downloaded or the profile was opened from one, in this session. */
   backedUp: boolean;
+  /** Opened with a passphrase mixed into the key (P2-R-03). The passphrase itself is never kept. */
+  passphrase?: boolean;
   /** How many signatures the current open is waiting for (1 or 2), for the panel's copy. */
   signing?: 1 | 2;
   error?: string;
@@ -58,10 +60,16 @@ export function determinismOf(wallet: Address): Determinism {
   return v === 'same' || v === 'differs' ? v : 'unknown';
 }
 
-function opened(k: KeyMod, wallet: Address, key: Hex, determinism: Determinism, backedUp: boolean) {
+function opened(k: KeyMod, wallet: Address, key: Hex, determinism: Determinism, backedUp: boolean, passphrase = false) {
   const address = k.addressOf(key);
   // Revealed values reset with the actor: useMe keys them by wallet, chain and open profile.
-  set({ status: 'open', wallet, key, address, name: k.profileName(address), determinism, backedUp });
+  set({ status: 'open', wallet, key, address, name: k.profileName(address), determinism, backedUp, passphrase });
+}
+
+const ppKey = (wallet: Address) => `cubra.p2.pp.${localTag(wallet, 'pp')}`;
+/** This browser opened this wallet's profile with a passphrase before (the fact only, never the passphrase). */
+export function usesPassphrase(wallet: Address | undefined): boolean {
+  return wallet !== undefined && get(ppKey(wallet)) === '1';
 }
 
 /** How the wallet signs, and what the chain says (the caller knows the mode: demo, local or testnet). */
@@ -82,14 +90,15 @@ export interface ProfileOpener {
  * Open the profile with the wallet's EIP-712 OpenProfile signature (key v2). On this wallet's first use, ask twice:
  * some wallets don't sign deterministically, and then signing again would not recover the same profile.
  */
-export async function openProfile(wallet: Address, o: ProfileOpener): Promise<void> {
+export async function openProfile(wallet: Address, o: ProfileOpener, passphrase?: string): Promise<void> {
   const known = determinismOf(wallet);
+  const withPassphrase = (passphrase ?? '').normalize('NFKC') !== '';
   try {
     set({ ...LOCKED, status: 'opening', wallet, determinism: known, signing: 1 });
     const k = await loadKey();
     await o.check?.(k);
     const td = k.openProfileTypedData(o.chainId, o.vault);
-    const ctx = { wallet: o.signer, chainId: o.chainId, vault: o.vault };
+    const ctx = { wallet: o.signer, chainId: o.chainId, vault: o.vault, passphrase };
     const key = await k.profileKeyFrom(await o.sign(td), ctx);
     let det = known;
     if (det === 'unknown') {
@@ -103,10 +112,18 @@ export async function openProfile(wallet: Address, o: ProfileOpener): Promise<vo
       // P2-H-01: claims start at the profile's first round. A brand-new profile starts at the current round; a
       // profile already in use (recovered on this device) starts at round 0.
       const h = await o.history(address).catch(() => undefined);
-      // The latest round (count - 1) is included: it may be the open one the wallet deposits into next.
-      if (h) put(firstKey(address), (known === 'unknown' && !h.used && h.count > 0n ? h.count - 1n : 0n).toString());
+      // The latest round (count - 1) is included: it may be the open one the wallet deposits into next. P2-R-04: a
+      // new profile starts 1 to 5 rounds earlier still, at random (those credit 0), so its first claim doesn't
+      // point at wallets whose first deposit is in that round.
+      if (h) {
+        const early = BigInt(1 + (globalThis.crypto.getRandomValues(new Uint8Array(1))[0] % 5));
+        const start = h.count - 1n - early;
+        put(firstKey(address), (known === 'unknown' && !h.used && start > 0n ? start : 0n).toString());
+      }
     }
-    opened(k, wallet, key, det, false);
+    // Only the fact is kept, under a hashed tag, so the app asks for the passphrase next time.
+    if (withPassphrase) put(ppKey(wallet), '1');
+    opened(k, wallet, key, det, false, withPassphrase);
   } catch (e) {
     set({ ...LOCKED, wallet, determinism: known, error: e instanceof Error ? e.message : String(e) });
     throw e;
@@ -134,7 +151,16 @@ export function backupFile(): { name: string; text: string } {
   if (state.status !== 'open' || !state.key || !state.address) throw new Error('Open your profile first.');
   set({ ...state, backedUp: true });
   const text = JSON.stringify(
-    { kind: 'cubra-profile', v: 2, address: state.address, key: state.key, nextOneTime: nextOneTimeIndex(), firstRound: firstRound().toString() },
+    {
+      kind: 'cubra-profile',
+      v: 3,
+      address: state.address,
+      key: state.key,
+      nextOneTime: nextOneTimeIndex(),
+      firstRound: firstRound().toString(),
+      // That the profile has a passphrase, never the passphrase: the key above already includes it.
+      passphrase: Boolean(state.passphrase),
+    },
     null,
     2,
   );
@@ -143,7 +169,7 @@ export function backupFile(): { name: string; text: string } {
 
 export async function openFromBackup(wallet: Address, text: string) {
   const k = await loadKey();
-  let parsed: { kind?: string; key?: string; address?: string; nextOneTime?: number; firstRound?: string };
+  let parsed: { kind?: string; key?: string; address?: string; nextOneTime?: number; firstRound?: string; passphrase?: boolean };
   try {
     parsed = JSON.parse(text) as typeof parsed;
   } catch {
@@ -156,7 +182,8 @@ export async function openFromBackup(wallet: Address, text: string) {
   if (typeof parsed.nextOneTime === 'number' && parsed.nextOneTime > nextOneTimeIndexFor(address)) put(otKey(address), String(parsed.nextOneTime));
   // A recovery claims from the backup's first round, or from round 0.
   if (firstRoundOf(address) === undefined) put(firstKey(address), /^\d+$/.test(parsed.firstRound ?? '') ? String(parsed.firstRound) : '0');
-  opened(k, wallet, key, determinismOf(wallet), true);
+  if (parsed.passphrase === true) put(ppKey(wallet), '1');
+  opened(k, wallet, key, determinismOf(wallet), true, parsed.passphrase === true);
 }
 
 // ---------------------------------------------------------------- one-time withdrawal addresses

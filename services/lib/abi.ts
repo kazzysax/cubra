@@ -116,8 +116,8 @@ export const vaultAbi = parseAbi([
   // Phase 2 (ICubraVaultRounds, CHANGES.md Dec 23, incl. the Phase 2 fixes entry): deposit rounds and withdrawal
   // rounds. Events never carry an amount or a slot's address; slot handles are allowed to the vault only and never
   // public. `refundable`: the round is stuck (not closed, stuckTimeout passed since its first slot).
-  'struct DepositRoundInfo { uint32 slots; uint64 openedAt; bool closed; bool closable; bool refundable; }',
-  'struct WithdrawalRoundInfo { uint32 slots; uint64 openedAt; bool closed; bool closable; bool toUSDC; bool refundable; }',
+  'struct DepositRoundInfo { uint32 slots; uint64 openedAt; bool closed; bool closable; bool refundable; uint32 liveSlots; }',
+  'struct WithdrawalRoundInfo { uint32 slots; uint64 openedAt; bool closed; bool closable; bool toUSDC; bool refundable; uint32 liveSlots; }',
   'event DepositedToRound(uint256 indexed round, address indexed wallet)',
   'event DepositRoundClosed(uint256 indexed round, uint256 slots)',
   'event DepositRoundClaimed(uint256 indexed round, address indexed profile)',
@@ -128,6 +128,7 @@ export const vaultAbi = parseAbi([
   'event WithdrawalCancelled(uint256 indexed round, address indexed profile)',
   'function closeDepositRound()',
   'function claimDepositRound(uint256 roundId)',
+  'function claimDepositRounds(uint256[] roundIds)',
   'function requestWithdrawal(bytes32 amount, bytes32 destination, bool toUSDC, bytes inputProof)',
   'function closeWithdrawalRound(bool toUSDC)',
   'function payOut(uint256 roundId, address destination)',
@@ -157,6 +158,7 @@ export const vaultAbi = parseAbi([
   'error CubraVaultAlreadyPaid(uint256 roundId, address destination)',
   'error CubraVaultNotStuck(uint256 roundId)',
   'error CubraVaultNoSlot(uint256 roundId, address account)',
+  'error CubraVaultBatchTooLarge(uint256 slots, uint256 max)',
   // custom errors (from contracts/exports/abi), so reverts decode to names in logs
   'error CubraVaultHandleNotAllowed(address caller)',
   'error CubraVaultOnlyMarket(address caller)',

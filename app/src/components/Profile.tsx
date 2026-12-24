@@ -3,7 +3,7 @@
  * Open with a wallet signature (twice on this wallet's first use, to check the wallet signs the same way), show the
  * name and address, offer a key backup, lock. The key stays in memory; nothing about it goes on-chain.
  */
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Hex } from 'viem';
 import { PHASE2 } from '../config/phase';
@@ -28,8 +28,12 @@ function download(name: string, text: string) {
 export function ProfilePanel({ gold = true }: { gold?: boolean }) {
   const me = useMe();
   const p = useProfile();
-  const { open } = useOpenProfile();
+  const { open, needsPassphrase } = useOpenProfile();
   const file = useRef<HTMLInputElement>(null);
+  const ppId = useId();
+  const [ppOpen, setPpOpen] = useState(false);
+  const [pp, setPp] = useState('');
+  const showPp = ppOpen || needsPassphrase;
   const [fileErr, setFileErr] = useState<string>();
   const [copied, setCopied] = useState(false);
   if (!PHASE2) return null;
@@ -48,12 +52,22 @@ export function ProfilePanel({ gold = true }: { gold?: boolean }) {
           <p className="prof-sub">{P2.profileWhat}</p>
           <p className="fine">{P2.profileKey}</p>
           <div className="prof-acts">
-            <button type="button" className={gold ? 'btn btn-gold' : 'btn btn-ghost'} disabled={signing} aria-busy={signing || undefined} onClick={() => void open()}>
+            <button type="button" className={gold ? 'btn btn-gold' : 'btn btn-ghost'} disabled={signing} aria-busy={signing || undefined} onClick={() => {
+                const v = showPp ? pp : '';
+                setPp('');
+                void open(v);
+              }}
+            >
               {!me.isConnected ? 'Connect wallet' : signing ? (p.signing === 2 ? 'Sign once more' : 'Sign in your wallet') : 'Open your private profile'}
             </button>
             {me.isConnected && !signing && (
               <button type="button" className="txtbtn" onClick={() => file.current?.click()}>
                 Open from a backup
+              </button>
+            )}
+            {me.isConnected && !signing && !needsPassphrase && (
+              <button type="button" className="txtbtn" aria-expanded={ppOpen} aria-controls={ppId} onClick={() => setPpOpen((v) => !v)}>
+                {ppOpen ? 'No passphrase' : 'Add a passphrase'}
               </button>
             )}
             <input
@@ -75,6 +89,27 @@ export function ProfilePanel({ gold = true }: { gold?: boolean }) {
               }}
             />
           </div>
+          {me.isConnected && showPp && !signing && (
+            <div className="prof-pp" id={ppId}>
+              <label htmlFor={`${ppId}-i`}>{needsPassphrase ? 'Your passphrase' : 'Passphrase'}</label>
+              <input
+                id={`${ppId}-i`}
+                className="inp"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={pp}
+                onChange={(e) => setPp(e.target.value)}
+              />
+              <p className="fine">{needsPassphrase ? P2.passphraseAgain : P2.passphrase}</p>
+            </div>
+          )}
+          {me.isConnected && (
+            <p className="fine prof-site">
+              <Icon name="info" />
+              {P2.siteCheck(window.location.host)}
+            </p>
+          )}
           {signing && (
             <p className="hint" role="status">
               <Icon name="info" />

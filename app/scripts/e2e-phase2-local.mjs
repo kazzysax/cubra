@@ -150,7 +150,7 @@ async function closeIfNeeded(row) {
 try {
   const profiles = {};
   for (const i of WALLETS) profiles[i] = await profileOf(i);
-  log('profiles derived from the node signatures (key v2):', WALLETS.map((i) => `#${i} → ${profiles[i]}`).join(', '));
+  log('profiles derived from the node signatures (key v3):', WALLETS.map((i) => `#${i} → ${profiles[i]}`).join(', '));
 
   // 1. Each wallet: test USDC, open the profile (two signatures on first use), shield, deposit into round #0.
   for (const i of WALLETS) {
@@ -315,10 +315,13 @@ try {
 
   const head = Number(await rpc('eth_blockNumber'));
   let txs = 0;
+  let batchClaims = 0;
+  const batchSel = keccak256(toHex('claimDepositRounds(uint256[])')).slice(0, 10);
   for (let b = 0; b <= head; b++) {
     const block = await rpc('eth_getBlockByNumber', [toHex(b), true]);
     for (const tx of block.transactions) {
       txs++;
+      if (tx.input.startsWith(batchSel)) batchClaims++;
       const r = await rpc('eth_getTransactionReceipt', [tx.hash]);
       const logs = r.logs.filter((l) => cubra.has(l.address.toLowerCase()));
       const blob = [tx.from, tx.to ?? '', plainArgs(tx.input), ...logs.flatMap((l) => [l.address, ...l.topics, l.data])].join(' ').toLowerCase();
@@ -330,6 +333,9 @@ try {
     }
   }
   log(`scanned ${head + 1} blocks, ${txs} transactions: no transaction or Cubra event names a wallet together with its profile`);
+  // P2-R-02: each profile's claim went through claimDepositRounds (no fallback to single claims).
+  if (batchClaims < WALLETS.length) await fail(`expected ${WALLETS.length} claimDepositRounds transactions, found ${batchClaims}`);
+  log(`${batchClaims} claims sent as claimDepositRounds batches`);
 
   if (errors.length) await fail(`console errors:\n  ${errors.join('\n  ')}`);
   log('PASS phase 2 local e2e, no console errors');

@@ -81,6 +81,22 @@
   {
     "inputs": [
       {
+        "internalType": "uint256",
+        "name": "slots",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "max",
+        "type": "uint256"
+      }
+    ],
+    "name": "CubraVaultBatchTooLarge",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "address",
         "name": "caller",
         "type": "address"
@@ -530,6 +546,19 @@
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256[]",
+        "name": "roundIds",
+        "type": "uint256[]"
+      }
+    ],
+    "name": "claimDepositRounds",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "closeDepositRound",
     "outputs": [],
@@ -682,6 +711,11 @@
             "internalType": "bool",
             "name": "refundable",
             "type": "bool"
+          },
+          {
+            "internalType": "uint32",
+            "name": "liveSlots",
+            "type": "uint32"
           }
         ],
         "internalType": "struct ICubraVaultRounds.DepositRoundInfo",
@@ -1130,6 +1164,11 @@
             "internalType": "bool",
             "name": "refundable",
             "type": "bool"
+          },
+          {
+            "internalType": "uint32",
+            "name": "liveSlots",
+            "type": "uint32"
           }
         ],
         "internalType": "struct ICubraVaultRounds.WithdrawalRoundInfo",

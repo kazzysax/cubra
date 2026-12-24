@@ -6,7 +6,8 @@
 //
 //   GET  /health                                   counts only
 //   GET  /config                                   the public policy (caps, batch interval, proof-of-work bits)
-//   GET  /pow?route=gas|payout|payout-open&subject=0x…   a one-time proof-of-work challenge (lib/relayerProtocol.ts)
+//   GET  /pow?route=gas|payout|payout-open&subject=0x…[&kind=deposit|withdrawal&round=<id>]
+//                  a one-time proof-of-work challenge at the difficulty needed now (lib/relayerProtocol.ts)
 //   POST /gas      {"address", "round": {"kind": "deposit"|"withdrawal", "id"}, "pow": {"challenge", "nonce"}}
 //                  202 queued for the next batch | 200 enough already
 //   POST /payout   {"round", "destination", "signature"?, "pow"}   200 paid (USDC: unwrap finalized)
@@ -72,7 +73,7 @@ export function relayerServer(relayer: Relayer, config: RelayerConfig): Server {
       }
       if (req.method === 'GET' && path === '/pow') {
         const q = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
-        return reply(res, 200, relayer.challenge(q.get('route'), q.get('subject')));
+        return reply(res, 200, await relayer.challenge(q.get('route'), q.get('subject'), q.get('kind'), q.get('round')));
       }
       if (req.method === 'POST' && path === '/payout') return reply(res, 200, await relayer.payout(await readJson(req)));
       if (req.method === 'POST' && path === '/finalize') return reply(res, 200, await relayer.finalize(await readJson(req)));

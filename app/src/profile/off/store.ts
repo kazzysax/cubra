@@ -33,3 +33,4 @@ export const noteDepositRound: typeof Real.noteDepositRound = none;
 export const withdrawalsOf: typeof Real.withdrawalsOf = () => [];
 export const noteWithdrawal: typeof Real.noteWithdrawal = none;
 export const destinationOf: typeof Real.destinationOf = none;
+export const usesPassphrase: typeof Real.usesPassphrase = () => false;

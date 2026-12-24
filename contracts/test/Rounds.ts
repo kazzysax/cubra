@@ -240,6 +240,7 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
         closed: false,
         closable: false,
         refundable: false,
+        liveSlots: 0,
       });
     });
 
