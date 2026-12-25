@@ -24,7 +24,7 @@ Each folder's STATUS.md says how to run it and what is open. The interface log i
 1. **H-03, betting after the answer is known.** Options: an oracle-only "close now" function, the automatic oracle closing markets itself (docs/ORACLE.md), or dropping markets that can be decided on any day.
 2. **Automatic oracle** (docs/ORACLE.md): timing and the open questions there.
 
-Decided Dec 23: the minimum result stays sealed (built); imported markets come from Predict.fun (built; needs the mainnet API key for a real list).
+Decided Dec 23: the minimum result stays sealed (built). Imported markets: Predict.fun Dec 23 to 25, then back to Polymarket on Dec 25 (founder decision; public Gamma API, no key; built).
 
 ## Open: before testnet
 
@@ -40,6 +40,6 @@ Decided Dec 23: the minimum result stays sealed (built); imported markets come f
 - Critic: add the frontend's clamp fix to review/ui/mocks/cubra.js (noted at the top of app/STATUS.md).
 - Launch copy (launch/) still describes the old privacy model; rerun `python3 launch/check_posts.py` after editing.
 - Phase 2 (private deposits and withdrawals) not started; spec in docs/SPEC.md §3. Any new contract needing vault access means a new vault design, because the current vault is bound to one markets contract forever.
-- Imported markets now come from Predict.fun (founder decision, Dec 23), replacing Polymarket. The mainnet API needs a key from Predict.fun's Discord (x-api-key); the testnet API needs none. Founder review of the curated list (services/markets/curated.md).
+- Imported markets come from Polymarket (public Gamma API, no key), reversed from Predict.fun on Dec 25 (founder decision). Founder review of the curated list (services/markets/curated.md); the CFP and NFL dates were not verified.
 - Domain and name check.
 - Automatic oracle: design proposal in docs/ORACLE.md, waiting for the founder's answers (not built).

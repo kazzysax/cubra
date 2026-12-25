@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { WagmiProvider } from 'wagmi';
 import { wagmiConfig } from './chain/wagmi';
 import { Shell } from './components/Shell';
@@ -8,6 +8,8 @@ import { PageLoading } from './components/States';
 import { ActionsProvider } from './data/actions';
 import { useDemoSync } from './data/hooks';
 import { MarketsPage } from './routes/Markets';
+import './styles/fx.css';
+import './styles/app.css';
 
 const MarketPage = lazy(() => import('./routes/Market'));
 const PortfolioPage = lazy(() => import('./routes/Portfolio'));
@@ -29,17 +31,20 @@ function DemoSync() {
   return null;
 }
 
-export function App() {
+/**
+ * The app itself (everything under /markets and the app routes). Loaded lazily from main.tsx, so the landing page, the
+ * design page and the token page never download wagmi, viem or the Zama SDK.
+ */
+export default function App() {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         <ActionsProvider>
           <DemoSync />
-          <BrowserRouter>
             <Shell>
               <Suspense fallback={<PageLoading />}>
                 <Routes>
-                  <Route path="/" element={<MarketsPage />} />
+                  <Route path="/markets" element={<MarketsPage />} />
                   <Route path="/market/:id" element={<MarketPage />} />
                   <Route path="/portfolio" element={<PortfolioPage />} />
                   <Route path="/money" element={<MoneyPage />} />
@@ -51,7 +56,6 @@ export function App() {
                 </Routes>
               </Suspense>
             </Shell>
-          </BrowserRouter>
         </ActionsProvider>
       </QueryClientProvider>
     </WagmiProvider>

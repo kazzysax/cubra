@@ -78,7 +78,7 @@ function scramble(el, text, ms = 600, done) {
   const t0 = performance.now();
   el.style.minWidth = el.offsetWidth + 'px';
   const step = (t) => {
-    const k = Math.min(1, (t - t0) / ms), n = Math.floor((1 - Math.pow(1 - k, 2)) * text.length);
+    const k = Math.min(1, Math.max(0, (t - t0) / ms)), n = Math.floor((1 - Math.pow(1 - k, 2)) * text.length);
     // digits cycle as random tabular digits (same width, no layout shift); letters use the kit's glyphs
     const tail = [...text.slice(n)].map((c) => /[0-9]/.test(c) ? String((Math.random() * 10) | 0) : /[A-Za-z]/.test(c) ? GLYPHS[(Math.random() * GLYPHS.length) | 0] : c).join('');
     el.innerHTML = `<span class="revealed">${text.slice(0, n)}</span><span class="scr">${tail}</span>`;
@@ -95,8 +95,8 @@ function seal(el, dots = '••••••', ms = 600, done) {
   if (still) { set(el.value !== undefined ? '' : dots); done && done(); return; }
   const t0 = performance.now();
   const step = (t) => {
-    const k = Math.min(1, (t - t0) / ms), n = Math.ceil((1 - k) * text.length);
-    if (k < 1) { set(text.slice(0, n) + '•'.repeat(text.length - n)); requestAnimationFrame(step); }
+    const k = Math.min(1, Math.max(0, (t - t0) / ms)), n = Math.ceil((1 - k) * text.length);
+    if (k < 1) { set(text.slice(0, n) + '•'.repeat(Math.max(0, text.length - n))); requestAnimationFrame(step); }
     else { set(el.value !== undefined ? '' : dots); done && done(); }
   };
   requestAnimationFrame(step);

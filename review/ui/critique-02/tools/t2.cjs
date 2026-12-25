@@ -1,0 +1,13 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+(async () => { const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); await p.goto('http://127.0.0.1:4179/', { waitUntil: 'networkidle' });
+  const s = p.locator('summary').first(); await s.focus(); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Tab');
+  console.log('faq focus:', await s.evaluate(e => { const c = getComputedStyle(e); return c.outlineStyle + ' ' + c.outlineWidth + ' ' + c.outlineColor; }));
+  console.log('cards blur at rest:', await p.evaluate(() => [...document.querySelectorAll('.fx-frost>img')].slice(0,2).map(i => getComputedStyle(i).filter)));
+  const ctx = await b.newContext({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true }); const m = await ctx.newPage();
+  await m.goto('http://127.0.0.1:4179/markets', { waitUntil: 'networkidle' }); await m.waitForTimeout(1500);
+  console.log('touch, first card img filter:', await m.evaluate(() => { const i = document.querySelector('.fx-frost>img'); return getComputedStyle(i).filter + ' hoverNone=' + matchMedia('(hover:none)').matches; }));
+  console.log('touch hscroll:', await m.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+  await m.goto('http://127.0.0.1:4179/', { waitUntil: 'networkidle' });
+  console.log('landing touch hscroll:', await m.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+  await b.close(); })();

@@ -18,7 +18,7 @@ mkdirSync(out, { recursive: true });
 
 /** name, path, optional setup (runs after load), connect first? */
 const SCREENS = [
-  { name: 'markets', path: '/' },
+  { name: 'markets', path: '/markets' },
   { name: 'markets-community', path: '/?tab=community' },
   { name: 'market-open', path: '/market/0', connect: true },
   { name: 'market-ticket', path: '/market/0?side=yes', connect: true },
@@ -56,7 +56,7 @@ for (const width of [1440, 400]) {
   page.on('console', (m) => m.type() === 'error' && console.error(`[console] ${m.text()}`));
   for (const s of SCREENS) {
     if (only && !s.name.startsWith(only)) continue;
-    await page.goto(base + '/', { waitUntil: 'networkidle' });
+    await page.goto(base + '/markets', { waitUntil: 'networkidle' });
     await page.evaluate(
       ([c, local]) => {
         if (local !== undefined) {

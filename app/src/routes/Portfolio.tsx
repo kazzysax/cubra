@@ -143,7 +143,7 @@ export default function PortfolioPage() {
             title={tab === 'open' ? 'No open positions' : 'Nothing settled yet'}
             action={
               tab === 'open' ? (
-                <Link className="btn btn-ghost" to="/">
+                <Link className="btn btn-ghost" to="/markets">
                   Browse markets
                 </Link>
               ) : undefined

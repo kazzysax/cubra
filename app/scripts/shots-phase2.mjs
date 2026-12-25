@@ -43,7 +43,7 @@ for (const width of [1440, 400]) {
   };
   const step = (title) => page.locator('.mstep').filter({ has: page.getByRole('heading', { name: title }) });
 
-  await page.goto(base + '/');
+  await page.goto(base + '/markets');
   await page.evaluate(() => {
     sessionStorage.clear();
     localStorage.clear();

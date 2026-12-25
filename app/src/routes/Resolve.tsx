@@ -58,7 +58,7 @@ export default function ResolvePage() {
         <Empty
           title="Nothing to resolve"
           action={
-            <Link className="btn btn-ghost" to="/">
+            <Link className="btn btn-ghost" to="/markets">
               Browse markets
             </Link>
           }

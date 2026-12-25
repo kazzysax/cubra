@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import mark from '../assets/cubra-mark-glow-transparent.svg';
+import mark from '../assets/cubra-mark.svg';
 import { EclProg } from './Steps';
 
 export function PageLoading() {
