@@ -148,8 +148,7 @@ pieces with downloads), motion timings with a live glitch and shimmer, voice, an
 and what a token won't do (both from CONFIDENTIALITY), Back to app, not financial advice. No supply, price, address,
 date or allocation.
 
-**Art.** `scripts/gen-art.py` writes 11 original SVGs to `public/art/` (largest 64 kB) and 27 category pieces
-(9 categories x 3 variants, 16:9) to `public/markets/art-*.svg`. Brand colours only, deterministic.
+**Art (v3).** Line engravings drawn by `scripts/engrave/` (scenes, render, post) into `public/art/` and `public/markets/art-*`, each with a sealed twin. The landing hero is a snow globe whose glass edge is the vector mark. Imported markets show their Polymarket picture as a local copy (`public/markets/src-*`, 175 pictures, about 2.9 MB for both versions; the right to use them in public is not confirmed). `src/demo/imported.json` holds 353 easy markets (356 imported, 3 already in the hand-picked set). See `docs/DESIGN_V2.md`, v3.
 
 **Effects (`src/styles/fx.css`).** Frosted image that sharpens on hover or focus; scanline + RGB-split glitch, once per
 hover (700 ms); redaction bar shimmer (2.8 s); blur-to-sharp reveal on entering the viewport (`src/lib/reveal.ts`).

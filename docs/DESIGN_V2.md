@@ -9,7 +9,9 @@
 
 ## References
 - **Gloam** (https://www.gloam.trade, reachable): a full-page screenshot is at `/tmp/claude-0/s/556724460679/scratchpad/refs/gloam-full.png`; look at it (crop with Python PIL if the image is too tall). Its section order, from a text read: announcement bar; hero with "Open app"; partner row ("Live with …"); public versus sealed comparison; wallet check; interactive "what you see / what the public sees" demo; comparison table; use-case cards; payroll; developer section; proofs; trust; newsletter and footer, with an engraved-style closing image. It also has a /brand page. Take the **structure and rhythm**: one idea per section, a visual for each, generous spacing, a consistent grid, a clear single call to action.
-- **Proto** (https://www.useproto.xyz) and **Monroe.markets** are NOT reachable from this container (the network refuses them), so nobody on the team has seen them rendered. What we know from a text read of Proto: a short nav with a "Use app" button, a one-line hero over three engraved-style images, a few single-idea sections each with one visual, a closing call to action, a footer with a decorative engraved image. The founder loves its images and its privacy feel. For Monroe we only know the founder's words: glitch and blur effects, market images, nothing liquid. Do not copy anything from either site; build our own original look from the brief. If the founder sends screenshots or allows the hosts, they'll be at the same refs/ folder.
+- **Proto** (https://www.useproto.xyz, seen rendered on Dec 25): near-black page, one-line centred headline, huge sharp engraved objects bleeding off alternate edges with a ruled caption, two-tone heads, one visual per section, and a light closing sheet with an inverted engraving.
+- **Monroe.markets** does not answer from here (the address has no reachable host). We work from the founder's words: glitch and blur effects, market images, nothing liquid.
+- Nothing is copied from any of them: the structure and mood are references, the art and copy are ours.
 - Our brand: brand/BRAND.md and brand/cubra/ (logo, field, motion, socials, photo, fonts). Palette "Midnight", open fonts only (Figtree, Geist Mono). The eclipse mark stays.
 
 ## Deliverables
@@ -42,7 +44,18 @@ Keep the v2 structure (segmented tabs, category row, Yes/No buttons, Sealed chip
 - **Image source:** local files only, under app/public/markets/. For imported markets the importer (services) downloads the market's image once at curation time, from the data source, into that folder; the app never loads a third-party image URL. For demo and community markets, generate original category art (SVG or CSS: abstract privacy imagery in brand colours, one per category, with variants) so nothing is borrowed.
 - Keep: no percentages or prices, "Hide my side" on by default, Yes/No open the ticket with that side picked.
 
-## Imagery for the privacy theme (original, generated in code)
+## v3, as built (Dec 25, evening)
+The founder asked for a crisper page, closer to the references and on our brand layout.
+- **Engraved plates.** `app/scripts/engrave/`: `scenes.mjs` (original 3D scenes), `render.mjs` (draws them as line engravings in headless Chromium), `post.py` (packs WebP and makes each plate's **sealed twin**: sliced, pixelated, redacted). Eight landing plates and a moon in `public/art`, 27 category plates in `public/markets`.
+- **Sealed to sharp.** `.fx-plate` shows the sealed twin at rest; hover or focus breaks it up in three jumps and leaves the sharp plate (on touch, once in view). Reduced motion shows the sharp plate.
+- **Landing.** Hero: a snow globe (founder's idea: it stands for predictions) on the brand's stepped blocks, a sealed block with a keyhole inside and pixel snow. The vector mark is laid over it, so our ring is the edge of the glass and the star is the glint on it. The globe glitches between sealed and sharp. Then exhibits (envelope, urns, key), public versus sealed, the demo on a Frost sheet, steps, markets, the eye for Verify, who sees what, FAQ, and a Frost closing sheet with the footer in it.
+- **Frost sheets** (`.s-paper`) turn the palette over and start and end with the brand's stepped blocks.
+- **Markets.** The sealed eye in the header, category plates on cards, Featured order (categories take turns), 24 cards a page.
+- **Imported markets.** The founder asked for simple markets, 50 per category, with their pictures. The demo loads `src/demo/imported.json` on first use (packed by `sync-curated.mjs` from the services import), and each picture ships as a local copy with a sealed twin (`public/markets/src-*`, made by `scripts/engrave/pictures.py`). **Open:** the pictures come from Polymarket and the right to show them in public is not confirmed; confirm it or remove `src-*` (cards fall back to our own plates) before a public launch.
+
+To redraw: `NODE_PATH=$(npm root -g) node scripts/engrave/render.mjs <dir> [name...]`, then `python3 -I scripts/engrave/post.py <dir> public [name...]`.
+
+## Imagery for the privacy theme (first version, replaced by v3 above)
 There's no image generator here. Build original art as SVG and CSS, in brand colours, and reuse brand/cubra/field and the eclipse: frosted-glass panes, blurred orbs and gradients, redaction bars, ciphertext glyph streams (hex rain, dimmed), keyhole and eclipse motifs, noise grain, engraved-style line art (contour lines, fine hatching) for the hero strip and the footer. Make 8 to 12 reusable pieces, put them in app/public/art/, and list them on the brand page. Each under 150 KB.
 
 ## Quality

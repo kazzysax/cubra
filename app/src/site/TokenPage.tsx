@@ -9,42 +9,39 @@ export default function TokenPage() {
   return (
     <SitePage className="s-token">
       <section className="t-wrap" aria-labelledby="t-h">
+        <div className="t-art" aria-hidden="true">
+          <img src={art('coin-sealed.webp')} alt="" width={900} height={1032} decoding="async" />
+        </div>
         <div className="wrap">
-          <div className="t-card">
-            <img src={art('hero-keyhole.svg')} alt="" decoding="async" />
+          <div className="t-in">
             <span className="t-badge">
               <Icon name="info" />
               Not a launched token
             </span>
-            <h1 id="t-h">Token details to be announced.</h1>
+            <h1 id="t-h">
+              Token details <span className="dim">to be announced.</span>
+            </h1>
             <p className="s-lead">
-              Cubra has not launched a token. There is no token address, sale, airdrop or price yet. If anything is announced, it will be on this page first.
+              Cubra has not launched a token. There is no token address, sale, airdrop or price yet.
             </p>
-            <div className="t-cols">
-              <div>
-                <h2>What stays true</h2>
-                <ul>
-                  <li>You don’t need a token to use Cubra. Markets use cUSDC, an encrypted USDC.</li>
-                  <li>Who can decrypt what is set by the contracts and Zama’s ACL, not by holding anything.</li>
-                </ul>
-              </div>
-              <div>
-                <h2>What a token won’t do</h2>
-                <ul>
-                  <li>Open anyone’s stake, balance, side or payout. Those stay sealed.</li>
-                  <li>Reveal a pool size. Pools are never revealed, not even after the result.</li>
-                </ul>
-              </div>
-            </div>
             <div className="s-cta">
               <Link to="/markets" className="s-btn s-btn-frost">
-                Back to app
+                Open markets
               </Link>
               <Link to="/" className="s-btn s-btn-ghost">
                 Home
               </Link>
             </div>
-            <p className="t-fine">Nothing on this page is financial advice or an offer of any token. Treat any token that claims to be Cubra’s with care until it is announced here.</p>
+            <div className="t-cols">
+              <div>
+                <h2>What is true today</h2>
+                <ul>
+                  <li>You don’t need a token to use Cubra. Markets use cUSDC, an encrypted USDC.</li>
+                  <li>Who can decrypt what is set by the contracts and Zama’s ACL, not by holding anything.</li>
+                </ul>
+              </div>
+            </div>
+            <p className="t-fine">Nothing on this page is financial advice or an offer of any token. Be wary of any token that claims to be Cubra’s.</p>
           </div>
         </div>
       </section>

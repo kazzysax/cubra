@@ -1,36 +1,27 @@
-/* Cubra design v2 effects: frost-to-sharp images, glitch on sealed things, redaction shimmer, viewport reveal.
+/* Cubra design v2 effects: sealed-to-sharp plates, glitch on sealed things, redaction shimmer, viewport reveal.
    Shared by the site pages and the app. Every effect animates only filter, opacity, transform or background-position
    (no layout shift), runs once per hover (the glitch) or slowly (the shimmer, 2.8 s), so nothing flashes more than
-   three times a second. Under prefers-reduced-motion all of it is off: images stay frosted, nothing moves. */
+   three times a second. Under prefers-reduced-motion all of it is off: plates are shown sharp, nothing moves. */
 
-/* ---------- frosted image: blurred under a frost layer, sharp on hover or focus ---------- */
-.fx-frost{position:relative;overflow:hidden;isolation:isolate;background:var(--s2)}
-.fx-frost>img{width:100%;height:100%;object-fit:cover;filter:blur(3px) saturate(.9);transform:scale(1.08);
-  transition:filter var(--d-reveal) var(--ease),transform var(--d-reveal) var(--ease)}
-.fx-frost::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(180deg,rgba(11,16,32,.04),rgba(11,16,32,.30)),
-             radial-gradient(120% 80% at 20% 0%,rgba(238,242,250,.07),transparent 60%);
-  transition:opacity var(--d-reveal) var(--ease)}
-:is(a,article,.fx-host):is(:hover,:focus-within) .fx-frost>img,.fx-frost:is(:hover,:focus-within)>img{filter:blur(0) saturate(1);transform:scale(1.02)}
-:is(a,article,.fx-host):is(:hover,:focus-within) .fx-frost::after{opacity:.55}
-
-/* Touch never hovers (CRITIQUE-02 M1): there the image sharpens once it has entered the viewport. */
-@media (hover:none){
-  .fx-reveal.in .fx-frost>img,.fx-reveal.in.fx-frost>img{filter:blur(0) saturate(1);transform:scale(1.02);transition-delay:300ms}
-  .fx-reveal.in .fx-frost::after{opacity:.55}
+/* ---------- sealed plate: an image and its scrambled twin (.sl). Hover, focus, or scrolling into view on touch, breaks
+   the twin up in three steps and leaves the sharp one ---------- */
+.fx-plate{position:relative;display:block;isolation:isolate}
+.fx-plate>img{display:block;width:100%;height:auto}
+.fx-plate>img:not(.sl){opacity:0}
+.fx-plate>.sl{position:absolute;inset:0}
+:is(a,article,.fx-host):is(:hover,:focus-within) .fx-plate>img:not(.sl){opacity:1}
+:is(a,article,.fx-host):is(:hover,:focus-within) .fx-plate>.sl{animation:fx-open 640ms linear 1 both}
+@media(hover:none){
+  .fx-auto .fx-plate>img:not(.sl){opacity:1;transition:opacity 0s 900ms}
+  .fx-auto .fx-plate>.sl{animation:fx-open 640ms linear 900ms 1 both}
+  .fx-reveal.in .fx-plate>img:not(.sl){opacity:1;transition:opacity 0s 900ms}
+  .fx-reveal.in .fx-plate>.sl{animation:fx-open 640ms linear 900ms 1 both}
 }
-
-/* ---------- art, sharp at rest, sealed by a partial frost pane (site pages, QUALITY_BAR 14.5) ---------- */
-.fx-art{position:relative;overflow:hidden;isolation:isolate;background:var(--s2)}
-.fx-art>img{width:100%;height:100%;object-fit:cover}
-.fx-pane{position:absolute;top:0;bottom:0;right:0;width:var(--pane,46%);z-index:1;pointer-events:none;
-  background:rgba(11,16,32,.22);backdrop-filter:blur(10px) saturate(.9);-webkit-backdrop-filter:blur(10px) saturate(.9);
-  border-left:1px solid var(--line-2);box-shadow:inset 1px 0 0 rgba(238,242,250,.06);transition:transform var(--d-reveal) var(--ease)}
-.fx-pane.left{right:auto;left:0;border-left:0;border-right:1px solid var(--line-2)}
-.fx-pane.top{top:0;bottom:auto;left:0;right:0;width:auto;height:var(--pane,40%);border-left:0;border-bottom:1px solid var(--line-2);box-shadow:inset 0 -1px 0 rgba(238,242,250,.06)}
-:is(a,article,.fx-host):is(:hover,:focus-within) .fx-pane{transform:translateX(14%)}
-:is(a,article,.fx-host):is(:hover,:focus-within) .fx-pane.left{transform:translateX(-14%)}
-:is(a,article,.fx-host):is(:hover,:focus-within) .fx-pane.top{transform:translateY(-14%)}
+@keyframes fx-open{
+  0%,24%{opacity:1;clip-path:inset(0);transform:translateX(-1.6%)}
+  24.01%,52%{opacity:1;clip-path:inset(34% 0 0 0);transform:translateX(2.4%)}
+  52.01%,80%{opacity:1;clip-path:inset(62% 0 12% 0);transform:translateX(-.9%)}
+  80.01%,100%{opacity:0;clip-path:inset(62% 0 12% 0);transform:none}}
 
 /* ---------- glitch: scanlines + a short RGB split, once per hover ---------- */
 .fx-glitch{position:relative}
@@ -65,10 +56,9 @@
 .js-reveal .fx-reveal.quick.pending:not(.in){transform:none}
 
 @media (prefers-reduced-motion:reduce){
-  .fx-frost>img,.fx-frost::after,.fx-reveal{transition:none}
+  .fx-reveal{transition:none}
   .fx-glitch::before,.fx-glitch,.fx-redact{animation:none!important}
-  .fx-pane{transition:none}
-  :is(a,article,.fx-host):is(:hover,:focus-within) .fx-pane{transform:none}
-  :is(a,article,.fx-host):is(:hover,:focus-within) .fx-frost>img,.fx-frost:is(:hover,:focus-within)>img{transform:scale(1.08);filter:blur(0) saturate(1)}
+  .fx-plate>img:not(.sl){opacity:1!important;transition:none!important}
+  .fx-plate>.sl{animation:none!important;display:none}
   .js-reveal .fx-reveal.pending:not(.in){opacity:1;filter:none;transform:none}
 }

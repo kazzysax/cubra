@@ -491,3 +491,10 @@ Before asking for review, check each screen at 1440 and 400 px, with keyboard on
 ### 14.5 Imagery
 - Original pieces drawn in code, each under 150 KB, in `app/public/art/`: frost, redaction, engraved line work (eclipse, keyhole, contours), ciphertext as static Geist Mono handles. One piece per section; never behind body text.
 - On the Design page every piece is shown **sharp**: it is the spec sheet.
+
+### 14.6 v3 look (25 Dec, evening; replaces 14.4's frosted card image and 14.5's frost panes)
+- Images are engraved line plates (app/scripts/engrave), sharp or sealed, never softly blurred. One large plate per view, bleeding off an edge, with a ruled caption; never behind body text.
+- A plate rests sealed (sliced, pixelated, redacted) and must still be recognisable. It opens in at most three jumps on hover, focus, or entering the view on touch; reduced motion shows it sharp.
+- Heads are two-tone: the first line Frost, the second muted, on its own line.
+- A page has one or two Frost sheets, with the stepped-block edge. On them ice only appears on ink.
+- Gold: the star and the nav's Launch app, nothing else.

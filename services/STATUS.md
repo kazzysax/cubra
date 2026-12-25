@@ -245,6 +245,24 @@ the moment that decides each outcome; ⚠ marks the ones that can be decided on 
 `umaResolutionStatus`): the natural input for an automatic resolver. Images: `imageSource` (URL, data only) and
 `imageFile` (downloaded once to `markets/images/`); `image` is unset, and the app only loads `app/public/markets/`.
 
+## All open Polymarket markets (Dec 25)
+
+`markets:fetch-all` read **84,631 open markets** (847 pages of 100 via `/markets/keyset`; offset paging would have stopped
+at 20,000). `markets:import-all` (Dec 25, second version) now selects **up to 50 easy markets per category**, 356 in all, in
+`markets/imported.json`: Crypto 50, Politics 50, Sports 50, Economy 50, Culture 50, Tech 50, Weather 50, **Science 6** (only
+SpaceX launch counts qualify; never padded). Families: snapshot 82, event-award 50, event-election 50, game 50, weather 47,
+monthend 26, monthavg 23, leaderboard 11, event-release 8, futureperiod 8, period 1. Every market has `context` (event title);
+355 of 356 have `imageFile` (175 unique pictures, 25 MB, `markets/images/`, git-ignored); 1 has none (Warsaw temperature, picture
+over the 2 MB cap). Audit: full rule text read for every family, then all 356 titles with close times read one by one; no
+market found whose answer could be known at its close. Weak spots, not errors: Sports is 48 soccer + 2 NFL (almost every NFL
+and NBA market is a multi-outcome or spread/prop market, which the filter rejects); Culture is Oscars, Grammys, Steam Awards
+and Sanremo; Politics includes 4 legs of the 2028 US presidential election and 2 Nov 2027 mayoral races (close more than 6
+months out). Not verified: real kick-off delays against the 30-minute pre-start close; that event dates stated in the rules
+do not move (elections, award nights, Fed meetings, releases); that Polymarket's no-result clauses (cancelled games resolve
+50-50 or to the last price, not Yes/No) fit the Cubra oracle (flagged in each game's `risk`); the polymarket.com link for
+multi-leg events; the category guess from tags; an early "No" on precipitation brackets once the month-to-date total passes
+a bracket (the close at month start stays safe). The list is a snapshot: rerun both commands to refresh.
+
 ## Known gaps
 
 - **Nothing run on BSC testnet.** The keeper, importer and ACL check have a `bscTestnet` config (SDK `bscTestnet`

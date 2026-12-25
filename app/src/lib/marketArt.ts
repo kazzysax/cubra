@@ -3,8 +3,9 @@ import type { Market } from '../data/types';
 
 /**
  * Only an image shipped with the app (app/public/markets/<file>) is ever shown: never a third-party URL, because loading
- * an image from a market source's CDN would tell that host which markets each user looks at. Imported markets get no
- * image of their source's: Polymarket's artwork is not ours to ship (CRITIQUE-02 B1). Cards use Cubra's category art.
+ * an image from a market source's CDN would tell that host which markets each user looks at. Imported markets carry their
+ * source's picture as a local copy (src-*.webp, made by scripts/engrave/pictures.py; founder request, 25 Dec 2026; the
+ * right to use them in public is still to be confirmed, see docs/DESIGN_V2.md). Without one, Cubra's category art is used.
  */
 const LOCAL_LOGO = /^\/markets\/[a-z0-9][a-z0-9._-]*\.(png|webp|svg|jpe?g|avif)$/i;
 
@@ -21,9 +22,12 @@ function variant(id: bigint | undefined): number {
   return (h >>> 0) % 3;
 }
 
-/** A card header: the market's own local image (a licensed one, if ever added), else original category art. */
-export function marketArtSrc(m: ArtFields, v?: number): string {
-  return marketLogoSrc(m.image) ?? `${import.meta.env.BASE_URL}markets/art-${categoryIcon(m.category)}-${v ?? variant(m.id)}.svg`;
+/** A card header: the market's own local picture, else category art; with the sealed twin when there is one. */
+export function marketArtSrc(m: ArtFields, v?: number): { src: string; sealed?: string } {
+  const own = marketLogoSrc(m.image);
+  if (own) return { src: own, sealed: /\/src-[^/]+\.webp$/.test(own) ? own.replace(/\.webp$/, '-sealed.webp') : undefined };
+  const base = `${import.meta.env.BASE_URL}markets/art-${categoryIcon(m.category)}-${v ?? variant(m.id)}`;
+  return { src: `${base}.webp`, sealed: `${base}-sealed.webp` };
 }
 
 /**

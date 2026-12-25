@@ -5,6 +5,7 @@ import wordmark from '../assets/cubra-wordmark.svg';
 import { Icon } from '../components/Icon';
 import '../styles/fx.css';
 import './site.css';
+import { StepEdge } from './Plate';
 import { art, brandFile } from './files';
 
 /* Site pages (/, /brand, /token). Light on purpose: nothing here imports wallet, chain or Zama code. */
@@ -95,42 +96,52 @@ function SiteNav() {
   );
 }
 
+/** The closing panel and footer in one Frost sheet, on every site page: the one place the page turns to light. */
 function SiteFooter() {
   return (
-    <footer className="s-foot">
-      <div className="wrap">
-        <div className="s-foot-card">
-          <img className="s-foot-art" src={art('footer-eclipse.svg')} alt="" loading="lazy" decoding="async" width={1600} height={520} />
-          <div className="s-foot-top">
-            <div className="s-foot-brand">
-              <img src={brandFile('cubra-lockup-midnight-transparent.svg')} alt="Cubra" height={40} />
-              <p>Private prediction markets on BNB Chain, sealed with Zama FHE.</p>
+    <footer className="s-foot s-paper">
+      <StepEdge />
+      <img className="s-foot-moon" src={art('moon.webp')} alt="" loading="lazy" decoding="async" width={1300} height={1300} />
+      <div className="wrap s-foot-in">
+        <div className="s-foot-close">
+          <p className="s-foot-h">
+            Your position, <span className="dim">covered.</span>
+          </p>
+          <p className="s-lead">Pick a side. Keep it to yourself.</p>
+          <Link to="/markets" className="s-btn s-btn-ink">
+            Launch app
+            <Icon name="right" />
+          </Link>
+        </div>
+        <div className="s-foot-top">
+          <div className="s-foot-brand">
+            <img src={brandFile('cubra-lockup-light-transparent.svg')} alt="Cubra" height={40} />
+            <p>Private prediction markets on BNB Chain, sealed with Zama FHE.</p>
+          </div>
+          <div className="s-foot-cols">
+            <div>
+              <h2>Product</h2>
+              <Link to="/markets">Markets</Link>
+              <Link to="/verify">Verify</Link>
+              <Link to="/verify#who">Who can see what</Link>
             </div>
-            <div className="s-foot-cols">
-              <div>
-                <h2>Product</h2>
-                <Link to="/markets">Markets</Link>
-                <Link to="/verify">Verify</Link>
-                <Link to="/verify#who">Who can see what</Link>
-              </div>
-              <div>
-                <h2>Cubra</h2>
-                <Link to="/#how">How it works</Link>
-                <Link to="/#faq">Questions</Link>
-                <Link to="/brand">Design</Link>
-                <Link to="/token">Token</Link>
-              </div>
-              <div>
-                <h2>Source</h2>
-                <Link to="/verify">Contracts</Link>
-                <p className="s-soon">Contracts and the verification scripts ship with the testnet release.</p>
-              </div>
+            <div>
+              <h2>Cubra</h2>
+              <Link to="/#how">How it works</Link>
+              <Link to="/#faq">Questions</Link>
+              <Link to="/brand">Design</Link>
+              <Link to="/token">Token</Link>
+            </div>
+            <div>
+              <h2>Source</h2>
+              <Link to="/verify">Contracts</Link>
+              <p className="s-soon">Contracts and the verification scripts ship with the testnet release.</p>
             </div>
           </div>
-          <div className="s-foot-legal">
-            <p>Running on BNB Chain testnet in a private beta. Test tokens only. Nothing here is financial advice.</p>
-            <p>Imported markets: data from Polymarket. Not affiliated. Built with tools from Zama, BNB Chain and OpenZeppelin; not affiliated with them either.</p>
-          </div>
+        </div>
+        <div className="s-foot-legal">
+          <p>Running on BNB Chain testnet in a private beta. Test tokens only. Nothing here is financial advice.</p>
+          <p>Imported markets: data from Polymarket. Not affiliated. Built with tools from Zama, BNB Chain and OpenZeppelin; not affiliated with them either.</p>
         </div>
       </div>
     </footer>
@@ -160,15 +171,23 @@ export function SitePage({ children, className }: { children: ReactNode; classNa
 
 /**
  * A section heading block. Split by default (title left, lead or a visual right), so no head sits beside an empty
- * half; `center` for the statement sections (QUALITY_BAR 14.1).
+ * half; `dim` is the second, muted line of a two-tone title; `center` for the statement sections (QUALITY_BAR 14.1).
  */
-export function Head({ id, label, title, lead, aside, center }: { id: string; label: string; title: ReactNode; lead?: ReactNode; aside?: ReactNode; center?: boolean }) {
+export function Head({ id, label, title, dim, lead, aside, center }: { id: string; label: string; title: ReactNode; dim?: ReactNode; lead?: ReactNode; aside?: ReactNode; center?: boolean }) {
   const cls = center ? 's-head center' : aside || lead ? 's-head split' : 's-head';
   return (
     <div className={`${cls} fx-reveal`}>
       <div>
         <p className="s-label">{label}</p>
-        <h2 id={id}>{title}</h2>
+        <h2 id={id}>
+          {title}
+          {dim && (
+            <>
+              {' '}
+              <span className="dim">{dim}</span>
+            </>
+          )}
+        </h2>
         {aside && lead && <p className="s-lead">{lead}</p>}
         {center && lead && <p className="s-lead">{lead}</p>}
       </div>

@@ -1,8 +1,9 @@
 import { useRef } from 'react';
 import { Icon } from '../components/Icon';
 import { useReveal } from '../lib/reveal';
+import { Plate, StepEdge, type PlateName } from './Plate';
 import { Head, SitePage } from './SiteChrome';
-import { art, brandFile } from './files';
+import { art, brandFile, marketFile } from './files';
 
 /* /brand: the Cubra design page. Mirrors brand/BRAND.md and the brand kit (brand/cubra/index.html). Files are served
    from app/public/brand/ (copies of brand/cubra/), so nothing loads from a third party. */
@@ -31,19 +32,18 @@ const COLOURS: [string, string, string][] = [
   ['No', '#F2615E', 'The No side, loss'],
 ];
 
-const ART: [string, string][] = [
-  ['hero-glass.svg', 'Frosted panes over blurred light'],
-  ['hero-engraved.svg', 'Engraved eclipse over contours'],
-  ['hero-keyhole.svg', 'Engraved sphere with a keyhole'],
-  ['cipher-handles.svg', 'A field of ciphertext handles'],
-  ['redacted.svg', 'A record, redacted'],
-  ['panes.svg', 'Stacked frosted panes'],
-  ['orbs.svg', 'Blurred orbs'],
-  ['contours.svg', 'Contour lines'],
-  ['keyhole.svg', 'Keyhole in rings'],
-  ['footer-eclipse.svg', 'Eclipse rising, for footers'],
-  ['grain.svg', 'Noise grain tile'],
+const PLATES: [PlateName, number, number, string][] = [
+  ['globe', 1800, 907, 'The globe: a prediction, sealed under glass'],
+  ['envelope', 900, 609, 'The envelope: a sealed bet'],
+  ['urns', 1200, 819, 'The urns: two pools, never opened'],
+  ['key', 1200, 655, 'The key: yours alone'],
+  ['lock', 820, 969, 'The lock: encryption'],
+  ['scales', 900, 662, 'The scales: settlement'],
+  ['coin', 900, 1032, 'The coins: cUSDC'],
+  ['eye', 1300, 660, 'The eye: verify it yourself'],
 ];
+
+const CATEGORIES = ['crypto-0', 'politics-0', 'sports-1', 'economy-1', 'culture-0', 'science-0', 'tech-2', 'weather-0', 'community-0', 'crypto-1', 'sports-2', 'science-2'];
 
 const FILES: [string, string][] = [
   ['cubra-mark.svg', 'Mark, SVG'],
@@ -77,9 +77,14 @@ export default function BrandPage() {
     <SitePage className="s-brand">
       <div ref={ref}>
         <section className="b-hero" aria-labelledby="b-h">
+          <div className="b-hero-art" aria-hidden="true">
+            <img src={brandFile('cubra-mark.svg')} alt="" width={960} height={960} />
+          </div>
           <div className="wrap">
             <p className="s-label">Design</p>
-            <h1 id="b-h">The Cubra brand.</h1>
+            <h1 id="b-h">
+              Covered, <span className="dim">not gone.</span>
+            </h1>
             <p className="s-lead">
               A ring of light and one star. The moon covers the sun and only its edge still shows; the star flares where the light breaks through. Your position stays
               covered, and the one thing that gets through is the result.
@@ -238,7 +243,8 @@ export default function BrandPage() {
           </div>
         </section>
 
-        <section className="b-sec" id="type" aria-labelledby="b-type">
+        <section className="b-sec s-paper" id="type" aria-labelledby="b-type">
+          <StepEdge />
           <div className="wrap">
             <Head id="b-type" label="03 Type" title="Figtree, light and quiet." lead="One family in three weights, and Geist Mono for ciphertext and addresses. Both under the SIL Open Font License." />
             <div className="b-type">
@@ -259,7 +265,7 @@ export default function BrandPage() {
               </div>
               <div className="fx-reveal">
                 <p className="aa mono">0x</p>
-                <p className="mono" style={{ marginTop: 18, color: 'var(--ice)', fontSize: 15 }}>
+                <p className="mono" style={{ marginTop: 18, fontSize: 15 }}>
                   0x5e1a…9c0f
                 </p>
                 <ul>
@@ -276,6 +282,7 @@ export default function BrandPage() {
               </div>
             </div>
           </div>
+          <StepEdge foot />
         </section>
 
         <section className="b-sec" id="imagery" aria-labelledby="b-img">
@@ -283,8 +290,8 @@ export default function BrandPage() {
             <Head
               id="b-img"
               label="04 Imagery"
-              title="Frost, redaction, the eclipse."
-              lead="Original pieces drawn in code (app/scripts/gen-art.py), under 150 KB each, shown sharp. On the site a partial frost pane seals part of each piece. Use one per view, never behind body text."
+              title="Engraved, then sealed."
+              lead="Every plate is an original 3D scene cut into lines, like a banknote. Each has a sealed twin, scrambled and redacted. Show it sealed; let it sharpen on hover. One large plate per view, bleeding off an edge, never behind body text."
             />
             <div className="b-grid two" style={{ marginBottom: 16 }}>
               <figure className="b-tile fx-reveal">
@@ -309,18 +316,28 @@ export default function BrandPage() {
               </figure>
             </div>
             <div className="b-art">
-              {ART.map(([f, cap]) => (
-                <figure key={f} className="fx-host fx-reveal">
-                  <div className="b-art-img">
-                    <img src={art(f)} alt="" loading="lazy" decoding="async" />
+              {PLATES.map(([n, w, h, cap]) => (
+                <figure key={n} className="fx-host fx-reveal">
+                  <div className="b-art-img" aria-hidden="true">
+                    <Plate name={n} w={w} h={h} />
                   </div>
                   <figcaption>
                     {cap}
-                    <a href={art(f)} download>
-                      {f}
+                    <a href={art(`${n}.webp`)} download aria-label={`Download ${n}, WebP`}>
+                      {n}.webp
                     </a>
                   </figcaption>
                 </figure>
+              ))}
+            </div>
+            <div className="b-cats" aria-hidden="true">
+              {CATEGORIES.map((c) => (
+                <div key={c} className="fx-host fx-reveal">
+                  <span className="fx-plate">
+                    <img src={marketFile(`art-${c}.webp`)} alt="" loading="lazy" decoding="async" width={832} height={468} />
+                    <img className="sl" src={marketFile(`art-${c}-sealed.webp`)} alt="" loading="lazy" decoding="async" width={832} height={468} />
+                  </span>
+                </div>
               ))}
             </div>
           </div>
@@ -332,7 +349,7 @@ export default function BrandPage() {
             <div className="b-motion">
               {[
                 ['160 ms', 'Hover, press, toggle.'],
-                ['600 ms', 'Reveal a sealed value, or sharpen a frosted image. Never on a timer.'],
+                ['640 ms', 'Unseal a plate on hover: three jumps, then sharp. Never on a loop.'],
                 ['700 ms', 'The glitch on a sealed chip: once per hover, never looping.'],
                 ['2.8 s', 'The shimmer across a redaction bar. Slow enough to never flash.'],
               ].map(([t, d]) => (
@@ -374,7 +391,7 @@ export default function BrandPage() {
 
         <section className="b-sec" id="files" aria-labelledby="b-fi">
           <div className="wrap">
-            <Head id="b-fi" label="07 Files" title="Download the files." lead="SVG and PNG logos, the field and the eclipse. The sources live in the repository under brand/cubra." />
+            <Head id="b-fi" label="07 Files" title="Download the files." lead="SVG and PNG logos, the field and the eclipse." />
             <div className="b-files fx-reveal">
               {FILES.map(([f, l]) => (
                 <a key={f} href={brandFile(f)} download>

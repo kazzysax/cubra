@@ -3,7 +3,6 @@ import { Link, useParams as useRouteParams, useSearchParams } from 'react-router
 import { zeroHash, type Hex } from 'viem';
 import { Dialog } from '../components/Dialog';
 import { PERMIT_TTL_DAYS } from '../config/mode';
-import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
 import { MarketLogo } from '../components/MarketLogo';
 import { StatusBadge } from '../components/StatusBadge';
@@ -39,6 +38,7 @@ import {
 import { forget } from '../data/session';
 import { ALREADY_PAID, MarketKind, MarketState, type Market, type Sealed, type VoidReason } from '../data/types';
 import { duration, formatAmount, formatClose, formatDate, shortAddress } from '../lib/format';
+import { marketArtSrc } from '../lib/marketArt';
 import { MOBILE, useMedia } from '../lib/media';
 import { busyLabel, TX_STEPS } from '../lib/stages';
 import { countdown, useNow } from '../lib/time';
@@ -67,6 +67,7 @@ function MarketHead({ m, phase, now }: { m: Market; phase: Phase; now: number })
       <MarketLogo m={m} size={64} />
       <div>
         <h1 className="d-m">{m.question}</h1>
+        {m.event && <p className="steel">{m.event}</p>}
         <div className="mmeta">
           <StatusBadge phase={phase} />
           <span>
@@ -139,7 +140,7 @@ export default function MarketPage() {
         <div className="mp-main">
           <MarketHead m={m} phase={phase} now={now} />
 
-          <SealedVault phase={phase} why={why} />
+          <SealedVault m={m} phase={phase} why={why} />
 
           <section className="panel" aria-labelledby="tlh">
             <h2 className="sr" id="tlh">
@@ -208,7 +209,8 @@ function NotFound() {
 }
 
 /** Where a price chart would be: the pool is sealed, for everyone. The copy follows the market's phase. */
-function SealedVault({ phase, why }: { phase: Phase; why: VoidReason | null }) {
+function SealedVault({ m, phase, why }: { m: Market; phase: Phase; why: VoidReason | null }) {
+  const art = marketArtSrc(m);
   const params = useParams();
   const minBettors = params.data?.minBettors ?? 3;
   const minStake = params.data ? formatAmount(params.data.minStake).replace(/\.00$/, '') : '1';
@@ -227,8 +229,11 @@ function SealedVault({ phase, why }: { phase: Phase; why: VoidReason | null }) {
     rule = MINIMUM_SEALED;
   }
   return (
-    <section className="vault" aria-labelledby="vh">
-      <Field pitch={0.55} light={[0.7, 5]} horizon={0.18} ice={false} />
+    <section className="vault fx-host fx-auto" aria-labelledby="vh">
+      <div className="vault-art fx-plate" aria-hidden="true">
+        <img src={art.src} alt="" decoding="async" width={832} height={468} />
+        {art.sealed && <img className="sl" src={art.sealed} alt="" decoding="async" width={832} height={468} />}
+      </div>
       <div className="vault-top">
         <div>
           <h2 id="vh">The pool is sealed.</h2>
@@ -369,7 +374,7 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
         <p>{r.text ?? 'Resolves Yes if the source market resolves Yes, otherwise No.'}</p>
         <p>
           Needs {minBettors} or more bettors on each side, each with at least {minStake} cUSDC. If not, every claim pays back the exact stake, sealed.
-          Nothing about the bets is ever made public, not even whether the market reached its minimum.
+          Stakes, pool sizes and bettors per side are never made public, not even whether the market reached its minimum.
         </p>
         {community ? (
           <p className="steel">

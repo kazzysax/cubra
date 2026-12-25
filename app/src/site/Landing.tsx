@@ -1,9 +1,11 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/Icon';
 import { categoryIcon } from '../components/icons';
 import { CURATED } from '../demo/curated';
 import { useReveal } from '../lib/reveal';
+import eclipse from '../assets/cubra-mark.svg';
+import { Caption, Plate, StepEdge, type PlateName } from './Plate';
 import { Head, SitePage } from './SiteChrome';
 import { art, marketFile } from './files';
 
@@ -15,41 +17,29 @@ import { art, marketFile } from './files';
 function Hero() {
   return (
     <section className="s-hero" aria-labelledby="h-hero">
-      <div className="wrap">
-        <div className="s-hero-card fx-reveal">
-          <div className="s-hero-copy">
-            <p className="s-label">Private prediction markets on BNB Chain</p>
-            <h1 id="h-hero">Predict in private.</h1>
-            <p className="s-hero-sub">
-              Your stake, your balance and your payout stay encrypted with Zama FHE. Your side stays hidden unless you choose to show it.
-            </p>
-            <div className="s-cta">
-              <Link to="/markets" className="s-btn s-btn-frost">
-                Launch app
-              </Link>
-              <Link to="/#how" className="s-btn s-btn-ghost">
-                How it works
-              </Link>
-            </div>
-          </div>
+      <div className="wrap s-hero-copy">
+        <p className="s-label">Private prediction markets on BNB Chain</p>
+        <h1 id="h-hero">Predict in private.</h1>
+        <p className="s-hero-sub">
+          Your stake, your balance and your payout stay encrypted with Zama FHE. Your side stays hidden unless you choose to show it.
+        </p>
+        <div className="s-cta">
+          <Link to="/markets" className="s-btn s-btn-frost">
+            Launch app
+          </Link>
+          <Link to="/#how" className="s-btn s-btn-ghost">
+            How it works
+          </Link>
         </div>
-        <div className="s-strip">
-          {[
-            ['hero-glass.svg', 'Your stake', 'Sealed in your browser'],
-            ['hero-engraved.svg', 'The pools', 'Never shown, not even after the result'],
-            ['hero-keyhole.svg', 'Your key', 'Only yours'],
-          ].map(([f, k, v], i) => (
-            <figure key={f} className="s-strip-i fx-host fx-reveal" style={{ transitionDelay: `${i * 90}ms` }}>
-              <div className="fx-art s-strip-img">
-                <img src={art(f)} alt="" width={800} height={1000} decoding="async" />
-                {i === 0 && <span className="fx-pane" style={{ '--pane': '42%' } as CSSProperties} aria-hidden="true" />}
-              </div>
-              <figcaption>
-                <b>{k}:</b> {v}
-              </figcaption>
-            </figure>
-          ))}
+      </div>
+      <div className="s-stage" aria-hidden="true">
+        <div className="s-stage-fig fx-host">
+          <Plate name="globe" w={1800} h={907} eager />
+          <img className="s-stage-ring" src={eclipse} alt="" width={900} height={900} />
+          <code className="s-stage-bar">0x8f3a…c21d</code>
         </div>
+        <Caption className="s-stage-l" k="Your side" v="Hidden by default" />
+        <Caption className="s-stage-r" k="Your stake" v="Sealed in your browser" />
       </div>
     </section>
   );
@@ -73,6 +63,33 @@ function BuiltWith() {
   );
 }
 
+const EXHIBITS: { img: PlateName; w: number; h: number; k: string; v: string; body: string }[] = [
+  { img: 'envelope', w: 900, h: 607, k: 'Your bet', v: 'Sealed before it is sent', body: 'Your stake is encrypted in your browser. What reaches the chain is a ciphertext, not a number.' },
+  { img: 'urns', w: 1200, h: 817, k: 'The pools', v: 'Never shown to anyone', body: 'Not to you, not to us, not even after the result. Payouts are worked out on encrypted totals.' },
+  { img: 'key', w: 1200, h: 654, k: 'Your key', v: 'The only one that opens it', body: 'Your stake, balance and payout open for you alone. The team, the oracle and the keeper hold no decryption rights.' },
+];
+
+/** One large object per view, bleeding off alternate edges, each with a ruled caption. */
+function Exhibits() {
+  return (
+    <section className="s-exs" aria-labelledby="h-ex">
+      <div className="wrap">
+        <Head id="h-ex" label="What stays sealed" title="The parts worth hiding," dim="hidden." />
+      </div>
+      {EXHIBITS.map((e, i) => (
+        <div key={e.img} className={`s-ex ${i % 2 ? 'left' : 'right'} x-${e.img} fx-host fx-reveal`}>
+          <div className="s-ex-img" aria-hidden="true">
+            <Plate name={e.img} w={e.w} h={e.h} />
+          </div>
+          <Caption k={e.k} v={e.v} head>
+            {e.body}
+          </Caption>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /**
  * What the public really sees of a sealed value: a ciphertext handle (Geist Mono, ice), not a blurred copy of the value
  * (CRITIQUE-02 M8). The handles are sample strings, like the rest of the demo.
@@ -84,6 +101,10 @@ function Handle({ h, label }: { h: string; label: string }) {
     </span>
   );
 }
+
+/** Sample ciphertext for the illustration: what a pool looks like from outside. */
+const CIPHER =
+  '8f3a c21d 04be 77e9 1f60 b2d8 5ac3 e914 6d0f 93b7 2e41 f08c a57d 1b96 c3e2 480a 9df5 62b1 0e7c d834 f1a6 3c59 87eb 20d4 be63 5f18 a9c0 74e2 16fd 8b3a c705 e29f 41d6 0ab8 f37c 952e 6b04 d1e8 3fa9 7c52 08db e4b6 519f 2ac7 86f0 bd13 4e7a 90c5 1f8e a362 dc09 57b4 fe21 08a3 6cd7 b95e 3410 e7fc 82a6 1d4b';
 
 function SealChip() {
   return (
@@ -99,11 +120,11 @@ function PublicVsSealed() {
     <section className="s-sec" aria-labelledby="h-vs">
       <div className="wrap">
         <Head
-          center
           id="h-vs"
           label="Public versus sealed"
           title="On a public market, every bet is a signal."
-          lead="The same market, twice. On the left, how a public order book shows a large bet. On the right, what Cubra puts on chain."
+          dim="Here, it is a sealed envelope."
+          lead="The same market, twice. First, how a public order book shows a large bet. Then, what Cubra puts on chain."
         />
         <div className="s-vs">
           <article className="s-vs-card vs-pub fx-reveal" aria-label="A public market">
@@ -134,8 +155,8 @@ function PublicVsSealed() {
               <span className="s-demo">Illustration</span>
             </header>
             <p className="s-vs-q">Will the Fed leave rates unchanged in January?</p>
-            <div className="s-vs-well fx-art" aria-label="Yes and No pools: sealed">
-              <img src={art('redacted.svg')} alt="" loading="lazy" decoding="async" width={800} height={500} />
+            <div className="s-vs-well" role="img" aria-label="Yes and No pools: sealed">
+              <code aria-hidden="true">{CIPHER}</code>
               <SealChip />
             </div>
             <ul className="s-vs-feed">
@@ -171,12 +192,15 @@ function Demo() {
     </span>],
   ];
   return (
-    <section className="s-sec" aria-labelledby="h-demo">
+    <section className="s-sec s-paper s-lit" aria-labelledby="h-demo">
+      <StepEdge />
       <div className="wrap">
         <Head
+          center
           id="h-demo"
           label="Try it"
-          title="What you see. What the public sees."
+          title="What you see."
+          dim="What the public sees."
           lead="One bet, two views. Flip between them, and choose whether to show your side."
         />
         <div className="s-demo-panel fx-reveal">
@@ -219,40 +243,43 @@ function Demo() {
           </div>
         </div>
       </div>
+      <StepEdge foot />
     </section>
   );
 }
 
-/** Where each step's frost pane sits (CRITIQUE-02 S2: varied, and none on the keyhole). */
-type Pane = { side: 'left' | 'right' | 'top'; size: string } | null;
-const STEPS: { icon: IconName; title: string; body: string; img: string; pane: Pane }[] = [
+const STEPS: { icon: IconName; title: string; body: string; img: PlateName; w: number; h: number }[] = [
   {
     icon: 'shield',
     title: 'Shield',
     body: 'Turn USDC into cUSDC, an encrypted token, and deposit it. The shield amount is public, as USDC always is. Your balance after it is sealed.',
-    img: 'panes.svg',
-    pane: { side: 'left', size: '36%' },
+    img: 'coin',
+    w: 900,
+    h: 1032,
   },
   {
     icon: 'lock',
     title: 'Bet sealed',
     body: 'Your stake is encrypted in your browser before it is sent. Your side is hidden by default. A bet that would overdraw becomes an encrypted zero, never an error.',
-    img: 'cipher-handles.svg',
-    pane: { side: 'top', size: '44%' },
+    img: 'lock',
+    w: 820,
+    h: 967,
   },
   {
     icon: 'scale',
     title: 'Settle on encrypted data',
     body: 'Payouts are computed on encrypted values, so the pools never need decrypting. Nobody sees a pool size, not even after the result.',
-    img: 'contours.svg',
-    pane: { side: 'right', size: '58%' },
+    img: 'scales',
+    w: 900,
+    h: 660,
   },
   {
     icon: 'key',
     title: 'Claim',
-    body: 'The keeper claims for every bettor, winners and losers alike, so claiming reveals nothing. Only you can open your payout.',
-    img: 'keyhole.svg',
-    pane: null,
+    body: 'The keeper claims for every bettor, winners and losers alike, so a claim doesn’t mark a winner. Claim before it does and you can stand out. Only you can open your payout.',
+    img: 'unlock',
+    w: 820,
+    h: 1130,
   },
 ];
 
@@ -263,15 +290,15 @@ function How() {
         <Head
           id="h-how"
           label="How it works"
-          title="Four steps, sealed the whole way."
+          title="Four steps,"
+          dim="sealed once you’re in."
           lead="Your amounts are encrypted before they leave your browser and stay encrypted through settlement. Only your key opens them."
         />
         <ol className="s-steps">
           {STEPS.map((s, i) => (
             <li key={s.title} className="s-step fx-host fx-reveal" style={{ transitionDelay: `${i * 80}ms` }}>
-              <div className="fx-art s-step-img" aria-hidden="true">
-                <img src={art(s.img)} alt="" loading="lazy" decoding="async" width={800} height={500} />
-                {s.pane && <span className={`fx-pane ${s.pane.side}`} style={{ '--pane': s.pane.size } as CSSProperties} />}
+              <div className="s-step-img" aria-hidden="true">
+                <Plate name={s.img} w={s.w} h={s.h} />
               </div>
               <span className="s-step-n">
                 <Icon name={s.icon} />
@@ -295,14 +322,16 @@ function Preview() {
         <Head
           id="h-mk"
           label="Markets"
-          title="Yes or no. Nothing else to read."
+          title="Yes or no."
+          dim="Nothing else to read."
           lead="No percentages, no prices: the pools are sealed, so there is no number to show. Pick a side and your bet stays yours."
         />
         <div className="s-mk">
           {picks.map((m, i) => (
             <Link key={m.id} to="/markets" className="s-mcard fx-reveal" style={{ transitionDelay: `${i * 80}ms` }}>
-              <div className="fx-frost s-mcard-img" aria-hidden="true">
-                <img src={marketFile(`art-${categoryIcon(m.category)}-${i}.svg`)} alt="" loading="lazy" decoding="async" width={960} height={540} />
+              <div className="fx-plate s-mcard-img" aria-hidden="true">
+                <img src={marketFile(`art-${categoryIcon(m.category)}-${i}.webp`)} alt="" loading="lazy" decoding="async" width={832} height={468} />
+                <img className="sl" src={marketFile(`art-${categoryIcon(m.category)}-${i}-sealed.webp`)} alt="" loading="lazy" decoding="async" width={832} height={468} />
                 <SealChip />
               </div>
               <span className="s-mcard-cat">
@@ -331,16 +360,21 @@ function Preview() {
 
 function VerifyIt() {
   const checks = [
-    ['#public', 'Nothing is public', 'Asks Zama’s ACL whether any sealed value of any market can be decrypted by the public: both pools, both counts, the multiplier. None should be.'],
+    ['#public', 'No sealed value is public', 'Asks Zama’s ACL whether any sealed value of any market can be decrypted by the public: both pools, both counts, the multiplier. None should be.'],
     ['#acl', 'Who may decrypt', 'Reads the ACL for one market: no wallet may decrypt its pools, counts or multiplier. Only the markets contract may compute on them.'],
     ['#binding', 'Vault binding', 'Checks the vault is bound to the markets contract and has no owner, so nobody can add another contract with access to balances.'],
   ];
   return (
     <section className="s-sec s-verify" aria-labelledby="h-ver">
+      <div className="s-verify-eye" aria-hidden="true">
+        <img src={art('eye.webp')} alt="" loading="lazy" decoding="async" width={1300} height={841} />
+      </div>
       <div className="wrap s-verify-in">
         <div className="s-verify-copy fx-reveal">
           <p className="s-label">Verify it yourself</p>
-          <h2 id="h-ver">Nothing is public. Check it.</h2>
+          <h2 id="h-ver">
+            Sealed stays sealed. <span className="dim">Check it.</span>
+          </h2>
           <p className="s-lead">The Verify page reads the contracts and Zama’s ACL directly from your browser. You don’t have to trust this page.</p>
           <Link to="/verify" className="s-btn s-btn-frost">
             Open Verify
@@ -361,13 +395,6 @@ function VerifyIt() {
           ))}
         </ol>
       </div>
-      <div className="wrap">
-        {/* CRITIQUE-02 S6: the art runs under both columns, so neither column leaves a void. */}
-        <div className="s-verify-art fx-art fx-host fx-reveal" aria-hidden="true">
-          <img src={art('contours.svg')} alt="" loading="lazy" decoding="async" width={800} height={500} />
-          <span className="fx-pane top" style={{ '--pane': '38%' } as CSSProperties} />
-        </div>
-      </div>
     </section>
   );
 }
@@ -382,6 +409,7 @@ const WHO: [string, Who, string][] = [
   ['How many bettors on each side', 'nobody', 'Counted on encrypted data'],
   ['That your wallet bet in a market', 'all', 'Public today'],
   ['Shield and unshield amounts', 'all', 'USDC is always public'],
+  ['That your wallet deposited or withdrew', 'all', 'The amounts are encrypted'],
   ['Question, close time, outcome', 'all', 'Always public'],
 ];
 const WHO_LABEL: Record<Who, string> = { you: 'Only you', nobody: 'Nobody', all: 'Everyone', choice: 'You, or everyone' };
@@ -391,14 +419,10 @@ function WhoSees() {
     <section className="s-sec" aria-labelledby="h-who">
       <div className="wrap">
         <Head
-          aside={
-            <div className="s-head-art fx-art fx-host" aria-hidden="true">
-              <img src={art('keyhole.svg')} alt="" loading="lazy" decoding="async" width={800} height={500} />
-            </div>
-          }
           id="h-who"
-          label="Who can see what"
-          title="Plainly, row by row."
+          label="Decryption rights"
+          title="Who can see what,"
+          dim="row by row."
           lead={
             <>
               The Cubra team, the oracle and the keeper hold no decryption rights. The full table, with the known limits, is on{' '}
@@ -448,7 +472,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'What can other people see?',
-    'The question, the close time and the outcome. That a wallet bet in a market, and shield and unshield amounts, because USDC itself is public. Not your stake, balance or payout, and not your side unless you show it.',
+    'The question, the close time and the outcome. That a wallet bet, deposited or withdrew, though not how much. Shield and unshield amounts, because USDC itself is public. Not your stake, balance or payout, and not your side unless you show it.',
   ],
   [
     'Why are there no odds or percentages?',
@@ -475,11 +499,7 @@ function Faq() {
     <section className="s-sec" id="faq" aria-labelledby="h-faq">
       <div className="wrap s-faq-in">
         <div>
-          <Head id="h-faq" label="Questions" title="Asked, answered." />
-          <div className="s-faq-art fx-art fx-reveal" aria-hidden="true">
-            <img src={art('cipher-handles.svg')} alt="" loading="lazy" decoding="async" width={800} height={500} />
-            <span className="fx-pane left" style={{ '--pane': '50%' } as CSSProperties} />
-          </div>
+          <Head id="h-faq" label="Questions" title="Asked," dim="answered." />
         </div>
         <div className="s-faq fx-reveal">
           {FAQ.map(([q, a]) => (
@@ -497,23 +517,6 @@ function Faq() {
   );
 }
 
-function Closing() {
-  return (
-    <section className="s-close" aria-labelledby="h-close">
-      <div className="wrap">
-        <div className="s-close-card fx-reveal">
-          <img src={art('hero-engraved.svg')} alt="" loading="lazy" decoding="async" width={800} height={1000} />
-          <h2 id="h-close">Your position, covered.</h2>
-          <p>Pick a side. Keep it to yourself.</p>
-          <Link to="/markets" className="s-btn s-btn-frost">
-            Launch app
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function LandingPage() {
   const ref = useRef<HTMLDivElement>(null);
   useReveal(ref);
@@ -522,6 +525,7 @@ export function LandingPage() {
       <div ref={ref}>
         <Hero />
         <BuiltWith />
+        <Exhibits />
         <PublicVsSealed />
         <Demo />
         <How />
@@ -529,7 +533,6 @@ export function LandingPage() {
         <VerifyIt />
         <WhoSees />
         <Faq />
-        <Closing />
       </div>
     </SitePage>
   );

@@ -287,10 +287,49 @@ async function tx(on: OnStage, ms = 900) {
   await wait(ms);
 }
 
+/**
+ * The bulk Polymarket import, loaded once, on first use. It is not in the saved state (there are hundreds): a market
+ * is copied there when it is first opened, so what you do in it is kept.
+ */
+let imported: Market[] = [];
+const importedReady = import('./imported.json').then(({ default: d }) => {
+  const createdAt = Math.floor(Date.parse(d.generatedAt) / 1000);
+  imported = (d.markets as [string, string, number, number, string, string, string, string][]).map(([id, question, cat, closeTime, rule, slug, image, event]) => ({
+    id: BigInt(id),
+    kind: MarketKind.Imported,
+    state: MarketState.Open,
+    question,
+    image: image ? `/markets/${image}.webp` : undefined,
+    event: event || undefined,
+    category: d.categories[cat],
+    resolution: `${rule}. Source: https://polymarket.com/event/${slug}`,
+    creator: DEMO_ORACLE,
+    createdAt,
+    closeTime,
+    proposedAt: 0,
+    outcome: false,
+    settleDone: 0,
+    settleTotal: 64,
+  }));
+}, () => undefined);
+
 function market(id: bigint): Market {
   const m = state.markets.find((x) => x.id === id);
-  if (!m) throw new Error('Unknown market');
-  return m;
+  if (m) return m;
+  const i = imported.find((x) => x.id === id);
+  if (!i) throw new Error('Unknown market');
+  const own = { ...i };
+  state.markets.push(own);
+  return own;
+}
+
+/** Ids for markets made here count up from the seeded ones; imported markets keep Polymarket's much larger ids. */
+const nextId = () => BigInt(state.markets.filter((m) => m.creator !== DEMO_ORACLE || m.id < 1000n).length);
+
+/** Every market: the saved ones, then imported ones still open that were never opened here. */
+function allMarkets(): Market[] {
+  const have = new Set(state.markets.map((m) => m.id));
+  return [...state.markets, ...imported.filter((m) => m.closeTime > nowS() && !have.has(m.id))];
 }
 
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -333,10 +372,12 @@ export const demoParams: Params = {
 
 export const demoReads: CubraReads = {
   async markets() {
-    return state.markets.map(view);
+    await importedReady;
+    return allMarkets().map(view);
   },
   async market(id) {
-    const m = state.markets.find((x) => x.id === id);
+    await importedReady;
+    const m = state.markets.find((x) => x.id === id) ?? imported.find((x) => x.id === id);
     return m && view(m);
   },
   async marketsOf() {
@@ -791,7 +832,7 @@ export const demoActions: CubraActions = {
     await tx(on);
     state.usdc = (BigInt(state.usdc) - demoParams.creatorBond).toString();
     state.markets.push({
-      id: BigInt(state.markets.length),
+      id: nextId(),
       kind: MarketKind.Community,
       state: MarketState.Open,
       question,
@@ -811,7 +852,7 @@ export const demoActions: CubraActions = {
   async createImported(question, category, closeTime, resolution, on) {
     await tx(on);
     state.markets.push({
-      id: BigInt(state.markets.length),
+      id: nextId(),
       kind: MarketKind.Imported,
       state: MarketState.Open,
       question,

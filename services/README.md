@@ -303,6 +303,29 @@ records Polymarket's image URL as `imageSource` (data only). `markets:curate -- 
 Science, Tech and Weather; see `curated.md`. To refresh: `markets:fetch -- --refresh`, `markets:candidates`, edit
 `selection.json`, `markets:curate`.
 
+**All open markets (automatic, "easy" ones only).** Separate from the small hand-picked on-chain set above:
+
+```bash
+npm run markets:fetch-all     # every open market, paged via GET /markets/keyset (100 a page, ~850 pages, ~8 min) → markets/.cache/polymarket-all/ (git-ignored, resumable)
+npm run markets:import-all    # the filter → markets/imported.json + imported.md (counts, the rule, every rejection reason)
+npm run markets:import-all -- --sample 40 --seed 7   # print random accepted markets with their rule text, to audit by eye
+```
+
+`imported.json` has the same fields as `curated.json` (plus `context` = event title, `risk` on game markets, `imageSource`
+and `imageFile`); `curated.json` stays the on-chain set and `markets:create` still reads only that. The filter
+(`markets/import-all.ts`, the rule is also written into `imported.md`) keeps **up to 50 easy markets in each of the 8
+categories** and never pads: the real count is printed (Dec 25: Crypto, Politics, Sports, Economy, Culture, Tech, Weather
+50 each, Science 6). Families (each with a derived close that is before the moment that decides the answer): scheduled games,
+"value on <date>" snapshots with a named source, city temperatures on a date, month-end stock closes, Ornn monthly averages,
+LMArena "best at the end of <month>", global-temperature / precipitation / SpaceX counts for a period that has not started,
+and dated events (elections, awards, GDP releases, Fed meetings). Anything decidable on any day, "by <date>", season-long,
+with "consensus of credible reporting" as the primary source, about deaths, violence or private people, or whose close cannot
+be derived is rejected with a recorded reason. At most 2 legs per event. Pictures: the market image (else the event image) is
+downloaded once per unique URL into `markets/images/` (git-ignored; Polymarket's S3 host only, jpeg/png/webp, 2 MB cap,
+4 at a time); `npm run markets:import-all -- --no-images` skips them, `--list` prints every chosen market, `--rules <family> 3`
+prints full rule texts. Offset paging stops at 20,000 on the API (`offset too large, use /markets/keyset`); keyset paging has
+no such limit. Questions stay in Polymarket's wording.
+
 Creating on a real network needs `--yes`, an admin key (`CUBRA_ADMIN_KEY_FILE`, outside the repo) and the
 coordinator's go-ahead.
 

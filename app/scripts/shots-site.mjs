@@ -50,8 +50,8 @@ for (const width of [1440, 400]) {
     ['09-verify', 'section[aria-labelledby=h-ver]'],
     ['10-who', 'section[aria-labelledby=h-who]'],
     ['11-faq', '#faq'],
-    ['12-closing', '.s-close'],
-    ['13-footer', '.s-foot'],
+    ['12-exhibits', '.s-exs'],
+    ['13-closing-footer', '.s-foot'],
   ];
   for (const [name, sel] of sections) {
     const el = page.locator(sel).first();

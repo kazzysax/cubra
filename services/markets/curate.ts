@@ -13,10 +13,10 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { downloadImageByUrl, IMAGES_DIR } from './images.ts';
 import { isYesNo, marketApiUrl, marketUrl, readCache, WINDOW } from './fetch.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const IMAGES_DIR = join(here, 'images');
 
 export interface CuratedMarket {
   source: 'polymarket';
@@ -44,6 +44,8 @@ export interface CuratedMarket {
   imageSource?: string;
   /** Downloaded copy, relative to services/ (only with --images). */
   imageFile?: string;
+  /** Event title, for questions that do not name the opponent or context. */
+  context?: string;
   /** Local image path for the app (/markets/<file>); deliberately unset here, see the header. */
   image?: string;
 }
@@ -70,31 +72,6 @@ const exists = (p: string) => stat(p).then(
   () => true,
   () => false,
 );
-
-/** Downloads `url` once into IMAGES_DIR. Only https images on Polymarket's upload host, up to 2 MB. Returns the path relative to services/. */
-async function downloadImage(id: string, url: string): Promise<string | undefined> {
-  const u = new URL(url);
-  if (u.protocol !== 'https:' || u.hostname !== 'polymarket-upload.s3.us-east-2.amazonaws.com') {
-    console.warn(`  image ${id}: host ${u.hostname} is not the expected upload host, skipped`);
-    return undefined;
-  }
-  const res = await fetch(url, { headers: { 'user-agent': 'market-importer/0.3' } });
-  const type = res.headers.get('content-type') ?? '';
-  const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[type.split(';')[0]];
-  if (!res.ok || !ext) {
-    console.warn(`  image ${id}: HTTP ${res.status} ${type}, skipped`);
-    return undefined;
-  }
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > 2_000_000) {
-    console.warn(`  image ${id}: ${buf.length} bytes is over 2 MB, skipped`);
-    return undefined;
-  }
-  await mkdir(IMAGES_DIR, { recursive: true });
-  const file = `${id}.${ext}`;
-  await writeFile(join(IMAGES_DIR, file), buf);
-  return `markets/images/${file}`;
-}
 
 async function main() {
   const withImages = process.argv.includes('--images');
@@ -138,7 +115,11 @@ async function main() {
       const sourceUrl = marketUrl(e, m);
       const imageSource: string | undefined = m.image || e.image || undefined;
       let imageFile: string | undefined;
-      if (withImages && imageSource) imageFile = await downloadImage(s.id, imageSource);
+      if (withImages && imageSource) {
+        const r = await downloadImageByUrl(imageSource);
+        if (r.skipped) console.warn(`  image ${s.id}: ${r.skipped}`);
+        imageFile = r.file;
+      }
       else if (imageSource)
         for (const ext of ['jpg', 'png', 'webp']) if (await exists(join(IMAGES_DIR, `${s.id}.${ext}`))) imageFile = `markets/images/${s.id}.${ext}`;
       out.push({
