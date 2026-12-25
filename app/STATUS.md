@@ -1,7 +1,7 @@
 # App status
 
 > Kept current by the frontend agent. The UI critic starts Phase B from this file.
-> Last update: Dec 23, 2026 (midday). All screens built; Phase 1 runs end to end through the app on a local node.
+> Last update: Dec 25, 2026. All screens built; Phase 1 runs end to end through the app on a local node.
 > CRITIQUE-01 (UI critic) and the challenger's app items M-01, M-05, L-03 are addressed: see the tables below.
 > The contract round of Dec 22 (C-01 vault binding, M-02 claimFor, H-01 settlement-timeout voids, L-01 bonds,
 > L-02 first block, L-05 Ownable2Step) is wired: see "Contract changes wired".
@@ -10,6 +10,9 @@
 > **Dec 23 (afternoon): markets redesigned in the style of Predict.fun** (see "Markets redesign"). Phase 1 and 2.
 > **Dec 23 (midday): Phase 2 is built behind `VITE_PHASE2`, off everywhere** (see "Phase 2"). With it off, nothing of
 > Phase 2 renders and the Phase 1 e2e passes unchanged.
+
+> **Dec 25: design v2 (docs/DESIGN_V2.md) and Polymarket imports:** a landing page at `/`, the app moved to
+> `/markets`, a design page at `/brand`, a static token page at `/token`, markets v3 cards. See "Design v2".
 
 **For the UI critic:** the SealingText snippet in CRITIQUE-01 (and `mocks/cubra.js`, if it carries the same code) needs
 a clamp. The first requestAnimationFrame timestamp can be earlier than the `performance.now()` taken at start, so
@@ -115,6 +118,115 @@ Screens of the run: `screenshots/e2e/`.
 
 The old `screenshots/local-*.png` (services stack, Dec 22) showed the public minimum check and were removed; the e2e
 screens above are the current local-node evidence.
+
+## Design v2 (docs/DESIGN_V2.md), Dec 25
+
+**Routes.** `src/Root.tsx` routes `/` (landing, in the main chunk), `/brand` and `/token` (lazy, light), and everything
+else to the lazy `App` (wagmi, viem, Zama SDK). The built `index-*.js` (295 kB, 94 kB gzip) has no wagmi, viem or
+Zama code and no modulepreload of app chunks (checked by grep on the build). `vercel.json` rewrites `/`, `/markets`,
+`/brand`, `/token` and the catch-all to `index.html`; all five paths return 200 from `vite preview`. Every in-app link
+that meant "all markets" now goes to `/markets` (nav, tab bar, logo, back buttons, breadcrumbs, redirects after
+create and import). The app footer links back to `/` and `/brand`.
+
+**Landing (`src/site/Landing.tsx`).** Announcement bar (testnet, private beta, Verify link); nav: logo, How it works,
+Markets, Verify, Design, Token, and the gold pill Launch app at the right end (the only gold on the page; every other
+call to action is frost or ghost); hero "Predict in private." over the brand field, with a strip of three privacy
+images; Built with (text marks, "No endorsement implied"); public versus sealed (labelled Illustration; the honest
+line that a wallet's participation is public today); the "What you see / What the public sees" demo with a "Show my
+side" switch (labelled Demo); how it works in 4 steps with art; 3 market cards (curated Polymarket questions, frosted
+images, glitching Sealed chip); Verify it yourself with the three checks (#public, #acl, #binding); who can see what
+(CONFIDENTIALITY §3, Phase 1 rows only); 8 FAQ; closing CTA; footer card with links, a repository placeholder, the
+testnet and not-financial-advice lines, the Polymarket credit and the engraved eclipse. Copy comes from
+CONFIDENTIALITY §1, §3 and §4 only. No numbers are invented: the only figures are the labelled demo values.
+
+**Design page (`/brand`).** Logo (mark, lockups, wordmark, light lockup, app icon, one colour, clear space, minimum
+size, do and don't), the 12 Midnight colours with hex and use, type samples, imagery (field, eclipse, the 11 art
+pieces with downloads), motion timings with a live glitch and shimmer, voice, and 20 downloadable files copied from
+`brand/cubra/` into `public/brand/` (SVG, PNG, two JPGs, two OFL licences).
+
+**Token page (`/token`).** Static: "Token details to be announced.", a "Not a launched token" badge, what stays true
+and what a token won't do (both from CONFIDENTIALITY), Back to app, not financial advice. No supply, price, address,
+date or allocation.
+
+**Art.** `scripts/gen-art.py` writes 11 original SVGs to `public/art/` (largest 64 kB) and 27 category pieces
+(9 categories x 3 variants, 16:9) to `public/markets/art-*.svg`. Brand colours only, deterministic.
+
+**Effects (`src/styles/fx.css`).** Frosted image that sharpens on hover or focus; scanline + RGB-split glitch, once per
+hover (700 ms); redaction bar shimmer (2.8 s); blur-to-sharp reveal on entering the viewport (`src/lib/reveal.ts`).
+Only filter, opacity, transform and background-position animate (no layout shift). All off under
+prefers-reduced-motion.
+
+**Markets v3.** Each card has a 2:1 image header (the market's own image, else category art by id), frosted until hover
+or focus, with the Sealed chip (glitch) and a "Pool" redaction bar on it; cards reveal on entering the viewport. The
+v2 structure is unchanged: tabs, category row, Yes/No, no percentages, "Hide my side" on by default.
+
+**Polymarket imports (coordinator, Dec 25).** `scripts/sync-curated.mjs` turns `services/markets/curated.json` into
+`src/demo/curated.ts`. Demo: imported markets #0-#7 and #18-#21 are the 12 curated ones (their own close times while
+ahead, else a few days out); the sample markets in past states (#8-#11, #17) keep their ids and link to
+polymarket.com. The local seed reads `curated.json` (first four). Credit "Data from Polymarket. Not affiliated." on the
+market page (next to the source link), in the app footer and on the landing. Demo state version 8.
+
+**Phase 2 stays hidden.** No Phase 2 copy on the site pages. `check-phase2-off.mjs` also looks for "Phase 2" and
+"Private deposits and withdrawals" now. The flag-off e2e covers `/`, `/brand`, `/token` and `/markets`.
+
+**Checks run Dec 25:** `npm run check` pass; `build:demo` and `build:testnet` pass; `check-phase2-off` PASS on both
+builds; `e2e-phase2` off PASS (11 routes) and on PASS (17 steps); Phase 1 `e2e-local` PASS; `e2e-phase2-local` PASS
+(3 claimDepositRounds batches, 662 requests watched). Screenshots: `screenshots/design-v2/` (every landing section,
+menu, demo states, design, token, markets and a hovered card, at 1440 and 400), made by `scripts/shots-site.mjs`; no
+third-party request was made.
+
+### Design v2, fix round 1 (review/ui/CRITIQUE-02.md), Dec 25
+
+- **B1:** Polymarket's images are gone: `public/markets/pm-*.webp`, `scripts/pm-images.py` and the image mapping are
+  deleted. `imageSource` stays metadata in `curated.json` only. Every card uses Cubra's category art
+  (`src/lib/marketArt.ts`, variant by a stable hash of the market id); MarketLogo falls back to the category icon.
+- **M1:** site art is sharp at rest with a partial frost pane (`.fx-art` + `.fx-pane`, backdrop blur 10 px, 1 px
+  `--line-2` edge; it slides 14% on hover). The Design page shows every piece with no frost. Card images: 3 px blur at
+  rest (below the 6 px spec: at 6 px the 1.7 px line art still smudged at card size), sharp on hover or focus, and on
+  touch (`hover:none`) sharp once the card has entered the viewport.
+- **M2:** hero strip captions are facts ("Your stake: Sealed in your browser", "The pools: Never shown, not even
+  after the result", "Your key: Only yours"), 200 px tall, a snap scroller at 400.
+- **M3:** "Built with" is plain names in Figtree 500, no letter boxes; label on its own line at 400.
+- **M4:** section heads are split (title left, lead or visual right) or centred (public versus sealed, closing);
+  padding 128 / 80. Visuals added: `redacted.svg` as the well of the "On Cubra" card, contours under Verify, the
+  keyhole beside Who can see what, ciphertext handles beside the FAQ, the engraved eclipse in the closing card.
+- **M5:** `cipher-rain.svg` is replaced by `cipher-handles.svg`: static Geist Mono handles at 8, 16 and 30%, one in ice.
+  The crypto category art uses handles too.
+- **M6:** category line art at 35 to 45% opacity and 1.7 px, ice for crypto and tech, frost or steel for the rest,
+  one small gold point each.
+- **M7:** footer Source column: a "Contracts" link to /verify and "Contracts and the verification scripts ship with
+  the testnet release." No repository URL.
+- **M8:** "What the public sees" and the "On Cubra" card show ciphertext handles (mono, ice, sample strings) and
+  redaction bars, not blurred real values.
+- **M9:** /markets has a slim header ("Markets", the three chips, a 120 px eclipse, no field, about 160 px); the
+  inner "Markets" heading is now screen-reader only ("All markets"). The first row of cards sits above the fold at
+  1440 x 900.
+- **Minors:** FAQ 2 px Frost focus ring (m1); 44 px footer and announcement links at 400 (m2); `text-wrap: pretty` and
+  `balance` site-wide (m3); app reveal 400 ms, no translate, 20% bottom margin, first load only (m4); the closing art
+  is the engraved eclipse (m6); shimmer pauses off screen (`fx-off`, m7); the screenshot script loads every image
+  before full-page captures (m8).
+- **Checks run:** `npm run check`; `build:testnet` + `check-phase2-off` PASS; landing chunk has no wagmi or Zama;
+  `e2e-phase2` off and on PASS; Phase 1 `e2e-local` PASS; `e2e-phase2-local` PASS; all 38 SVGs parse; screenshots
+  regenerated in `screenshots/design-v2/`, no third-party requests.
+
+### Design v2, final polish (CRITIQUE-02 "Second pass"), Dec 25
+
+- **S1:** below 640 px the closing card's eclipse sits in the bottom-right corner (250 px, edges masked). The card
+  keeps 236 px under the button, so the star is about 90 px below any text (`landing-12-closing-400.png`).
+- **S2:** the frost pane varies: right 42% (hero glass), left 36%, top 44%, right 58% (steps 1 to 3), top band 38%
+  (Verify), left 50% (FAQ), and no pane on the eclipse, both keyholes.
+- **S3:** `panes.svg` is redrawn with two panes.
+- **S4:** the footer eclipse has no star; the closing card keeps it.
+- **S5:** category accents pushed (ice at up to 60% plus a faint ice wash on crypto and tech, a faint warm tint on
+  culture only). The three variants now differ in composition (as drawn, mirrored, enlarged), with the pane in three
+  places. On /markets, cards of one category cycle through the variants in display order (`artVariants` in
+  `src/lib/marketArt.ts`), so nearby cards never share one. Text in art is never mirrored.
+- **S6:** the Verify art runs full width under both columns (220 px, top-band pane).
+- **Checks run:** `npm run check`; `build:demo` and `build:testnet` with `check-phase2-off` PASS (35 and 36 files);
+  landing chunk has no wagmi or Zama; `e2e-phase2` off and on PASS; Phase 1 `e2e-local` PASS; `e2e-phase2-local`
+  PASS; screenshots regenerated, no third-party requests.
+
+**Open:** the 3 px card blur is confirmed by the critic (QUALITY_BAR 14.3 updated). No market photos ship until the founder confirms rights to licensed images.
 
 ## Markets redesign (founder, Dec 23): logos, tabs, Yes/No
 

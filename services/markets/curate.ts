@@ -1,45 +1,60 @@
-// Builds curated.json and curated.md from the hand-picked selection.json and the local Predict.fun cache.
+// Builds curated.json and curated.md from the hand-picked selection.json and the local Gamma cache.
 //
-// Usage:  npm run markets:curate        (needs `npm run markets:fetch` first; no network of its own)
+// Usage:  npm run markets:curate              (needs `npm run markets:fetch` once; no network of its own)
+//         npm run markets:curate -- --images  (also downloads each market's image once into markets/images/)
 //
-// Each selected market is checked against the cache: a plain Yes/No market that is live on Predict.fun, not
-// test data, and Cubra's close is in the future, inside the demo window, no later than the event's end, and
-// before the event's scheduled start when it has one. Problems are printed and the market is left out.
-// Only the question (Cubra's own wording), category, dates, Predict.fun ids and a link are kept: no
-// descriptions, images, prices or branding. Cubra is not affiliated with Predict.fun.
-import { readFile, writeFile } from 'node:fs/promises';
+// Each selected id is checked against the cache: still open, a plain Yes/No market, and Cubra's close is
+// in the future and no later than Polymarket's own end date. Problems are printed and the market is left out.
+// Only the question (Cubra's own wording), category, dates, ids and a link are kept: no descriptions or prices.
+// Images: the app only loads local images from app/public/markets/ and never a third-party URL. The Gamma API
+// gives an image URL per market; it is recorded as `imageSource`, and with --images the file is downloaded once
+// into services/markets/images/ (`imageFile`). `image` is left unset: copying a file into app/public/markets/
+// and setting `image` is a deliberate step for whoever owns the app. Cubra is not affiliated with Polymarket.
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { candidates } from './candidates.ts';
-import { readCachedCategory, readCachedMarket, readDiscovery, readSelection, WINDOW } from './fetch.ts';
-import { isLive, isRecurring, isYesNo, looksLikeTestData, marketApiUrl, marketLink, PREDICT_MAINNET, PREDICT_TESTNET, type PredictConfig } from './predict.ts';
+import { isYesNo, marketApiUrl, marketUrl, readCache, WINDOW } from './fetch.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
+export const IMAGES_DIR = join(here, 'images');
 
 export interface CuratedMarket {
-  source: 'predict.fun';
-  /** Which Predict.fun API the ids come from. */
-  api: 'testnet' | 'mainnet';
-  predictId: number;
-  /** Predict.fun category (event) slug. */
+  source: 'polymarket';
+  /** Polymarket (Gamma) market id. */
+  polymarketId: string;
+  /** Polymarket event slug. */
   eventSlug: string;
   question: string;
   category: string;
-  /** Cubra betting close, unix seconds. Before the moment that decides the outcome. */
+  /** Cubra betting close, unix seconds. Earlier than Polymarket's end when the outcome is decided by a scheduled event. */
   closeTime: number;
   closeTimeIso: string;
   /** How the outcome is decided, in Cubra's own words. */
   decidedBy: string;
   /** Set when the outcome can be decided before close (betting after the fact would be free money in a pari-mutuel pool). */
   risk?: string;
-  /** Link shown with the market (testnet: the API URL; mainnet: the public market page). */
+  /** Public Polymarket page for the market. */
   sourceUrl: string;
-  /** `GET /v1/markets/{id}`: where the result can be read (`status`, `resolution`, outcome `status`). */
+  /** Gamma API URL where the result can be read (no key): `GET /markets/{id}` (`closed`, `outcomePrices`, `umaResolutionStatus`). */
   sourceApi: string;
-  sourceStartDate?: string;
   sourceEndDate: string;
   /** The string passed as `sourceRef` to createImported (shown by the app as the market's resolution source). */
   sourceRef: string;
+  /** Polymarket's image URL for the market (data only: never loaded in the browser). */
+  imageSource?: string;
+  /** Downloaded copy, relative to services/ (only with --images). */
+  imageFile?: string;
+  /** Local image path for the app (/markets/<file>); deliberately unset here, see the header. */
+  image?: string;
+}
+
+interface Selection {
+  id: string;
+  category: string;
+  question: string;
+  close: string;
+  decidedBy: string;
+  risk?: string;
 }
 
 /** The app's category list (app/src/lib/categories.ts), with a copy as fallback when app/ is not there. */
@@ -51,93 +66,107 @@ async function cubraCategories(): Promise<string[]> {
 }
 
 const iso = (t: number) => new Date(t * 1000).toISOString().replace('.000Z', 'Z');
+const exists = (p: string) => stat(p).then(
+  () => true,
+  () => false,
+);
+
+/** Downloads `url` once into IMAGES_DIR. Only https images on Polymarket's upload host, up to 2 MB. Returns the path relative to services/. */
+async function downloadImage(id: string, url: string): Promise<string | undefined> {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || u.hostname !== 'polymarket-upload.s3.us-east-2.amazonaws.com') {
+    console.warn(`  image ${id}: host ${u.hostname} is not the expected upload host, skipped`);
+    return undefined;
+  }
+  const res = await fetch(url, { headers: { 'user-agent': 'market-importer/0.3' } });
+  const type = res.headers.get('content-type') ?? '';
+  const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[type.split(';')[0]];
+  if (!res.ok || !ext) {
+    console.warn(`  image ${id}: HTTP ${res.status} ${type}, skipped`);
+    return undefined;
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > 2_000_000) {
+    console.warn(`  image ${id}: ${buf.length} bytes is over 2 MB, skipped`);
+    return undefined;
+  }
+  await mkdir(IMAGES_DIR, { recursive: true });
+  const file = `${id}.${ext}`;
+  await writeFile(join(IMAGES_DIR, file), buf);
+  return `markets/images/${file}`;
+}
 
 async function main() {
-  const sel = await readSelection();
-  if (sel.api !== 'testnet' && sel.api !== 'mainnet') throw new Error('selection.json needs "api": "testnet" or "mainnet"');
-  const cfg: PredictConfig = { base: sel.api === 'mainnet' ? PREDICT_MAINNET : PREDICT_TESTNET, env: sel.api };
+  const withImages = process.argv.includes('--images');
+  const selection: { markets: Selection[] } = JSON.parse(await readFile(join(here, 'selection.json'), 'utf8'));
+  const cache = await readCache();
+  if (cache.length === 0) throw new Error('No cache: run `npm run markets:fetch` first');
   const CUBRA_CATEGORIES = await cubraCategories();
+
+  const byId = new Map<string, { m: any; e: any }>();
+  for (const page of cache) for (const e of page.events) for (const m of e.markets ?? []) if (!byId.has(m.id)) byId.set(m.id, { m, e });
+  const fetchedAt = cache.map((c) => c.fetchedAt).sort()[0];
 
   const now = Math.floor(Date.now() / 1000);
   const out: CuratedMarket[] = [];
   const problems: string[] = [];
-  const seen = new Set<number>();
-  const fetchedAts: string[] = [];
-  for (const s of sel.markets) {
-    const id = Number(s.id);
-    if (seen.has(id)) {
-      problems.push(`${id}: listed twice`);
+  const seen = new Set<string>();
+  for (const s of selection.markets) {
+    if (seen.has(s.id)) {
+      problems.push(`${s.id}: listed twice`);
       continue;
     }
-    seen.add(id);
-    const cm = await readCachedMarket(cfg, id);
-    if (!cm) {
-      problems.push(`${id}: not in the ${sel.api} cache (run \`npm run markets:fetch -- --api ${sel.api}\`)`);
+    seen.add(s.id);
+    const hit = byId.get(s.id);
+    if (!hit) {
+      problems.push(`${s.id}: not in the cache`);
       continue;
     }
-    const m = cm.body.data;
-    const cc = await readCachedCategory(cfg, m.categorySlug);
-    if (!cc) {
-      problems.push(`${id}: its event ${m.categorySlug} is not in the cache (rerun markets:fetch)`);
-      continue;
-    }
-    const c = cc.body.data;
-    fetchedAts.push(cm.fetchedAt, cc.fetchedAt);
+    const { m, e } = hit;
     const closeTime = Math.floor(Date.parse(s.close) / 1000);
-    const end = c.endsAt ? Math.floor(Date.parse(c.endsAt) / 1000) : NaN;
-    const start = c.startsAt ? Math.floor(Date.parse(c.startsAt) / 1000) : NaN;
-    const closeIso = Number.isFinite(closeTime) ? iso(closeTime) : '';
-    if (!isYesNo(m)) problems.push(`${id}: not a Yes/No market (${m.outcomes.map((o) => o.name).join('/')})`);
-    else if (!isLive(m)) problems.push(`${id}: not live on Predict.fun (status ${m.status}, trading ${m.tradingStatus})`);
-    else if (c.status === 'RESOLVED' || c.status === 'REMOVED' || isRecurring(c)) problems.push(`${id}: event ${c.slug} is ${isRecurring(c) ? 'a recurring round' : c.status}`);
-    else if (looksLikeTestData(c, cfg.env)) problems.push(`${id}: event ${c.slug} looks like test data`);
-    else if (!Number.isFinite(closeTime)) problems.push(`${id}: close "${s.close}" is not a date`);
-    else if (!(closeTime > now)) problems.push(`${id}: Cubra close ${closeIso} is in the past`);
-    else if (!Number.isFinite(end)) problems.push(`${id}: event ${c.slug} has no end date`);
-    else if (closeTime > end) problems.push(`${id}: Cubra close ${closeIso} is after the event's end ${c.endsAt}`);
-    else if (Number.isFinite(start) && start > Date.parse(cc.fetchedAt) / 1000 && closeTime > start)
-      problems.push(`${id}: Cubra close ${closeIso} is after the event's scheduled start ${c.startsAt}`);
-    else if (closeIso < WINDOW.min || closeIso > WINDOW.max) problems.push(`${id}: close ${closeIso} is outside the demo window`);
-    else if (!CUBRA_CATEGORIES.includes(s.category)) problems.push(`${id}: category "${s.category}" is not one of ${CUBRA_CATEGORIES.join(', ')}`);
-    else if (/\u2014/.test(s.question) || /^REWRITE:/.test(s.question)) problems.push(`${id}: question needs rewording (em dash or REWRITE: prefix)`);
-    else if (!s.decidedBy || s.decidedBy === 'TODO') problems.push(`${id}: decidedBy is missing`);
+    const end = Math.floor(Date.parse(m.endDate) / 1000);
+    if (!isYesNo(m)) problems.push(`${s.id}: not a Yes/No market`);
+    else if (m.closed || !m.active) problems.push(`${s.id}: closed on Polymarket`);
+    else if (!Number.isFinite(closeTime)) problems.push(`${s.id}: close "${s.close}" is not a date`);
+    else if (!(closeTime > now)) problems.push(`${s.id}: Cubra close ${s.close} is in the past`);
+    else if (closeTime > end) problems.push(`${s.id}: Cubra close ${s.close} is after Polymarket's end ${m.endDate}`);
+    else if (m.endDate < WINDOW.min || m.endDate > WINDOW.max) problems.push(`${s.id}: outside the demo window`);
+    else if (!CUBRA_CATEGORIES.includes(s.category)) problems.push(`${s.id}: category "${s.category}" is not one of ${CUBRA_CATEGORIES.join(', ')}`);
+    else if (s.question.includes('\u2014')) problems.push(`${s.id}: question has an em dash`);
+    else if (!s.decidedBy || s.decidedBy === 'TODO') problems.push(`${s.id}: decidedBy is missing`);
     else {
-      const sourceUrl = marketLink(cfg, m);
+      const sourceUrl = marketUrl(e, m);
+      const imageSource: string | undefined = m.image || e.image || undefined;
+      let imageFile: string | undefined;
+      if (withImages && imageSource) imageFile = await downloadImage(s.id, imageSource);
+      else if (imageSource)
+        for (const ext of ['jpg', 'png', 'webp']) if (await exists(join(IMAGES_DIR, `${s.id}.${ext}`))) imageFile = `markets/images/${s.id}.${ext}`;
       out.push({
-        source: 'predict.fun',
-        api: sel.api,
-        predictId: id,
-        eventSlug: c.slug,
+        source: 'polymarket',
+        polymarketId: s.id,
+        eventSlug: e.slug,
         question: s.question,
         category: s.category,
         closeTime,
-        closeTimeIso: closeIso,
+        closeTimeIso: iso(closeTime),
         decidedBy: s.decidedBy,
         ...(s.risk ? { risk: s.risk } : {}),
         sourceUrl,
-        sourceApi: marketApiUrl(cfg, id),
-        ...(c.startsAt ? { sourceStartDate: c.startsAt } : {}),
-        sourceEndDate: c.endsAt!,
+        sourceApi: marketApiUrl(s.id),
+        sourceEndDate: m.endDate,
         sourceRef: `${s.decidedBy}. Source: ${sourceUrl}`,
+        ...(imageSource ? { imageSource } : {}),
+        ...(imageFile ? { imageFile } : {}),
       });
     }
   }
-  out.sort((a, b) => a.closeTime - b.closeTime || a.category.localeCompare(b.category) || a.predictId - b.predictId);
-  const fetchedAt = fetchedAts.sort()[0] ?? new Date().toISOString();
+  out.sort((a, b) => a.closeTime - b.closeTime || a.category.localeCompare(b.category) || a.polymarketId.localeCompare(b.polymarketId));
 
-  // What the API had to choose from (from the discovery cache, when present).
-  const pages = await readDiscovery(cfg);
-  const pool = pages.length ? candidates(pages, WINDOW.min, WINDOW.max, cfg.env) : [];
-  const real = pool.filter((c) => !c.test);
-  const poolLine = pages.length
-    ? `The ${sel.api} API listed ${pages.reduce((n, p) => n + p.body.data.length, 0)} open events on ${pages[0].fetchedAt.slice(0, 10)}; ${real.length} live Yes/No market(s) in ${new Set(real.map((c) => c.category.slug)).size} event(s) end in the window (${WINDOW.min.slice(0, 10)} to ${WINDOW.max.slice(0, 10)}), plus ${pool.length - real.length} that look like test data.`
-    : '';
-
-  const apiName = sel.api === 'mainnet' ? 'mainnet API (`api.predict.fun`)' : 'testnet API (`api-testnet.predict.fun`)';
   const doc = {
-    about: `Imported markets for Cubra. Questions and dates mirror public Predict.fun markets from its ${sel.api} API; betting happens in Cubra's own sealed pools and the Cubra oracle posts Predict.fun's final result. Cubra is not affiliated with Predict.fun. Generated by \`npm run markets:curate\` from selection.json; do not edit by hand.`,
-    source: 'predict.fun',
-    api: sel.api,
+    about:
+      "Imported markets for Cubra. Questions and dates mirror public Polymarket markets (read from its public Gamma API, no key); betting happens in Cubra's own sealed pools and the Cubra oracle posts Polymarket's final result. Cubra is not affiliated with Polymarket. Generated by `npm run markets:curate` from selection.json; do not edit by hand.",
+    source: 'polymarket',
+    api: 'https://gamma-api.polymarket.com',
     generatedAt: new Date().toISOString(),
     sourceFetchedAt: fetchedAt,
     markets: out,
@@ -149,43 +178,33 @@ async function main() {
   const months = new Map<string, number>();
   for (const m of out) months.set(m.closeTimeIso.slice(0, 7), (months.get(m.closeTimeIso.slice(0, 7)) ?? 0) + 1);
   const fmt = (t: string) => t.replace('T', ' ').replace(':00Z', ' UTC');
-  const testnetNote = [
-    '> **Read this first: the list comes from the Predict.fun testnet and is not the demo list.** The testnet answers without a key, but it is not',
-    '> a copy of the live site: it mostly carries short sports fixtures, recurring up/down rounds and QA fixtures, and many of its general',
-    '> events still show as open after their end date. ' + (poolLine ? poolLine + ' ' : '') + 'So this list is far short of the 20 to 30 markets',
-    '> across niches we want. The generator is ready for the mainnet key: `PREDICT_API_KEY=... npm run markets:fetch`, then',
-    '> `npm run markets:candidates -- --draft`, pick and reword into `selection.json` with `"api": "mainnet"`, and `npm run markets:curate`.',
-    '',
-  ];
   const md = [
     '# Imported markets for review',
     '',
-    `${out.length} Yes/No market(s) mirrored from public Predict.fun markets, read from its **${apiName}** on ${fetchedAt.slice(0, 10)}. Generated by \`npm run markets:curate\` from \`selection.json\`; edit that file and rerun to change the list.`,
+    `${out.length} Yes/No markets mirrored from public Polymarket markets, read from Polymarket's **public Gamma API (\`gamma-api.polymarket.com\`, no API key)** on ${fetchedAt.slice(0, 10)}. Generated by \`npm run markets:curate\` from \`selection.json\`; edit that file and rerun to change the list.`,
     '',
-    ...(sel.api === 'testnet' ? testnetNote : poolLine ? [poolLine, ''] : []),
-    ...(out.length ? [`By category: ${[...cats].map(([c, n]) => `${c} ${n}`).join(' · ')}. Betting closes: ${[...months].map(([mo, n]) => `${mo} ${n}`).join(' · ')}.`, ''] : []),
-    "**How close times are set.** Cubra pools are pari-mutuel and sealed: betting after the answer is known would be free money. So betting closes *before* the moment that decides the outcome (kick-off, the ceremony, the data release), often well before Predict.fun's own end date. Markets marked ⚠ can be decided on any day (a price touch, an announcement); they close early to keep that window short, and are the ones to drop if you want zero exposure.",
+    '**Data source: Polymarket. Cubra is not affiliated with Polymarket.** Markets themselves run on Cubra\'s own contracts; the importer only reads questions, categories, close times and resolution info.',
     '',
-    '| # | Question | Category | Betting closes | Decided by | Note | Predict.fun |',
+    `By category: ${[...cats].map(([c, n]) => `${c} ${n}`).join(' · ')}. Betting closes: ${[...months].map(([mo, n]) => `${mo} ${n}`).join(' · ')}.`,
+    '',
+    "**How close times are set.** Cubra pools are pari-mutuel and sealed: betting after the answer is known would be free money. So betting closes *before* the moment that decides the outcome (the data release, the meeting, the check time), often days before Polymarket's own end date. Markets marked ⚠ can be decided on any day (a price touch, an announcement, a law signed); they close early to keep that window short, and are the ones to drop if you want zero exposure.",
+    '',
+    '| # | Question | Category | Betting closes | Decided by | Note | Source |',
     '|---|---|---|---|---|---|---|',
     ...out.map(
       (m, i) =>
-        `| ${i + 1} | ${m.question.replace(/\|/g, '\\|')} | ${m.category} | ${fmt(m.closeTimeIso)} | ${m.decidedBy.replace(/\|/g, '\\|')} | ${m.risk ? `⚠ ${m.risk}` : ''} | [${m.predictId}](${m.sourceUrl}) |`,
+        `| ${i + 1} | ${m.question.replace(/\|/g, '\\|')} | ${m.category} | ${fmt(m.closeTimeIso)} | ${m.decidedBy.replace(/\|/g, '\\|')} | ${m.risk ? `⚠ ${m.risk}` : ''} | [${m.polymarketId}](${m.sourceUrl}) |`,
     ),
     '',
-    sel.api === 'testnet'
-      ? 'Links point at the market in the testnet API (anyone can open it without a key; it shows the result once resolved). Testnet has no public market page that we know of.'
-      : 'Links use the public market page format `https://predict.fun/market/<event slug>` (set `PREDICT_WEB_MARKET_URL` to change it). That format could not be checked from the build workspace: open one before going live.',
+    'Each market\'s result can be read without a key at `https://gamma-api.polymarket.com/markets/<id>` (`closed`, `outcomePrices`, `umaResolutionStatus`).',
     '',
-    'Cubra is not affiliated with Predict.fun. We keep only the question (in our own wording), dates, ids and a link: no logos, descriptions, images or prices.',
+    'Cubra is not affiliated with Polymarket. We keep only the question (in our own wording), dates, ids, a link and an image URL (`imageSource`, never loaded by the app): no descriptions or prices.',
     '',
   ].join('\n');
   await writeFile(join(here, 'curated.md'), md);
 
-  console.log(`${out.length} market(s) from the ${sel.api} API written to curated.json and curated.md`);
+  console.log(`${out.length} markets written to curated.json and curated.md`);
   for (const [c, n] of cats) console.log(`  ${c}: ${n}`);
-  if (poolLine) console.log(poolLine);
-  if (out.length < 20) console.log(`Note: ${out.length} is short of the 20-30 target${sel.api === 'testnet' ? ' (testnet data; use the mainnet key)' : ''}.`);
   if (problems.length) {
     console.log(`${problems.length} left out:`);
     for (const p of problems) console.log(`  ${p}`);
@@ -193,6 +212,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(`markets:curate: ${(e as Error).message}`);
+  console.error(e);
   process.exit(1);
 });

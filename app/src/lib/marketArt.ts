@@ -1,0 +1,43 @@
+import { categoryIcon } from '../components/icons';
+import type { Market } from '../data/types';
+
+/**
+ * Only an image shipped with the app (app/public/markets/<file>) is ever shown: never a third-party URL, because loading
+ * an image from a market source's CDN would tell that host which markets each user looks at. Imported markets get no
+ * image of their source's: Polymarket's artwork is not ours to ship (CRITIQUE-02 B1). Cards use Cubra's category art.
+ */
+const LOCAL_LOGO = /^\/markets\/[a-z0-9][a-z0-9._-]*\.(png|webp|svg|jpe?g|avif)$/i;
+
+export function marketLogoSrc(image: string | undefined): string | undefined {
+  return image && LOCAL_LOGO.test(image) ? `${import.meta.env.BASE_URL}${image.slice(1)}` : undefined;
+}
+
+export type ArtFields = Pick<Market, 'category' | 'image'> & Partial<Pick<Market, 'id'>>;
+
+/** A small stable hash of the market id, so neighbouring cards of one category get different variants. */
+function variant(id: bigint | undefined): number {
+  let h = 2166136261;
+  for (const c of String(id ?? 0n)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0) % 3;
+}
+
+/** A card header: the market's own local image (a licensed one, if ever added), else original category art. */
+export function marketArtSrc(m: ArtFields, v?: number): string {
+  return marketLogoSrc(m.image) ?? `${import.meta.env.BASE_URL}markets/art-${categoryIcon(m.category)}-${v ?? variant(m.id)}.svg`;
+}
+
+/**
+ * Art variants for a list in display order: cards of one category cycle through the three compositions, so nearby
+ * cards never share one (CRITIQUE-02 S5).
+ */
+export function artVariants(list: readonly ArtFields[]): Map<string, number> {
+  const seen = new Map<string, number>();
+  const out = new Map<string, number>();
+  for (const m of list) {
+    const k = categoryIcon(m.category);
+    const n = seen.get(k) ?? 0;
+    seen.set(k, n + 1);
+    out.set(String(m.id), n % 3);
+  }
+  return out;
+}

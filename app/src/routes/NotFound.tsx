@@ -7,7 +7,7 @@ export default function NotFoundPage() {
       <Empty
         title="This page doesn’t exist"
         action={
-          <Link className="btn btn-ghost" to="/">
+          <Link className="btn btn-ghost" to="/markets">
             Browse markets
           </Link>
         }

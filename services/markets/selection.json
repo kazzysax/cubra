@@ -1,35 +1,97 @@
 {
-  "about": "Hand-picked imported markets for Cubra, from Predict.fun. `api` says which Predict.fun API the ids belong to (ids differ between testnet and mainnet). `npm run markets:fetch` caches each market and its event; `npm run markets:curate` checks them and writes curated.json and curated.md. Cubra closes betting BEFORE the moment that decides the outcome (pools are pari-mutuel: betting after the answer is known would be free money), so `close` is usually earlier than Predict.fun's own end date. Reviewed Dec 23, 2026 against the testnet API, which had only two real events (A-League matches) with live Yes/No markets in the demo window (see curated.md). Replace with a mainnet selection once the API key is in. Edit this file, not curated.json.",
-  "api": "testnet",
-  "reviewed": "2026-12-23",
+  "about": "Hand-picked imported markets for Cubra (reviewed Dec 25, 2026 from Polymarket's public Gamma API, no key needed). `npm run markets:curate` checks each id against the local cache and writes curated.json and curated.md. Cubra closes betting BEFORE the moment that decides the outcome (pools are pari-mutuel: betting after the answer is known would be free money), so `close` is usually earlier than Polymarket's own end date. Edit this file, not curated.json.",
+  "reviewed": "2026-12-25",
   "markets": [
     {
-      "id": 5309770,
-      "category": "Sports",
-      "question": "Will Adelaide United beat Central Coast Mariners in their A-League match on Dec 27?",
-      "close": "2026-12-27T08:00:00Z",
-      "decidedBy": "Official result of the A-League match kicking off Dec 27, 09:00 UTC (No if it is cancelled or not played by the end of Dec 29 ET)"
+      "id": "7580708",
+      "category": "Crypto",
+      "question": "Will Bitcoin trade at or above $52,500 at any point in December 2026?",
+      "close": "2026-12-27T12:00:00Z",
+      "decidedBy": "Any Binance BTC/USDT one-minute high at or above $52,500 through Dec 31 (ET)",
+      "risk": "Can be decided on any day before the end date; closes early to limit betting after the fact"
     },
     {
-      "id": 5328818,
-      "category": "Sports",
-      "question": "Will Sydney FC beat Macarthur FC in their A-League match on Dec 28?",
-      "close": "2026-12-28T07:00:00Z",
-      "decidedBy": "Official result of the A-League match kicking off Dec 28, 08:00 UTC (No if it is cancelled or not played by the end of Dec 30 ET)"
+      "id": "7488576",
+      "category": "Politics",
+      "question": "Will the US avoid striking Iran from now through January 31, 2027?",
+      "close": "2026-12-27T12:00:00Z",
+      "decidedBy": "No US air strike or surface-to-surface missile strike that hits Iran through Jan 31, 2027 (Iran time)",
+      "risk": "Can be decided on any day before the end date; closes early to limit betting after the fact"
     },
     {
-      "id": 5328822,
-      "category": "Sports",
-      "question": "Will Sydney FC and Macarthur FC draw on Dec 28?",
-      "close": "2026-12-28T07:00:00Z",
-      "decidedBy": "Official result of the A-League match kicking off Dec 28, 08:00 UTC (Yes if it is cancelled or not played by the end of Dec 30 ET)"
+      "id": "1426259",
+      "category": "Politics",
+      "question": "Will the Chip Security Act (export-control chip location checks) become law in 2026?",
+      "close": "2026-12-27T12:00:00Z",
+      "decidedBy": "Congress.gov: passed by both chambers and signed by Dec 31, 2026 (ET)",
+      "risk": "Can be decided on any day before the end date; closes early to limit betting after the fact"
     },
     {
-      "id": 5328825,
+      "id": "1919741",
       "category": "Sports",
-      "question": "Will Macarthur FC beat Sydney FC in their A-League match on Dec 28?",
-      "close": "2026-12-28T07:00:00Z",
-      "decidedBy": "Official result of the A-League match kicking off Dec 28, 08:00 UTC (No if it is cancelled or not played by the end of Dec 30 ET)"
+      "question": "Will the Georgia Bulldogs win the 2026-27 College Football Playoff national championship?",
+      "close": "2026-12-30T12:00:00Z",
+      "decidedBy": "The NCAA's declared 2026-27 CFP national champion",
+      "risk": "Playoff rounds are played before the final; closes before the next round to keep betting after the fact out"
+    },
+    {
+      "id": "1447975",
+      "category": "Sports",
+      "question": "Will the Chicago Bears win the NFC North in the 2026 NFL season?",
+      "close": "2026-12-27T12:00:00Z",
+      "decidedBy": "Official NFL NFC North division champion after the regular season ends (week 18, Jan 2027)"
+    },
+    {
+      "id": "3215012",
+      "category": "Economy",
+      "question": "Will the Fed leave interest rates unchanged at its January 2027 meeting?",
+      "close": "2027-01-27T12:00:00Z",
+      "decidedBy": "The Federal Reserve's FOMC decision on the target range after the January 2027 meeting"
+    },
+    {
+      "id": "1132795",
+      "category": "Economy",
+      "question": "Will China's 2026 annual CPI inflation come in between 0.6% and 1.0%?",
+      "close": "2027-01-08T12:00:00Z",
+      "decidedBy": "China National Bureau of Statistics December 2026 CPI report (12-month change)"
+    },
+    {
+      "id": "7371819",
+      "category": "Culture",
+      "question": "Will The Hunger Games: Sunrise on the Reaping reach $300M to $320M in US box office by Dec 31, 2026?",
+      "close": "2026-12-27T12:00:00Z",
+      "decidedBy": "Cumulative domestic gross through Dec 31, 2026 on The Numbers",
+      "risk": "Can be decided on any day before the end date; closes early to limit betting after the fact"
+    },
+    {
+      "id": "716942",
+      "category": "Science",
+      "question": "Will the US record at least 10,000 measles cases in 2026?",
+      "close": "2026-12-27T12:00:00Z",
+      "decidedBy": "The CDC measles case counter for 2026 (cases confirmed through Dec 31 ET)",
+      "risk": "Can be decided on any day before the end date; closes early to limit betting after the fact"
+    },
+    {
+      "id": "7278007",
+      "category": "Tech",
+      "question": "Will the average Ornn H100 GPU rental price in January 2027 be above $2.70?",
+      "close": "2026-12-30T12:00:00Z",
+      "decidedBy": "Mean of Ornn's finalized daily OCPI-H100 index values dated January 2027"
+    },
+    {
+      "id": "2431412",
+      "category": "Tech",
+      "question": "Will Google have the top AI model on the LMArena text leaderboard on Dec 31, 2026?",
+      "close": "2026-12-30T12:00:00Z",
+      "decidedBy": "LMArena text leaderboard (style control off), top rank checked Dec 31, 2026, 12:00 ET"
+    },
+    {
+      "id": "1058988",
+      "category": "Weather",
+      "question": "Will a Category 4 hurricane make landfall in the US before 2027?",
+      "close": "2026-12-27T12:00:00Z",
+      "decidedBy": "Official National Hurricane Center advisories: a Category 4 landfall in the contiguous US by Dec 31, 2026 (ET)",
+      "risk": "Can be decided on any day before the end date; closes early to limit betting after the fact"
     }
   ]
 }

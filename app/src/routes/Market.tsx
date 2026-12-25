@@ -131,9 +131,9 @@ export default function MarketPage() {
   return (
     <div className="wrap">
       <nav className="crumbs only-d" aria-label="Breadcrumb">
-        <Link to="/">Markets</Link>
+        <Link to="/markets">Markets</Link>
         <Icon name="right" />
-        <Link to={`/?cat=${encodeURIComponent(m.category)}${m.kind === MarketKind.Community ? '&tab=community' : ''}`}>{m.category}</Link>
+        <Link to={`/markets?cat=${encodeURIComponent(m.category)}${m.kind === MarketKind.Community ? '&tab=community' : ''}`}>{m.category}</Link>
       </nav>
       <div className="mp">
         <div className="mp-main">
@@ -196,7 +196,7 @@ function NotFound() {
       <Empty
         title="This market doesn’t exist"
         action={
-          <Link className="btn btn-ghost" to="/">
+          <Link className="btn btn-ghost" to="/markets">
             Browse markets
           </Link>
         }
@@ -337,7 +337,7 @@ function splitResolution(raw: string): { text?: string; url?: string } {
   return { text: s };
 }
 
-/** The site's plain name, lowercase: "https://api-testnet.predict.fun/v1/…" shows as predict.fun (the full URL is the title). */
+/** The site's plain name, lowercase: "https://polymarket.com/event/…" shows as polymarket.com (the full URL is the title). */
 const hostOf = (url: string) => {
   try {
     const h = new URL(url).hostname.toLowerCase();
@@ -389,6 +389,7 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
               Source market<span className="steel"> · {hostOf(r.url)}</span>
               <Icon name="ext" className="inl" />
             </a>
+            {hostOf(r.url) === 'polymarket.com' && <span className="steel"> Data from Polymarket. Not affiliated.</span>}
           </p>
         )}
       </div>

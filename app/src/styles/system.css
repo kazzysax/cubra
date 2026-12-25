@@ -479,3 +479,4 @@ details.acc .body p+p{margin-top:8px}
   .dots{animation:none;background:none;-webkit-text-fill-color:var(--ice)}
   .mcard:hover{transform:none}
 }
+.site-loading{min-height:100vh;background:var(--night)}

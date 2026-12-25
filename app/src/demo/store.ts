@@ -22,6 +22,7 @@ import type {
 import { ALREADY_PAID, MarketKind, MarketState } from '../data/types';
 import { PHASE2, PROFILE_LOCKED } from '../config/phase';
 import { profileState } from '../profile/store';
+import { CURATED } from './curated';
 
 export const DEMO_ACCOUNT: Address = getAddress('0x5ea1ed0000000000000000000000000000c0b4a7');
 export const DEMO_ORACLE: Address = getAddress('0x0ac1e00000000000000000000000000000000097');
@@ -114,7 +115,7 @@ function clearOf(s: State, h: Hex): Clear {
 function seed(): State {
   const now = Math.floor(Date.now() / 1000);
   const s: State = {
-    version: 7,
+    version: 8,
     seq: 0,
     markets: [],
     kms: {},
@@ -152,15 +153,18 @@ function seed(): State {
     game: now - 3 * DAY,
     chess: now - 6 * DAY,
   };
+  // Imported markets: the curated Polymarket markets (src/demo/curated.ts, from services/markets/curated.json), open,
+  // with their own close times while those are still ahead; past ones move a few days out so the demo stays usable.
+  const curatedSeed = (c: (typeof CURATED)[number], k: number): Seed => [
+    MarketKind.Imported,
+    MarketState.Open,
+    c.question,
+    c.category,
+    c.sourceRef,
+    c.closeTime > now + 6 * H ? c.closeTime : now + (k + 2) * DAY + 5 * H,
+  ];
   const seeds: Seed[] = [
-    [MarketKind.Imported, MarketState.Open, `Will BNB close above $900 on ${d(t.bnb)}?`, 'Crypto', `BNB/USDT daily close on a major exchange, ${d(t.bnb)} (UTC)`, t.bnb],
-    [MarketKind.Imported, MarketState.Open, 'Will the Fed cut rates at its next meeting?', 'Economy', 'The FOMC statement published after the meeting', t.fed],
-    [MarketKind.Imported, MarketState.Open, `Will Arsenal top the Premier League table on ${d(t.ars)}?`, 'Sports', `Official league table at 00:00 UTC, ${d(t.ars)}`, t.ars],
-    [MarketKind.Imported, MarketState.Open, `Will Starship reach orbit before ${d(t.ship)}?`, 'Science', 'Launch provider’s mission update', t.ship],
-    [MarketKind.Imported, MarketState.Open, 'Will a film gross over $1bn worldwide this season?', 'Culture', `Box office tracker totals on ${d(t.film)}`, t.film],
-    [MarketKind.Imported, MarketState.Open, 'Will next month be the warmest on record for that month?', 'Weather', 'Monthly global temperature report', t.warm],
-    [MarketKind.Imported, MarketState.Open, `Will BTC trade above $120,000 before ${d(t.btc)}?`, 'Crypto', 'Spot price on a major exchange, any time before close (UTC)', t.btc],
-    [MarketKind.Imported, MarketState.Open, `Will the next G20 summit date be announced by ${d(t.g20)}?`, 'Politics', 'Official G20 presidency announcement', t.g20],
+    ...CURATED.slice(0, 8).map(curatedSeed),
     [MarketKind.Imported, MarketState.AwaitingOutcome, `Will ETH close above $4,000 on ${d(t.eth)}?`, 'Crypto', `ETH/USDT daily close on a major exchange, ${d(t.eth)} (UTC)`, t.eth],
     [MarketKind.Imported, MarketState.Settling, 'Will the latest jobs report beat expectations?', 'Economy', 'Official release vs consensus estimate', t.jobs, { outcome: true, settleDone: 41, settleTotal: 64 }],
     [MarketKind.Imported, MarketState.Settled, `Will the Lakers beat the Celtics on ${d(t.game)}?`, 'Sports', 'Final score, official league site', t.game, { outcome: true, settleDone: 64, settleTotal: 64 }],
@@ -175,9 +179,9 @@ function seed(): State {
     // Settlement stalled after the outcome and the settlement timeout passed: cancelled, exact refunds.
     [MarketKind.Imported, MarketState.Voided, 'Will the comet be visible to the naked eye this month?', 'Science', 'Observatory bulletin at month end', now - 45 * DAY, { createdAt: now - 60 * DAY, outcome: true, settleDone: 27, settleTotal: 64 }],
   ];
-  // Imported markets mirror public Predict.fun markets. These demo ones are illustrative, so their source link goes
-  // to predict.fun itself rather than to a market page that may not exist.
-  const PREDICT = 'https://predict.fun';
+  // Imported markets mirror public Polymarket markets. The sample ones (past states) are illustrative, so their source
+  // link goes to polymarket.com itself rather than to a market page that does not exist.
+  const POLYMARKET = 'https://polymarket.com';
   seeds.forEach(([kind, state, question, category, resolution, closeTime, extra], i) => {
     s.markets.push({
       id: BigInt(i),
@@ -185,7 +189,7 @@ function seed(): State {
       state,
       question,
       category,
-      resolution: kind === MarketKind.Imported ? `${resolution}. Source: ${PREDICT}` : resolution,
+      resolution: kind === MarketKind.Imported && !/Source:\s*https?:/i.test(resolution) ? `${resolution}. Source: ${POLYMARKET}` : resolution,
       creator: kind === MarketKind.Imported ? DEMO_ORACLE : creatorA,
       createdAt: Math.min(now - 9 * DAY, closeTime - DAY),
       closeTime,
@@ -245,7 +249,7 @@ function load(): State {
     const raw = sessionStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw, (_k, v) => (typeof v === 'string' && /^__big:/.test(v) ? BigInt(v.slice(6)) : v)) as State;
-      if (parsed.version === 7) return parsed;
+      if (parsed.version === 8) return parsed;
     }
   } catch {
     /* fresh seed */

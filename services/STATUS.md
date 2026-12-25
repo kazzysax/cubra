@@ -9,7 +9,7 @@
 > Before that (11:40): **Phase 2 services built**: relayer, profile keys, keeper round closing, verify:acl rounds.
 > Earlier: **wired to the H-02 contracts** (exports of Dec 23 07:50): the minimum
 > rule is sealed, nothing is ever public, every market is resolved and settled, and unmet markets refund through
-> the claims. Imported markets now come from **Predict.fun** (today 4 from its testnet, see "Imported markets").
+> the claims. Imported markets come from **Polymarket's public Gamma API** again (Dec 25; Predict.fun was the source Dec 23 to 25), 12 markets, see "Imported markets".
 > Checked on the local node against those exports: typecheck, check:abi, e2e 116/116, verify:acl VERIFIED.
 > Testnet: config ready, nothing deployed or run there (no contracts on chain 97 yet, no keys).
 
@@ -41,7 +41,7 @@ Everything closed at once: `npm run dev:warp -- 2d && npm run dev:resolve -- --a
 bets need an outcome too; a community market past its creator's deadline is decided by the oracle with
 `resolveOverdue`). Full reference: [`README.md`](README.md).
 
-What the seeded chain looks like (Dec 23 list): markets #0–#3 imported (Predict.fun testnet, 4 A-League markets;
+What the seeded chain looks like (Dec 23 list, since replaced by the 12-market Polymarket list of Dec 25; markets #0–#3 were the 4 Predict.fun testnet A-League markets;
 #0 closes 20 min after start, #1–#3 23 hours later, as in real life), #4–#6 community (creator #8; close in
 2 h, 26 h, 3 days). #0–#4 have 6 demo bets each (3 per side, hidden except one public, so the minimum is met).
 The ids move with the length of the imported list: `npm run dev:warp -- --list` shows them. Bettors #2–#7: 1,000
@@ -138,13 +138,13 @@ What the e2e shows that the brief asked for:
 
 | Piece | Command | Checked (Dec 23, local node, H-02 contracts) |
 |---|---|---|
-| Local stack | `npm run dev:stack [-- --detach]` | Node, deploy (vault bound by the Ignition module's `bindMarkets`), 9 accounts funded, **4 imported (Predict.fun testnet list) + 3 community markets, 30 demo bets on #0–#4**, keeper, app 200 on 5173; `dev:stop` left the ports free, no lock or record. (Dec 22: two stacks on 8545 and 8547 side by side, `dev:stop --all` stopped both) |
+| Local stack | `npm run dev:stack [-- --detach]` | Node, deploy (vault bound by the Ignition module's `bindMarkets`), 9 accounts funded, **imported (list of the day; Dec 23 run: 4 from the Predict.fun testnet, now 12 from Polymarket) + 3 community markets, 30 demo bets on #0–#4**, keeper, app 200 on 5173; `dev:stop` left the ports free, no lock or record. (Dec 22: two stacks on 8545 and 8547 side by side, `dev:stop --all` stopped both) |
 | Demo drive | `dev:warp`, `dev:resolve` | 2-day warp closed 6 markets; `dev:resolve -- --all-closed yes` resolved #0–#3 (oracle) and #4–#5 (creator deadline passed: oracle `resolveOverdue`, #5 has no bets); within seconds the keeper settled all 6 and made 30 `claimFor` (6 per market with bets) |
 | E2E lifecycle | `npm run e2e` | **116/116 checks pass**: on a node of its own on 8547 (26 s, cold start included) and on the running dev:stack node with its keeper racing (14 s, state restored afterwards). See below |
 | ACL check | `npm run verify:acl` | **VERIFIED, 138 OK, 0 FAIL** across the 7 stack markets after the drive: 597 ACL grants by our contracts scanned (410 to our contracts, 151 to the account the transaction acted for, the rest "minimum met" bits each to the contract or the claiming account); **0 AllowedForDecryption events**; each settled market's minimum bit held by the contract and its claimers only. Negative tests: a claimer sharing the bit with another account → INFO (their choice); a claimer making it public → FAILED, exit 1 (with logs: 2 FAIL; without logs, through a proxy refusing `eth_getLogs`: still caught, 1 FAIL + 1 PARTIAL) |
 | Keeper | `npm run keeper`, `keeper:once` | Settlement of every resolved market, claimFor for every position of settled and voided markets, community finalize, timeout voids; no relayer or SDK any more; priorities and per-pass limits (e2e group "keeper budget"); views only (e2e group "no-logs keeper"; `keeper:once` through the no-logs proxy: 0 errors); same-key lock; stops within 5 s of a signal |
 | ABI drift | `npm run check:abi` | All 102 fragments in `lib/abi.ts` match `contracts/exports/abi` (exports of Dec 23 07:50; `minimumMetHandle`, `resolveOverdue` in, the minimum-check functions and events out) |
-| Importer | `markets:fetch`, `markets:candidates`, `markets:curate`, `markets:create` | Predict.fun testnet: 48 pages of `/v1/categories` (4,800 open events) + 4 `/v1/markets/{id}` + 2 `/v1/categories/{slug}`, cached; candidates lists 6 real live Yes/No markets in the window (+39 test fixtures); curate keeps the 4 picked; the stack created them and bet on them. Mainnet: refuses to start without `PREDICT_API_KEY`; with a wrong key, a clear 401 |
+| Importer | `markets:fetch`, `markets:candidates`, `markets:curate`, `markets:create` | Polymarket Gamma API (no key), Dec 25: 20 cached `/events` pages, candidates lists the open Yes/No markets in the window by category; curate keeps the 12 picked (all 8 categories) and downloads their images to `markets/images/` |
 | Typecheck | `npm run typecheck` | clean |
 
 What the e2e proves, in short: deposits through one `confidentialTransferAndCall`; hidden and public bets; a bet
@@ -231,25 +231,19 @@ never deployed to or rolled back without `--reuse`. If 8545 is taken, `npm run d
 same `--port` on dev:warp, dev:resolve, dev:stop, e2e, verify:acl, keeper) runs everything on another port;
 deploys go there through `CUBRA_LOCAL_RPC_URL`.
 
-## Imported markets (Predict.fun)
+## Imported markets (Polymarket)
 
-Source: Predict.fun's REST API (`markets/predict.ts`). Mainnet needs an API key (`PREDICT_API_KEY`, environment
-only, sent as `x-api-key`, never written anywhere); testnet needs none. Without a key the importer uses testnet.
+Source: Polymarket's public Gamma API (`markets/fetch.ts`), no API key. Changed back from Predict.fun on Dec 25
+by the founder's decision (Predict.fun was the source between Dec 23 and Dec 25; its importer, `predict.ts`, was
+removed). Markets run on Cubra's own contracts; the importer reads only questions, categories, close times and
+resolution info. Cubra is not affiliated with Polymarket.
 
-**The testnet is not usable for the demo list.** On Dec 23 it listed 4,800 open events, but they are mostly short
-sports fixtures, recurring up/down rounds and QA fixtures, and many general events still show as open after
-their end date (stale). In the window (Dec 27 to Mar 1) it had 6 live Yes/No markets from real events, all
-A-League matches on Dec 27 and 28, plus 39 that are test data (a "Fed Chair (v2)" copy with placeholder
-candidates, QA fixtures). Today's `markets/curated.md` therefore has **4 markets, all Sports**, far short of the 20
-to 30 across niches. Note: #0 closes Dec 27 08:00 UTC in real time, so on BSC testnet it is useful only if we
-deploy before then; `markets:create` skips markets that close too soon.
-
-**Ready for the mainnet key:** `PREDICT_API_KEY=... npm run markets:fetch`, `npm run markets:candidates -- --draft`,
-reword and pick into `selection.json` with `"api": "mainnet"`, `markets:fetch` again, `markets:curate`. The public
-link format `https://predict.fun/market/<event slug>` could not be checked (predict.fun is not reachable from this
-workspace): open one link before going live, or set `PREDICT_WEB_MARKET_URL`. Each market also stores
-`sourceApi` (`/v1/markets/{id}`), where the result can be read (`status`, `resolution`, each outcome's `WON`/`LOST`):
-the natural input for an automatic resolver.
+**Today's list (Dec 25):** 12 Yes/No markets in `markets/curated.md`: Crypto 1, Politics 2, Sports 2, Economy 2,
+Culture 1, Science 1, Tech 2, Weather 1. Close times run from Dec 27 to Jan 27, all in the future and before
+the moment that decides each outcome; ⚠ marks the ones that can be decided on any day. Each market stores `sourceApi`
+(`https://gamma-api.polymarket.com/markets/<id>`, keyless), where the result can be read (`closed`, `outcomePrices`,
+`umaResolutionStatus`): the natural input for an automatic resolver. Images: `imageSource` (URL, data only) and
+`imageFile` (downloaded once to `markets/images/`); `image` is unset, and the app only loads `app/public/markets/`.
 
 ## Known gaps
 
@@ -270,8 +264,7 @@ the natural input for an automatic resolver.
   2 per pass locally, 1 on testnet. Unresolved, they void by themselves 30 days after close; nobody is owed
   anything either way.
 - **"Any moment" imported markets** (⚠ in `markets/curated.md`) can be bet after the fact while betting is still
-  open. Mitigation is a contract or policy decision. (Today's 4 testnet markets are scheduled matches, none ⚠.)
-- **Imported list is a placeholder** until the Predict.fun mainnet key is in (see "Imported markets").
+  open. Mitigation is a contract or policy decision. (Several of today's 12 are ⚠.)
 - **Same-key lock per port:** a keeper reaching the same local chain through a different URL (a proxy on another
   port) isn't stopped by the lock; it then only risks nonce errors, retried next pass.
 - **Phase 2, local mock caveat:** on the cleartext stack an encrypted input's proof carries its plaintext. That

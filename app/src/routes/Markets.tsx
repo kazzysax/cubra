@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import eclipse from '../assets/cubra-mark-glow-transparent.svg';
-import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
 import { categoryIcon } from '../components/icons';
 import { MarketCard, MarketCardSkeleton } from '../components/MarketCard';
@@ -11,6 +10,8 @@ import { phaseOf, useMarkets, useMine, usePositions } from '../data/hooks';
 import { MarketKind, type Market } from '../data/types';
 import { CATEGORIES } from '../lib/categories';
 import { useNow } from '../lib/time';
+import { useReveal } from '../lib/reveal';
+import { artVariants } from '../lib/marketArt';
 
 type Sort = 'soon' | 'new' | 'late';
 
@@ -43,6 +44,7 @@ export function MarketsPage() {
   const markets = useMarkets();
   const mine = useMine();
   const search = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const mineSet = useMemo(() => new Set((mine.data ?? []).map(String)), [mine.data]);
   // "Claim" on a card: your settled or cancelled markets with a position not yet claimed (public flags only).
   const done = (markets.data ?? []).filter((m) => mineSet.has(String(m.id)) && ['settled', 'voided'].includes(phaseOf(m, now)));
@@ -86,19 +88,18 @@ export function MarketsPage() {
       return la ? a.closeTime - b.closeTime : b.closeTime - a.closeTime;
     });
 
+  const variants = artVariants(list);
+  // Cards reveal on first load only; after a tab, category or search change they are simply shown (CRITIQUE-02 m4).
+  useReveal(gridRef, [markets.isLoading]);
   return (
     <>
-      <section className="hero" aria-labelledby="hero-h">
-        <Field pitch={0.5} light={[0.62, 5.5]} horizon={0.24} ice={false} />
-        <div className="wrap hero-in">
+      {/* CRITIQUE-02 M9: a slim header. The landing already made the pitch; markets start high on the page. */}
+      <section className="mhero" aria-labelledby="hero-h">
+        <div className="wrap mhero-in">
           <div>
-            <h1 id="hero-h" className="d-xl">
-              Predict in private.
+            <h1 id="hero-h" className="d-l">
+              Markets
             </h1>
-            <p>
-              Your stake, balance and payout are sealed with Zama FHE. Your side stays hidden unless you choose to show it. Pool sizes are never
-              revealed.
-            </p>
             <div className="facts">
               <span className="tag ice">
                 <span className="dot" aria-hidden="true" />
@@ -118,13 +119,13 @@ export function MarketsPage() {
               </Link>
             </div>
           </div>
-          <img className="ecl" src={eclipse} alt="" width={210} height={210} />
+          <img className="ecl" src={eclipse} alt="" width={120} height={120} />
         </div>
       </section>
 
       <section className="wrap" aria-labelledby="mk-h">
         <div className="controls">
-          <h2 id="mk-h">Markets</h2>
+          <h2 id="mk-h" className="sr">All markets</h2>
           <div className="srcseg" role="tablist" aria-label="Market source" onKeyDown={onTabKeys}>
             {(
               [
@@ -199,10 +200,10 @@ export function MarketsPage() {
         {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
         {markets.isError && <ErrorState error={markets.error} retry={() => void markets.refetch()} />}
 
-        <div className="grid" id="mk-grid" aria-busy={markets.isLoading}>
+        <div className="grid" id="mk-grid" ref={gridRef} aria-busy={markets.isLoading}>
           {markets.isLoading
             ? Array.from({ length: 8 }, (_, i) => <MarketCardSkeleton key={i} />)
-            : list.map((m) => <MarketCard key={String(m.id)} m={m} now={now} mine={mineSet.has(String(m.id))} claim={claimable.has(String(m.id))} />)}
+            : list.map((m) => <MarketCard key={String(m.id)} m={m} now={now} mine={mineSet.has(String(m.id))} claim={claimable.has(String(m.id))} art={variants.get(String(m.id))} />)}
         </div>
         {!markets.isLoading && markets.isSuccess && list.length === 0 && (
           <Empty

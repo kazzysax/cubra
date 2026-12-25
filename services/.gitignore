@@ -1,6 +1,7 @@
 node_modules/
-# Raw Predict.fun API responses (contain their descriptions and images): local cache only
+# Raw Polymarket Gamma API responses (contain their descriptions and image URLs): local cache only
 markets/.cache/
 # Local dev stack state (pids, logs, generated addresses)
 dev/.run/
 *.log
+markets/images/

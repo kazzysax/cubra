@@ -31,8 +31,8 @@ It runs, in order:
    `contracts/exports/deployments.31337.json` (the stack warns if not), which is what the app reads.
 3. **Money**: USDCMock minted, shielded to cUSDC through the SDK, and deposited into the vault with one
    `confidentialTransferAndCall` (accounts below).
-4. **Markets**: the curated imported markets (`markets/curated.json`, from Predict.fun; for now 4 from its
-   testnet, see [Market importer](#market-importer)): the earliest close moves to 20 min after start and the
+4. **Markets**: the curated imported markets (`markets/curated.json`, from Polymarket; 12 markets, see
+   [Market importer](#market-importer)): the earliest close moves to 20 min after start and the
    others keep their real spacing, compressed so the last closes within 14 days. Then 3 community markets, and
    30 private demo bets on the first four imported markets and the first community market (3 bettors per side,
    so the minimum is met; one public bet each). Community ids follow the imported ones (`dev:warp -- --list`).
@@ -261,44 +261,47 @@ key; the file path is checked) or `CUBRA_KEEPER_PRIVATE_KEY`. Keys are never log
 
 ## Market importer
 
-Imported markets mirror public [Predict.fun](https://dev.predict.fun) markets (BNB Chain). Cubra is not affiliated
-with Predict.fun.
+Imported markets mirror public [Polymarket](https://polymarket.com) markets, read from its public Gamma API
+(`https://gamma-api.polymarket.com`, **no API key**). Markets themselves run on Cubra's own contracts; the importer
+only reads questions, categories, close times and resolution info. Cubra is not affiliated with Polymarket.
+(It was Predict.fun between Dec 23 and Dec 25; that importer is gone.)
 
 ```bash
-npm run markets:fetch                     # Predict.fun API → markets/.cache/predict-<env>/ (raw responses, git-ignored)
-npm run markets:candidates [-- --draft]   # live Yes/No markets ending in the window, by category (from the cache)
-npm run markets:curate                    # markets/selection.json + cache → curated.json + curated.md
+npm run markets:fetch                     # Gamma API → markets/.cache/polymarket/ (raw responses, git-ignored)
+npm run markets:candidates [-- --cat X]   # open Yes/No markets ending in the window, by guessed category (from the cache)
+npm run markets:curate [-- --images]      # markets/selection.json + cache → curated.json + curated.md
 npm run markets:create                    # create them on the local node (admin #0); skips existing ones
 npm run markets:create -- --network bscTestnet --dry-run
 ```
 
-**Which API.** Mainnet (`https://api.predict.fun`) needs an API key in every request; testnet
-(`https://api-testnet.predict.fun`) needs none. The key is read from `PREDICT_API_KEY` in the environment only
-(never from a file in the repo) and sent only as the `x-api-key` header: it never goes into a URL, the cache or a
-log. Choose with `--api mainnet|testnet|<https origin>` or `PREDICT_API_URL`; the default is mainnet when a key is
-set, else testnet. Behind the sandbox proxy, add `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
+Behind the sandbox proxy, add `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
 
-**Requests.** `markets:fetch` pages through `GET /v1/categories?status=OPEN` (`first`/`after`/`cursor`, 100 per
-page, up to `--max-pages`, default 60) for discovery, then for each id in `selection.json` reads
-`GET /v1/markets/{id}` (status and outcomes) and `GET /v1/categories/{slug}` (its dates: a market has none of its
-own; its event has `startsAt` and `endsAt`). Cached responses are reused unless `--refresh`; requests are spaced
-300 ms apart (documented limit 240 to 250 a minute), and a 429 waits out `RateLimit-Reset`.
+**Requests.** `markets:fetch` makes 20 requests, 1.5 s apart: `GET /events` with `active=true&closed=false`, the demo
+window as `end_date_min`/`end_date_max`, top 400 by 24 h volume plus topic tags (crypto, politics, science, tech,
+economy, ai, space, weather, movies, music, soccer, nba, nfl, tennis, f1). Each response is cached; reused unless `--refresh`.
 
-**Curation.** `markets/selection.json` is the hand-picked list: `api` (whose ids they are), and per market the
-Predict.fun market id, Cubra category, the question in Cubra's words, the close time and what decides it.
-`markets:curate` keeps a market only if it is a plain Yes/No market (first outcome "Yes", second "No"), live on
-Predict.fun, not test data, and Cubra's close is in the future, inside the demo window, no later than the event's
-end and before its scheduled start (kick-off). Close times are set **before** the event that decides the outcome
-(sealed pari-mutuel pools); markets that can be decided on any day are flagged ⚠ in `curated.md`. Each market's
-resolution text is `"<what decides it>. Source: <link>"`, where the link is the public market page on mainnet
-(`https://predict.fun/market/<event slug>`, override with `PREDICT_WEB_MARKET_URL`; not checkable from the build
-workspace) and the market's API URL on testnet. `curated.json` also keeps `sourceApi`, the API URL where the result
-can be read. No logos, images, prices or copied descriptions.
+**Curation.** `markets/selection.json` is the hand-picked list: Polymarket market id, Cubra category, the question
+in Cubra's words, the close time and what decides it. `markets:curate` keeps a market only if it is a plain
+Yes/No market (outcomes exactly `["Yes","No"]`), still open on Polymarket, and Cubra's close is in the future, inside the
+demo window and no later than Polymarket's end date. Close times are set **before** the event that decides the
+outcome (sealed pari-mutuel pools); markets that can be decided on any day are flagged ⚠ in `curated.md`. Each
+market's resolution text is `"<what decides it>. Source: <polymarket.com link>"`. `curated.json` also keeps
+`sourceApi` (`https://gamma-api.polymarket.com/markets/<id>`, where the result can be read without a key). No
+descriptions or prices are copied.
 
-**Today's list** comes from the testnet, which has almost nothing real in the window (`curated.md` says what it
-had): 4 A-League markets, far short of the 20 to 30 we want. With the mainnet key: `markets:fetch`, then
-`markets:candidates -- --draft` (writes `.cache/predict-mainnet/selection.draft.json`), reword and pick into
-`selection.json` with `"api": "mainnet"`, `markets:fetch` again for the picked ids, then `markets:curate`.
+**Output shape** (per market in `curated.json`): `source: "polymarket"`, `polymarketId`, `eventSlug`, `question`,
+`category`, `closeTime`, `closeTimeIso`, `decidedBy`, `risk?`, `sourceUrl`, `sourceApi`, `sourceEndDate`,
+`sourceRef`, plus `imageSource?`, `imageFile?`. `markets:create`, the local stack and the keeper use only
+`question`, `category`, `closeTime` and `sourceRef`, as before.
+
+**Images.** The app loads only local images from `app/public/markets/`, never a third-party URL. The importer
+records Polymarket's image URL as `imageSource` (data only). `markets:curate -- --images` downloads each one once
+(https, Polymarket's upload host only, images up to 2 MB) into `services/markets/images/` and records `imageFile`.
+`image` is deliberately left unset: copying a file into `app/public/markets/` and setting `image` is for the app side.
+
+**Today's list** (Dec 25): 12 markets, one to two per category across Crypto, Politics, Sports, Economy, Culture,
+Science, Tech and Weather; see `curated.md`. To refresh: `markets:fetch -- --refresh`, `markets:candidates`, edit
+`selection.json`, `markets:curate`.
 
 Creating on a real network needs `--yes`, an admin key (`CUBRA_ADMIN_KEY_FILE`, outside the repo) and the
 coordinator's go-ahead.
@@ -316,10 +319,7 @@ coordinator's go-ahead.
 | `CUBRA_LOGS_RPC_URL` | verify:acl | RPC for `eth_getLogs` only (the public BSC testnet RPC refuses them) |
 | `CUBRA_FROM_BLOCK` | verify:acl | first block to read events from (the deployment block); or `--from-block` |
 | `CUBRA_LOG_LEVEL` | all | `debug`, `info` (default), `warn`, `error` |
-| `PREDICT_API_KEY` | markets:fetch | Predict.fun mainnet API key (`x-api-key`); environment only, never a file in the repo |
-| `PREDICT_API_URL` | markets:* | `mainnet`, `testnet` or an https origin; or `--api` (default: mainnet with a key, else testnet) |
-| `PREDICT_WEB_MARKET_URL` | markets:curate | public market link template (default `https://predict.fun/market/{slug}`; `{id}` also works) |
-| `NODE_USE_ENV_PROXY=1` | testnet RPC, Predict.fun API | let Node's fetch use the sandbox proxy (with `NODE_EXTRA_CA_CERTS`) |
+| `NODE_USE_ENV_PROXY=1` | testnet RPC, Polymarket Gamma API | let Node's fetch use the sandbox proxy (with `NODE_EXTRA_CA_CERTS`) |
 
 Addresses come from one file: locally `dev/.run/<port>/deployments.31337.json`, then
 `contracts/exports/deployments.31337.json`; on testnet `contracts/exports/deployments.97.json` (not there yet).

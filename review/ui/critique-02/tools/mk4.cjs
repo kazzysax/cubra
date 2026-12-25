@@ -1,0 +1,10 @@
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+(async () => { const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  await p.goto('http://127.0.0.1:4179/markets', { waitUntil: 'networkidle' }); await p.waitForTimeout(800);
+  for (let y=0;y<=1300;y+=100){ await p.mouse.wheel(0,100); await p.waitForTimeout(120);} await p.waitForTimeout(3000);
+  await p.screenshot({ path: 'grid-mid.png' });
+  const p2 = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await p2.goto('http://127.0.0.1:4179/markets', { waitUntil: 'networkidle' }); await p2.waitForTimeout(500);
+  for (let y=0;y<=1300;y+=100){ await p2.mouse.wheel(0,100); await p2.waitForTimeout(120);} await p2.waitForTimeout(2000);
+  await p2.screenshot({ path: 'grid-mid-rm.png' });
+  await b.close(); })();

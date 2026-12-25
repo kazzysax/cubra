@@ -32,7 +32,7 @@ page.on('console', (m) => m.type() === 'error' && errors.push(`[console] ${m.tex
 page.setDefaultTimeout(15_000);
 
 async function connectDemo() {
-  await page.goto(base + '/');
+  await page.goto(base + '/markets');
   await page.evaluate(() => {
     sessionStorage.clear();
     sessionStorage.setItem('cubra.demo.connected', '1');
@@ -63,14 +63,14 @@ const P2_TEXT = [/private profile/i, /deposit round/i, /withdrawal round/i, /one
 try {
   if (mode === 'off') {
     await connectDemo();
-    for (const path of ['/', '/market/0?side=yes', '/portfolio', '/money', '/verify', '/create', '/resolve', '/team']) {
+    for (const path of ['/', '/brand', '/token', '/markets', '/market/0?side=yes', '/portfolio', '/money', '/verify', '/create', '/resolve', '/team']) {
       await page.goto(base + path, { waitUntil: 'networkidle' });
       await page.waitForTimeout(500);
       const text = await page.locator('body').innerText();
       for (const re of P2_TEXT) if (re.test(text)) fail(`flag off, but ${path} shows Phase 2 copy matching ${re}`);
       if (await page.locator('.prof, .profchip, #rounds').count()) fail(`flag off, but ${path} renders a Phase 2 component`);
     }
-    ok('flag off: no Phase 2 copy, nav item or component on 8 routes');
+    ok('flag off: no Phase 2 copy, nav item or component on 11 routes');
     // Phase 1 Money is intact.
     await page.goto(base + '/money', { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Deposit cUSDC into Cubra' }).waitFor();

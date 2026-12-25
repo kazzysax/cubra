@@ -95,7 +95,7 @@ writeFileSync(
 console.log('wrote app/.env.local-node.local');
 
 if (seed) {
-  // Like the services' local stack: the four curated Predict.fun markets (#0-#3, all Sports, read from
+  // Like the services' local stack: the first four curated Polymarket markets (#0-#3, read from
   // services/markets/curated.json, read-only) and three community markets (#4-#6). Local close times: the e2e
   // bets on #1-#3, so those close in 2 h; #0 keeps a few days.
   const curated = JSON.parse(readFileSync(new URL('../../services/markets/curated.json', import.meta.url), 'utf8')).markets.slice(0, 4);
@@ -108,7 +108,7 @@ if (seed) {
     const hash = await wallet.writeContract({ address: markets.address, abi: markets.abi, functionName: 'createImported', args });
     await pub.waitForTransactionReceipt({ hash });
   }
-  console.log(`seeded ${curated.length} imported markets from Predict.fun (#0-#${curated.length - 1})`);
+  console.log(`seeded ${curated.length} imported markets from Polymarket (#0-#${curated.length - 1})`);
 
   // Community markets from Hardhat account #9 (not used by the e2e), bond in USDCMock. Same seeds as services/dev.
   const creator = mnemonicToAccount(MNEMONIC, { addressIndex: 9 });

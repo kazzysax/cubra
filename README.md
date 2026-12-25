@@ -120,7 +120,7 @@ No value is ever made publicly decryptable. The full model, including what can s
 | Hardhat 3 (from Zama's `fhevm-hardhat-template`) and Hardhat Ignition | Build, test, and repeatable deployments (`CubraLocal`, `CubraBscTestnet`) |
 | viem | Contract calls in tests, services and the app |
 | Keeper ([services/keeper](services/keeper)) | Settles resolved markets, then claims for every bettor, found with the on-chain `bettorsOf` view, so it needs no event logs. It holds only a gas key, can decrypt nothing, and is safe to run twice |
-| Market importer ([services/markets](services/markets)) | Reads [Predict.fun](https://predict.fun)'s API (a BNB Chain prediction market) to propose imported markets. A person reviews the list; we keep the question in our own words, the dates, and a link back |
+| Market importer ([services/markets](services/markets)) | Reads [Polymarket](https://polymarket.com)'s public Gamma API (`gamma-api.polymarket.com`, no API key) to propose imported markets. A person reviews the list; we keep the question in our own words, the dates, and a link back |
 | `verify:acl` ([services/verify](services/verify)) | The public ACL audit |
 | React 19, Vite 8, wagmi 3, TanStack Query, React Router | The web app: Markets, Market, Portfolio, Money, Create, Resolution, Team tools and Verify pages |
 | Playwright | The scripted browser end-to-end run |
@@ -152,12 +152,12 @@ No value is ever made publicly decryptable. The full model, including what can s
 
 **Real, and tested on a local chain with Zama's FHEVM mock:**
 - **Contracts:** `CubraVault` and `CubraMarkets`, with imported and community markets, encrypted stakes and sides, sealed settlement, the sealed minimum rule, keeper claims, timeouts, bonds and challenges.
-- **Services:** the keeper, the Predict.fun importer, the ACL audit and the one-command local stack.
+- **Services:** the keeper, the Polymarket importer, the ACL audit and the one-command local stack.
 - **App:** every Phase 1 screen, in demo mode (labelled demo data, no wallet needed) and against the local chain.
 
 **Not yet:**
 - **BSC testnet deploy.** It needs the oracle and admin addresses and a deployer key, which stays on the founder's machine. Until then, the Verify page has nothing live to check.
-- **Imported markets.** The Predict.fun list is 4 markets from its stale testnet API until the mainnet API key arrives.
+- **Imported markets.** 12 Yes/No markets across all 8 categories, read from Polymarket's public Gamma API on Dec 25 (it was Predict.fun between Dec 23 and Dec 25).
 - **Phase 2** (profiles not linked to your wallet, deposit and withdrawal rounds) is being built and is not in the app yet.
 - **Automatic oracle** from several verified sources: a proposal, [docs/ORACLE.md](docs/ORACLE.md).
 - **No demo video, no live site.**
@@ -218,7 +218,7 @@ On BSC testnet, after the deploy: verified source on BscScan and Sourcify, addre
 
 - Zama: [fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template) (the contracts project started from it), `@fhevm/solidity`, the FHEVM Hardhat plugin, the Zama SDK and Zama Skills.
 - OpenZeppelin: Confidential Contracts (ERC-7984) and Contracts.
-- Predict.fun: the public market data API used for imported markets. Cubra is not affiliated with Predict.fun, Zama or BNB Chain.
+- Polymarket: the public Gamma API (no key) used for imported markets. Cubra is not affiliated with Polymarket, Zama or BNB Chain.
 - Fonts: Figtree and Geist Mono, under the SIL Open Font License.
 
 ## License
