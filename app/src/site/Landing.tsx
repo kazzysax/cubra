@@ -14,6 +14,37 @@ import { art, marketFile } from './files';
  * today). Demo content is labelled. No numbers are invented: no TVL, user counts, prices or charts of real markets.
  */
 
+/** The star is the light of the scene: long beams and a hot core over the vector star (vector too, so always sharp). */
+function StarLight() {
+  const beam = (deg: number, len: number, w: number, o: number) => (
+    <path key={deg} transform={`rotate(${deg})`} opacity={o} d={`M0 ${-w}Q${len * 0.12} ${-w * 0.35} ${len} 0Q${len * 0.12} ${w * 0.35} 0 ${w}Z`} />
+  );
+  return (
+    <svg className="s-starlight" viewBox="-100 -100 200 200">
+      <defs>
+        <radialGradient id="sl-b" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="98">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset=".16" stopColor="#FFF3CF" stopOpacity=".95" />
+          <stop offset=".45" stopColor="#FFD35C" stopOpacity=".42" />
+          <stop offset="1" stopColor="#F6B414" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="sl-c" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="26">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset=".2" stopColor="#FFFBEB" stopOpacity=".96" />
+          <stop offset=".45" stopColor="#FFE28A" stopOpacity=".5" />
+          <stop offset="1" stopColor="#F6B414" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g fill="url(#sl-b)">
+        {[0, 90, 180, 270].map((d) => beam(d, 98, 2.6, 1))}
+        {[45, 135, 225, 315].map((d) => beam(d, 52, 2, 0.8))}
+        {[22, 68, 112, 158, 202, 248, 292, 338].map((d) => beam(d, 34, 1.3, 0.45))}
+      </g>
+      <circle r="26" fill="url(#sl-c)" />
+    </svg>
+  );
+}
+
 function Hero() {
   return (
     <section className="s-hero" aria-labelledby="h-hero">
@@ -35,7 +66,10 @@ function Hero() {
       <div className="s-stage" aria-hidden="true">
         <div className="s-stage-fig fx-host">
           <Plate name="globe" w={1800} h={907} eager />
+          <i className="s-lit-plate" style={{ maskImage: `url(${art('globe.webp')})`, WebkitMaskImage: `url(${art('globe.webp')})` }} />
+          <i className="s-halo" />
           <img className="s-stage-ring" src={eclipse} alt="" width={900} height={900} />
+          <StarLight />
           <code className="s-stage-bar">0x8f3a…c21d</code>
         </div>
         <Caption className="s-stage-l" k="Your side" v="Hidden by default" />

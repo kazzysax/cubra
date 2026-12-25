@@ -95,18 +95,26 @@ p{text-wrap:pretty}h1,h2,h3{text-wrap:balance}
 .s-hero h1{margin-top:14px;font-size:clamp(46px,10.2vw,156px);line-height:.96;font-weight:300;letter-spacing:-.052em;color:var(--frost)}
 .s-hero-sub{margin-top:clamp(18px,2vw,26px);font-size:clamp(16px,1.5vw,19px);line-height:1.5;color:var(--fog);max-width:600px}
 .s-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-.s-stage{--w:clamp(1040px,100vw,1900px);position:relative;height:calc(var(--w) * .6);margin-top:clamp(8px,1.6vw,28px)}
+.s-stage{--w:clamp(1040px,100vw,2560px);position:relative;height:calc(var(--w) * .6);margin-top:clamp(8px,1.6vw,28px)}
 .s-stage::after{content:"";position:absolute;inset:auto 0 0;height:22%;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(5,7,13,0),var(--night) 94%)}
 .s-stage-fig{position:absolute;left:50%;bottom:0;width:var(--w);transform:translateX(-50%);z-index:1}
 /* The mark sits on the plate so its ring is the edge of the glass sphere (scenes.mjs 'globe'); the base hides its foot. */
 .s-stage-ring{position:absolute;left:26.85%;top:-23.5%;width:52.9%;height:auto;clip-path:inset(-5% -5% 14.5% -5%)}
+/* The star is the light. Its centre on the plate is 63.72% / 8.31%. s-lit-plate tints the engraving: gold near the star,
+   dimmer far from it. The halo is the glow in the air. */
+.s-lit-plate{position:absolute;inset:0;mix-blend-mode:multiply;mask-size:100% 100%;-webkit-mask-size:100% 100%;
+  background:radial-gradient(circle at 63.72% 8.31%,#FFE08A 0,#FFD36B 14%,#FFE9B8 27%,#D9DEEA 44%,#98A3BF 72%,#7683A6 100%)}
+.s-halo{position:absolute;left:63.72%;top:8.31%;width:104%;aspect-ratio:1;transform:translate(-50%,-50%);mix-blend-mode:screen;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(255,226,140,.55) 0,rgba(246,180,20,.30) 13%,rgba(246,180,20,.13) 32%,rgba(246,180,20,.04) 60%,rgba(246,180,20,0) 100%);animation:s-shine 5s var(--ease-io) infinite}
+.s-starlight{position:absolute;left:63.72%;top:8.31%;width:46%;aspect-ratio:1;overflow:visible;transform:translate(-50%,-50%);pointer-events:none;animation:s-shine 5s var(--ease-io) infinite}
+@keyframes s-shine{0%,100%{opacity:1}50%{opacity:.8}}
+@media(prefers-reduced-motion:reduce){.s-halo,.s-starlight{animation:none}}
 /* What the chain really shows of a sealed bet: a ciphertext, on the base like a name plate. */
 .s-stage-bar{position:absolute;left:50%;top:74%;transform:translate(-50%,-50%);z-index:2;padding:.55em .9em;background:var(--night);border:1px solid var(--ice-edge);color:var(--ice);font:400 clamp(12px,1.05vw,16px)/1 var(--m);white-space:nowrap}
-.s-stage .s-capt{position:absolute;z-index:3;top:22%;width:min(17%,230px)}
+.s-stage .s-capt{position:absolute;z-index:3;top:36%;width:min(17%,230px)}
 .s-stage-l{left:max(var(--pad),calc(50% - 640px))}
 .s-stage-r{right:max(var(--pad),calc(50% - 640px))}
 @media(min-width:1600px){.s-stage .s-stage-l{left:calc(50% - 800px)}.s-stage .s-stage-r{right:calc(50% - 800px)}}
-@media(min-width:1880px){.s-stage-fig .fx-plate{-webkit-mask:linear-gradient(90deg,transparent,#000 9% 91%,transparent);mask:linear-gradient(90deg,transparent,#000 9% 91%,transparent)}}
 /* The globe rests sharp, with little glitches: three quick slices of its sealed twin every 6 s, six times, then only
    on hover. */
 .s-stage-fig .fx-plate>img:not(.sl){opacity:1}
@@ -118,7 +126,7 @@ p{text-wrap:pretty}h1,h2,h3{text-wrap:balance}
 @media(prefers-reduced-motion:reduce){.s-stage-fig .s-stage-ring{animation:none}}
 @media(max-width:900px){.s-stage{height:calc(var(--w) * .585 + 86px)}.s-stage .s-capt{width:42%;top:auto;bottom:0;height:96px}.s-stage-fig{bottom:86px}
   .s-stage::after{height:36%;background:linear-gradient(180deg,rgba(5,7,13,0),var(--night) 62%)}}
-@media(max-width:600px){.s-stage{--w:724px}}
+@media(max-width:600px){.s-stage{--w:724px}.s-starlight{width:32%}}
 
 /* ---------- ruled caption (beside a plate) ---------- */
 .s-capt{border-top:1px solid var(--line-3);padding-top:14px}
