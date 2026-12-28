@@ -117,7 +117,7 @@ async function whenOpen(on: OnStage, req: { address: Address; abi: Abi; function
  * A wallet can change network at any moment, and a transaction sent on the wrong one would spend gas on nothing.
  * Every action first moves the wallet to Cubra's chain (adding it if the wallet lacks it), and stops if it can't.
  */
-function onRightChain(actions: CubraActions): CubraActions {
+export function onRightChain(actions: CubraActions): CubraActions {
   const guard = (fn: (...args: unknown[]) => Promise<unknown>) => async (...args: unknown[]) => {
     const { isConnected, chainId } = getAccount(wagmiConfig);
     if (isConnected && chainId !== CHAIN_ID) await switchChain(wagmiConfig, { chainId: CHAIN_ID });
@@ -155,7 +155,7 @@ export function useChainActions(): CubraActions {
     const call = (on: OnStage, functionName: string, args: readonly unknown[]) =>
       send(on, { address: markets(), abi: M, functionName, args, account: me() }).then(() => on('done'));
 
-    return onRightChain({
+    return {
       async mintUsdc(amount, on) {
         await send(on, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc as Abi, functionName: 'mint', args: [me(), amount], account: me() });
         on('done');
@@ -324,6 +324,6 @@ export function useChainActions(): CubraActions {
         }
         return out;
       },
-    });
+    };
   }, [address, sdk, encryptAsync, shieldAsync, unshieldAsync, transferAndCallAsync]);
 }

@@ -11,7 +11,7 @@ import { PHASE2, PROFILE_LOCKED } from '../config/phase';
 import type { Clear, CubraActions } from '../data/types';
 import type { ProfileActions } from './profileChain';
 import { useProfile } from '../profile/store';
-import { useChainActions } from './actions';
+import { onRightChain, useChainActions } from './actions';
 import { zamaConfig } from './zama';
 
 const locked = (): never => {
@@ -19,7 +19,8 @@ const locked = (): never => {
 };
 
 function Inner({ onActions }: { onActions: (a: CubraActions) => void }) {
-  const base = useChainActions();
+  const raw = useChainActions();
+  const base = useMemo(() => onRightChain(raw), [raw]);
   const p = useProfile();
   const key = PHASE2 && p.status === 'open' ? p.key : undefined;
   // The profile's signer and client load only when a profile opens (P2-L-01): none of it is in a flag-off build.
