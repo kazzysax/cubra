@@ -1,7 +1,8 @@
 // Local demo helper: decide a market's outcome the way the real roles would, on the local node only.
 //   npm run dev:resolve -- <id> yes|no
 //   npm run dev:resolve -- --all-closed yes|no     # every closed market still waiting for an outcome
-// Imported market: the oracle (Hardhat #1) calls resolve. The keeper then settles it and claims for every bettor.
+// Imported market: the oracle (Hardhat #1) calls resolve, which proposes; after the challenge window the keeper
+// finalizes, settles and claims for every bettor.
 // Community market: its creator (Hardhat #8 for the seeded ones) proposes; after the challenge window
 // (15 min locally: npm run dev:warp -- 16m) the keeper finalizes and settles. Past the creator's deadline the
 // oracle resolves it instead (resolveOverdue; the creator's bond goes to the treasury).
@@ -20,7 +21,8 @@ async function decide(net: Network, publicClient: PublicClient, markets: `0x${st
   const asOracle = { publicClient, walletClient: walletClientFor(net, oracle), account: oracle };
   if (Number(m.kind) === MarketKind.Imported) {
     await send(asOracle, { address: markets, abi: marketsAbi, functionName: 'resolve', args: [id, outcome] });
-    return `#${id} resolved ${word} by the oracle ${oracle.address}; the keeper settles it next.`;
+    const w = (await publicClient.readContract({ address: markets, abi: marketsAbi, functionName: 'challengeWindow' })) as bigint;
+    return `#${id}: oracle ${oracle.address} proposed ${word}. Challenge window ${w / 60n} min; then the keeper finalizes and settles (npm run dev:warp -- ${w / 60n + 1n}m).`;
   }
   const [proposeBy] = (await publicClient.readContract({ address: markets, abi: marketsAbi, functionName: 'deadlines', args: [id] })) as readonly [bigint, bigint, bigint];
   if (proposeBy > 0n && (await chainNow(publicClient)) >= proposeBy) {

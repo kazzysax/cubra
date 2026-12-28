@@ -31,7 +31,7 @@ import { chainNow, makeLogger, reason, send, type Sender } from '../lib/tx.ts';
 import { Keeper } from '../keeper/core.ts';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { deployLocal, fmtUsdc, isOurStackNode, pidOnPort, portOf, rpc, rpcChainId, startNode, usdc, warpTo } from '../dev/local.ts';
+import { resolveImported, deployLocal, fmtUsdc, isOurStackNode, pidOnPort, portOf, rpc, rpcChainId, startNode, usdc, warpTo } from '../dev/local.ts';
 import type { ZamaSDK } from '@zama-fhe/sdk';
 
 const log = makeLogger('e2e');
@@ -378,7 +378,7 @@ async function main() {
 
     // resolve
     await expectRevert(GA, 'non-oracle cannot resolve', () => send(outsider.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idA, true] }));
-    await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idA, true] });
+    await resolveImported(net.rpcUrl, publicClient, oracle.s, addrs.markets, [idA], true);
 
     // vault balances before settlement: with claimFor, the keepers credit them in the settling pass
     const vBeforeA = new Map<Address, bigint>();
@@ -461,7 +461,7 @@ async function main() {
     await warpTo(net.rpcUrl, publicClient, (await c.market(idB)).closeTime + 1n);
     await keeper.pass();
     check(GB, 'after close it looks like any market: AwaitingOutcome', Number((await c.market(idB)).state) === MarketState.AwaitingOutcome, `${stateName(Number((await c.market(idB)).state))} (the Yes side has 1 qualifying bettor; nobody can tell)`);
-    await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idB, true] });
+    await resolveImported(net.rpcUrl, publicClient, oracle.s, addrs.markets, [idB], true);
     for (let k = 0; k < 10 && Number((await c.market(idB)).state) !== MarketState.Settled; k++) await keeper.pass();
     await stackClaims(idB, stakeB.size);
     const mB = await c.market(idB);
@@ -541,8 +541,11 @@ async function main() {
       await stackClaims(idC, planC.length);
       const mC = await c.market(idC);
       check(GC, 'keeper finalized (window over) and settled', Number(mC.state) === MarketState.Settled && mC.outcome === false, `${stateName(Number(mC.state))}, outcome ${mC.outcome ? 'Yes' : 'No'}, ${passes} pass(es)`);
+      const credit = await c.read<bigint>(addrs.markets, marketsAbi, 'bondCreditOf', [creator.account.address]);
+      check(GC, 'creator bond credited, not pushed', credit === bond, `${fmtUsdc(credit)} USDCMock to withdraw`);
+      await send(creator.s, { address: addrs.markets, abi: marketsAbi, functionName: 'withdrawBonds', args: [] });
       const usdcAfter = await c.read<bigint>(addrs.USDC, erc20Abi, 'balanceOf', [creator.account.address]);
-      check(GC, 'creator bond returned', usdcAfter === usdcBefore, `${fmtUsdc(usdcBefore)} -> (bond ${fmtUsdc(bond)} posted) -> ${fmtUsdc(usdcAfter)} USDCMock`);
+      check(GC, 'creator bond withdrawn', usdcAfter === usdcBefore, `${fmtUsdc(usdcBefore)} -> (bond ${fmtUsdc(bond)} posted) -> ${fmtUsdc(usdcAfter)} USDCMock`);
       const poolY = planC.filter((p) => p.side).reduce((a, p) => a + p.amount, 0n);
       const poolN = planC.filter((p) => !p.side).reduce((a, p) => a + p.amount, 0n);
       const qC = multiplier(poolY + poolN, poolN, BigInt(await c.read<number>(addrs.markets, marketsAbi, 'feeBps')));
@@ -576,7 +579,7 @@ async function main() {
       }
       await warpTo(net.rpcUrl, publicClient, nowK + 3601n);
       // Every market needs an outcome, those without bets too (else they void 30 days after close).
-      for (const id of [...empty, idK]) await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [id, true] });
+      await resolveImported(net.rpcUrl, publicClient, oracle.s, addrs.markets, [...empty, idK], true);
       const mine = new Set([...empty, idK]);
       const kb = new Keeper({ markets: addrs.markets, sender: keeperActor.s, log: makeLogger('keeper-budget'), maxTxPerPass: 4, maxEmptySettlesPerPass: 1 });
       const order = (await kb.plan(await kb.listMarkets())).filter((t) => mine.has(t.m.id) && t.kind !== 'housekeeping');
@@ -626,7 +629,7 @@ async function main() {
         check(GN, 'bettorsOf lists the 6 bettors, once each, in first-bet order', listed.length === 6 && listed.every((a, k) => a.toLowerCase() === bettors[k].account.address.toLowerCase()), `bettorCount ${await c.read<bigint>(addrs.markets, marketsAbi, 'bettorCount', [idN])}; ${listed.map((a) => a.slice(0, 6)).join(', ')}`);
         await warpTo(net.rpcUrl, publicClient, nowN + 3601n);
         check(GN, 'closed through the proxy view: AwaitingOutcome, no keeper step', Number((await c.market(idN)).state) === MarketState.AwaitingOutcome, stateName(Number((await c.market(idN)).state)));
-        await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [idN, true] });
+        await resolveImported(net.rpcUrl, publicClient, oracle.s, addrs.markets, [idN], true);
         let claimsByIt = 0;
         const errs: string[] = [];
         for (let k = 0; k < 5 && Number((await c.market(idN)).state) !== MarketState.Settled; k++) {

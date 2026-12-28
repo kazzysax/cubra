@@ -37,10 +37,10 @@ const FUNDING = [
   { index: LOCAL_ROLES.newcomer, role: 'newcomer (cUSDC, nothing deposited yet)', mint: usdc(10_000), shield: usdc(2_000), deposit: 0n },
 ];
 
-/** Every child gets its own process group, so stopping it also stops whatever it spawned (npm, tsx, vite). */
+/** Every child gets its own process group (Windows: stopped as a PID tree), so stopping it also stops whatever it spawned. */
 function startChild(runDir: string, name: string, cmd: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): ChildProcess {
   const fd = openSync(join(runDir, `${name}.log`), 'w');
-  return spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', fd, fd], detached: true });
+  return spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', fd, fd], detached: true, windowsHide: true });
 }
 
 async function main() {
@@ -115,17 +115,15 @@ async function main() {
 
     // 5. Keeper
     if (!flag('--no-keeper')) {
-      const tsx = join(SERVICES_DIR, 'node_modules', '.bin', 'tsx');
-      const k = startChild(RUN_DIR, 'keeper', tsx, ['keeper/index.ts', '--network', 'local'], SERVICES_DIR, { CUBRA_RPC_URL: url });
+      const k = startChild(RUN_DIR, 'keeper', process.execPath, ['--import', 'tsx', 'keeper/index.ts', '--network', 'local'], SERVICES_DIR, { CUBRA_RPC_URL: url });
       children.push({ name: 'keeper', child: k });
     }
 
     // 5b. Phase 2 relayer (gas top-ups, payouts, round closing). Its HTTP API has no logs; see relayer/README.md.
     let relayerUrl = '';
     if (!flag('--no-relayer')) {
-      const tsx = join(SERVICES_DIR, 'node_modules', '.bin', 'tsx');
       const rport = relayerPortFor(portOf(url));
-      const rl = startChild(RUN_DIR, 'relayer', tsx, ['relayer/index.ts', '--network', 'local', '--listen', String(rport)], SERVICES_DIR, { CUBRA_RPC_URL: url });
+      const rl = startChild(RUN_DIR, 'relayer', process.execPath, ['--import', 'tsx', 'relayer/index.ts', '--network', 'local', '--listen', String(rport)], SERVICES_DIR, { CUBRA_RPC_URL: url });
       children.push({ name: 'relayer', child: rl });
       relayerUrl = `http://127.0.0.1:${rport}`;
       const t = Date.now();
@@ -135,13 +133,13 @@ async function main() {
 
     // 6. App (the frontend agent's app/, in its local-node mode, on 5173; its own dev script uses 5174)
     let appUrl = '';
-    const vite = join(APP_DIR, 'node_modules', '.bin', 'vite');
+    const vite = join(APP_DIR, 'node_modules', 'vite', 'bin', 'vite.js');
     if (!flag('--no-app') && existsSync(join(APP_DIR, 'package.json'))) {
       if (!existsSync(vite)) log.warn('app/node_modules is missing: run npm install in app/ first; skipping the app');
       else {
         const config = join(SERVICES_DIR, 'dev', 'vite.stack.config.mjs'); // app's config + its own cache dir
         const viteArgs = ['--config', config, '--configLoader', 'native', '--port', String(APP_PORT), '--strictPort', '--host', '127.0.0.1', '--mode', 'local-node'];
-        const a = startChild(RUN_DIR, 'app', vite, viteArgs, APP_DIR, {
+        const a = startChild(RUN_DIR, 'app', process.execPath, [vite, ...viteArgs], APP_DIR, {
           VITE_CUBRA_MODE: 'local',
           VITE_LOCAL_RPC: url,
           CUBRA_VITE_CACHE_DIR: join(RUN_DIR, 'vite-cache'),

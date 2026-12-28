@@ -76,7 +76,7 @@ import { Keeper } from '../keeper/core.ts';
 import { relayerConfig } from '../relayer/config.ts';
 import { Relayer } from '../relayer/core.ts';
 import { listen, relayerServer } from '../relayer/server.ts';
-import { deployLocal, fmtUsdc, isOurStackNode, pidOnPort, portOf, rpc, rpcChainId, startNode, usdc, warpTo } from '../dev/local.ts';
+import { resolveImported, deployLocal, fmtUsdc, isOurStackNode, pidOnPort, portOf, rpc, rpcChainId, startNode, usdc, warpTo } from '../dev/local.ts';
 
 const log = makeLogger('e2e2');
 const net = getNetwork('local');
@@ -629,7 +629,7 @@ async function main() {
       );
     }
     await warpTo(net.rpcUrl, pc, now + 7201n);
-    await send(oracle.s, { address: addrs.markets, abi: marketsAbi, functionName: 'resolve', args: [id, true] });
+    await resolveImported(net.rpcUrl, pc, oracle.s, addrs.markets, [id], true);
     for (let i = 0; i < 10; i++) {
       const r = await keeper.pass();
       if (r.errors.length) log.warn(`keeper: ${r.errors.map((e) => `${e.action}: ${e.reason}`).join('; ')}`);

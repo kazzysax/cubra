@@ -1,12 +1,12 @@
 // Building blocks of the local stack (used by dev/stack.ts, dev/warp.ts and e2e/): start a Hardhat node with
 // the fhevm plugin's cleartext stack, deploy the contracts' CubraLocal Ignition module, fund the Hardhat
 // test accounts, seed markets, move chain time.
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createWriteStream, existsSync, openSync, readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { formatUnits, parseUnits, type Account, type Address, type PublicClient } from 'viem';
-import { cTokenAbi, erc20Abi, marketsAbi, vaultAbi } from '../lib/abi.ts';
+import { MarketState, cTokenAbi, erc20Abi, marketsAbi, vaultAbi } from '../lib/abi.ts';
 import {
   CONTRACTS_DIR,
   LOCAL_ROLES,
@@ -28,7 +28,8 @@ export const IGNITION_MODULE = 'ignition/modules/CubraLocal.ts';
 export const DEPLOYMENT_ID = 'cubra-dev';
 /** Shorter community windows for local demos (addresses don't change: they depend on the deployer's nonce only). */
 export const LOCAL_PARAMS = join(SERVICES_DIR, 'dev', 'local-params.json');
-const HARDHAT_BIN = join(CONTRACTS_DIR, 'node_modules', '.bin', 'hardhat');
+// The JS entry point, run with this Node: the node_modules/.bin shims can't be spawned on Windows.
+const HARDHAT_BIN = join(CONTRACTS_DIR, 'node_modules', 'hardhat', 'dist', 'src', 'cli.js');
 
 export const usdc = (n: number | string) => parseUnits(String(n), 6);
 export const fmtUsdc = (v: bigint) => formatUnits(v, 6);
@@ -69,11 +70,12 @@ export async function startNode(log: Logger, port = NODE_PORT, detach = false): 
   await mkdir(runDir, { recursive: true });
   // The log file is the child's own stdout, so a detached node keeps logging after this process exits.
   const fd = openSync(join(runDir, 'node.log'), 'w');
-  const child = spawn(HARDHAT_BIN, ['node', '--network', 'hardhatMainnet', '--port', String(port)], {
+  const child = spawn(process.execPath, [HARDHAT_BIN, 'node', '--network', 'hardhatMainnet', '--port', String(port)], {
     cwd: CONTRACTS_DIR,
     stdio: ['ignore', fd, fd],
     env: { ...process.env, FORCE_COLOR: '0' },
     detached: detach,
+    windowsHide: true,
   });
   const t0 = Date.now();
   while (Date.now() - t0 < 180_000) {
@@ -146,7 +148,7 @@ export async function deployLocal(log: Logger, rpcUrl: string, opts: { allowUsed
   const deploymentId = `${DEPLOYMENT_ID}-${portOf(rpcUrl)}`;
   const args = ['ignition', 'deploy', IGNITION_MODULE, '--network', 'localhost', '--deployment-id', deploymentId, '--reset'];
   if (existsSync(LOCAL_PARAMS)) args.push('--parameters', LOCAL_PARAMS);
-  await run(HARDHAT_BIN, args, {
+  await run(process.execPath, [HARDHAT_BIN, ...args], {
     cwd: CONTRACTS_DIR,
     logFile: join(runDir, 'deploy.log'),
     input: 'y\n',
@@ -311,6 +313,11 @@ const groupAlive = (pid: number) => {
   }
 };
 const signal = (pid: number, sig: NodeJS.Signals) => {
+  if (process.platform === 'win32') {
+    // No process groups on Windows: end this PID and its children (by PID, never by image name).
+    spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    return;
+  }
   try {
     process.kill(-pid, sig); // the whole process group (npm/tsx wrappers and their node children)
   } catch {
@@ -382,6 +389,27 @@ export function pidOnPort(port: number): number | undefined {
       } catch {}
   } catch {}
   return undefined;
+}
+
+/** Imported markets: the oracle proposes each outcome, the challenge window passes unchallenged, then finalize. */
+export async function resolveImported(rpcUrl: string, publicClient: PublicClient, oracle: Sender, markets: Address, ids: readonly bigint[], outcome: boolean): Promise<void> {
+  for (const id of ids) await send(oracle, { address: markets, abi: marketsAbi, functionName: 'resolve', args: [id, outcome] });
+  let until = 0n;
+  for (const id of ids) {
+    const d = (await publicClient.readContract({ address: markets, abi: marketsAbi, functionName: 'deadlines', args: [id] })) as readonly [bigint, bigint, bigint];
+    if (d[1] > until) until = d[1];
+  }
+  await warpTo(rpcUrl, publicClient, until + 1n);
+  for (const id of ids) {
+    const m = (await publicClient.readContract({ address: markets, abi: marketsAbi, functionName: 'getMarket', args: [id] })) as { state: number };
+    if (Number(m.state) !== MarketState.Proposed) continue; // a running keeper finalized it first
+    try {
+      await send(oracle, { address: markets, abi: marketsAbi, functionName: 'finalize', args: [id] });
+    } catch (e) {
+      const now = (await publicClient.readContract({ address: markets, abi: marketsAbi, functionName: 'getMarket', args: [id] })) as { state: number };
+      if (Number(now.state) === MarketState.Proposed) throw e;
+    }
+  }
 }
 
 export const localLog = (tag = 'dev') => makeLogger(tag);
