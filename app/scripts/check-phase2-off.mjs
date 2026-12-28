@@ -14,6 +14,12 @@ const MARKERS = [
   '127.0.0.1:859', // a local relayer URL
   'bsc-testnet-rpc.publicnode.com', // the profile's RPC host
 ];
+// No demo, sample or local-node code may ship either (these apply to every build).
+MARKERS.push(
+  'Demo wallet', 'Demo data', 'cubra.demo', 'cubra-demo',
+  'cubra-local', 'cubra.localAccount', 'Hardhat test account',
+  '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', // Hardhat accounts
+);
 const files = [];
 const walk = (d) => {
   for (const e of readdirSync(d, { withFileTypes: true })) {

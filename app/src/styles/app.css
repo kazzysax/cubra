@@ -26,11 +26,6 @@ code.mono{font-size:12px;background:var(--s3);padding:2px 6px;border-radius:6px;
 .balchip>.dot{opacity:.9}
 @media(max-width:899px){.top .connect{height:36px;padding:0 12px}}
 
-/* demo strip: plain and quiet; never ice (ice means sealed) */
-.demobar{background:var(--s1);border-bottom:1px solid var(--line);font-size:13px;color:var(--steel)}
-.demobar-in{display:flex;align-items:center;gap:12px;min-height:40px;padding-top:6px;padding-bottom:6px}
-.demo-pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:var(--r-pill);font-size:12px;font-weight:500;color:var(--night);background:var(--fog);flex:none}
-@media(max-width:639px){.demobar-in{font-size:12px;gap:10px}.demobar-in .grow{line-height:16px}}
 
 /* mobile tab bar: the "More" button looks like the links */
 .tabbar button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:11px;font-weight:500;color:var(--steel);border-radius:var(--r-sm)}
@@ -274,7 +269,6 @@ input.inp[type=datetime-local]{color-scheme:dark}
 .verify .vsec{margin-top:36px;scroll-margin-top:calc(var(--hdr) + 16px)}
 .verify .vsec>.t-title{margin-bottom:8px}
 .vline{font-size:13px;line-height:20px;color:var(--fog);max-width:860px;margin-top:8px}
-.vline .demo-pill{margin-right:6px}
 .vtable-wrap{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--s1)}
 .vtable{width:100%;border-collapse:collapse;font-size:13px}
 .vtable th,.vtable td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}

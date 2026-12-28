@@ -3,35 +3,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { zeroHash, type Address, type Hex } from 'viem';
 import { useConnection, useDisconnect } from 'wagmi';
 import { chainReads, latestBlockTime } from '../chain/reads';
-import { ADDRESSES, CONTRACTS_READY, IS_DEMO } from '../config/mode';
-import { DEMO_ACCOUNT, DEMO_MARKETS, demoReads, demoRoundReads, onDemoChange } from '../demo/store';
+import { ADDRESSES, CONTRACTS_READY } from '../config/mode';
 import { PHASE2 } from '../config/phase';
 import { depositRoundsOf, destinationOf, firstRound, lockProfile, nextFreeOneTime, nextOneTimeIndex, useProfile, withdrawalsOf } from '../profile/store';
 import { useActions } from './actionsContext';
-import { demoConnection, remember, resetRevealedFor, useDemoConnected, useRevealed } from './session';
+import { remember, resetRevealedFor, useRevealed } from './session';
 import type { Clear, CubraActions, CubraReads, Market, OnStage, Position, RoundReads, Sealed, Stage } from './types';
 import { MarketState } from './types';
 import { runs, type RunMeta } from './runs';
 import { chainNow, setClockOffset } from '../lib/time';
 import { contractErrorName } from '../lib/errors';
 
-export const reads: CubraReads = IS_DEMO ? demoReads : chainReads;
-/** Phase 2 round views (vault v2). */
-/** Phase 2 round views: demo, or the chain's (loaded only when Phase 2 asks for them: P2-L-01). */
-export const loadRoundReads = async (): Promise<RoundReads> => (IS_DEMO ? demoRoundReads : (await import('../chain/rounds')).chainRoundReads);
+export const reads: CubraReads = chainReads;
+/** Phase 2 round views, loaded only when Phase 2 asks for them (P2-L-01). */
+export const loadRoundReads = async (): Promise<RoundReads> => (await import('../chain/rounds')).chainRoundReads;
 
 /** P2-H-02: polls with random jitter, so the wallet's and the profile's requests don't line up in time. */
-const jittered = (ms: number) => (IS_DEMO ? false : () => Math.round(ms * (0.7 + Math.random() * 0.6)));
-const READS_READY = IS_DEMO || CONTRACTS_READY;
+const jittered = (ms: number) => () => Math.round(ms * (0.7 + Math.random() * 0.6));
+const READS_READY = CONTRACTS_READY;
 
 /** The markets contract: stakes and payouts are its handles (the decryption request names it). */
-export const MARKETS_ADDRESS = IS_DEMO ? DEMO_MARKETS : ADDRESSES.markets;
+export const MARKETS_ADDRESS = ADDRESSES.markets;
 
-/** The connected account: the demo wallet in demo mode, the wagmi connection otherwise. */
+/** The connected account. */
 export function useMe(): { address?: Address; isConnected: boolean; connector?: string } {
-  const demo = useDemoConnected();
   const conn = useConnection();
-  const address = IS_DEMO ? (demo ? DEMO_ACCOUNT : undefined) : conn.address;
+  const address = conn.address;
   const profile = useProfile();
   // Phase 2: the profile belongs to the wallet that opened it. Another wallet, or none, locks it.
   const stale = PHASE2 && profile.status !== 'locked' && profile.wallet !== address;
@@ -40,9 +37,9 @@ export function useMe(): { address?: Address; isConnected: boolean; connector?: 
   }, [stale]);
   // Decrypted values belong to one wallet, chain and (Phase 2) open profile; any change wipes them.
   const prof = PHASE2 && profile.status === 'open' && !stale ? `:${profile.address}` : '';
-  const owner = address ? `${address}:${IS_DEMO ? 'demo' : conn.chainId}${prof}` : undefined;
+  const owner = address ? `${address}:${conn.chainId}${prof}` : undefined;
   useEffect(() => resetRevealedFor(owner), [owner]);
-  return { address, isConnected: Boolean(address), connector: IS_DEMO ? 'Demo wallet' : conn.connector?.name };
+  return { address, isConnected: Boolean(address), connector: conn.connector?.name };
 }
 
 /**
@@ -58,16 +55,13 @@ export function useActor(): Address | undefined {
 
 export function useDisconnectMe() {
   const { mutate } = useDisconnect();
-  return () => (IS_DEMO ? demoConnection.set(false) : mutate());
+  return () => mutate();
 }
 
-/** Demo data changes outside React Query; refetch when it does. */
-export function useDemoSync() {
-  const qc = useQueryClient();
-  useEffect(() => (IS_DEMO ? onDemoChange(() => void qc.invalidateQueries({ queryKey: ['cubra'] })) : undefined), [qc]);
-  // Follow the chain's clock (a local node can be moved ahead with evm_increaseTime).
+/** Follow the chain's clock. */
+export function useChainClock() {
   useEffect(() => {
-    if (IS_DEMO || !CONTRACTS_READY) return;
+    if (!CONTRACTS_READY) return;
     let live = true;
     const sync = () =>
       latestBlockTime()
@@ -83,7 +77,7 @@ export function useDemoSync() {
 }
 
 export function useMarkets() {
-  return useQuery({ queryKey: ['cubra', 'markets'], queryFn: () => reads.markets(), enabled: READS_READY, refetchInterval: IS_DEMO ? false : 15_000 });
+  return useQuery({ queryKey: ['cubra', 'markets'], queryFn: () => reads.markets(), enabled: READS_READY, refetchInterval: 15_000 });
 }
 
 export function useMarket(id: bigint | undefined) {
@@ -91,7 +85,7 @@ export function useMarket(id: bigint | undefined) {
     queryKey: ['cubra', 'market', id?.toString()],
     queryFn: () => reads.market(id as bigint),
     enabled: READS_READY && id !== undefined,
-    refetchInterval: IS_DEMO ? false : 8_000,
+    refetchInterval: 8_000,
   });
 }
 
@@ -118,9 +112,20 @@ export function useVoidReason(m: Market | undefined) {
   });
 }
 
+/** Bonds the connected account can withdraw from the markets contract. */
+export function useBondCredit() {
+  const { address } = useMe();
+  return useQuery({
+    queryKey: ['cubra', 'bondCredit', address],
+    queryFn: () => reads.bondCredit(address as Address),
+    enabled: READS_READY && Boolean(address),
+    refetchInterval: 15_000,
+  });
+}
+
 /** The vault's binding (challenger C-01), read live. */
 export function useVaultBinding() {
-  return useQuery({ queryKey: ['cubra', 'binding'], queryFn: () => reads.vaultBinding(), enabled: READS_READY, refetchInterval: IS_DEMO ? false : 30_000 });
+  return useQuery({ queryKey: ['cubra', 'binding'], queryFn: () => reads.vaultBinding(), enabled: READS_READY, refetchInterval: 30_000 });
 }
 
 /** Distinct addresses that bet in a market (the bettorCount view); null when it can't be read (CHALLENGE M-01). */
@@ -129,7 +134,7 @@ export function useBettorCount(id: bigint | undefined) {
     queryKey: ['cubra', 'bettors', id?.toString()],
     queryFn: () => reads.bettorCount(id as bigint),
     enabled: READS_READY && id !== undefined,
-    refetchInterval: IS_DEMO ? false : 15_000,
+    refetchInterval: 15_000,
   });
 }
 
@@ -147,7 +152,7 @@ export const positionQuery = (id: bigint | undefined, address: Address | undefin
   queryFn: () => reads.position(id as bigint, address as Address),
   enabled: READS_READY && id !== undefined && Boolean(address),
   // The keeper's claimFor can pay a position in while the page is open: keep unclaimed ones fresh.
-  refetchInterval: (q: { state: { data?: Position } }) => (!IS_DEMO && q.state.data && !q.state.data.claimed ? Math.round(15_000 * (0.7 + Math.random() * 0.6)) : false),
+  refetchInterval: (q: { state: { data?: Position } }) => (q.state.data && !q.state.data.claimed ? Math.round(15_000 * (0.7 + Math.random() * 0.6)) : false),
 });
 
 export function usePosition(id: bigint | undefined) {
@@ -192,12 +197,12 @@ export function useBalances() {
     queryFn: async () => {
       const a = address as Address;
       // Phase 2: the profile's balance is read on its own client, a moment apart from the wallet's (P2-H-02).
-      const vaultQ = PHASE2 && !IS_DEMO ? new Promise((r) => setTimeout(r, 400 + Math.random() * 1600)).then(() => reads.vaultBalance(actor as Address)) : reads.vaultBalance(actor as Address);
+      const vaultQ = PHASE2 ? new Promise((r) => setTimeout(r, 400 + Math.random() * 1600)).then(() => reads.vaultBalance(actor as Address)) : reads.vaultBalance(actor as Address);
       const [usdc, cusdc, vault] = await Promise.all([reads.usdcBalance(a), reads.cusdcBalance(a), vaultQ]);
       return { usdc, cusdc, vault };
     },
     enabled: READS_READY && Boolean(address) && Boolean(actor),
-    refetchInterval: IS_DEMO ? false : 10_000,
+    refetchInterval: 10_000,
   });
   return q;
 }
@@ -213,7 +218,7 @@ export function useWalletBalances() {
       return { usdc, cusdc };
     },
     enabled: READS_READY && Boolean(address),
-    refetchInterval: IS_DEMO ? false : 10_000,
+    refetchInterval: 10_000,
   });
 }
 
@@ -311,7 +316,7 @@ export function useFreeOneTime() {
   return useQuery({
     queryKey: ['cubra', 'p2', 'ot', actor, nextOneTimeIndex()],
     queryFn: async () => {
-      const used = IS_DEMO ? async () => false : (await import('../chain/profileRpc')).oneTimeUsed;
+      const used = (await import('../chain/profileRpc')).oneTimeUsed;
       return (await nextFreeOneTime(used)) ?? null;
     },
     enabled: ROUNDS_READY && Boolean(actor),
@@ -351,6 +356,7 @@ const NAMED: Record<string, string> = {
   CubraNotOracle: 'Only the oracle can do this. Nothing was taken.',
   OwnableUnauthorizedAccount: 'Only the team multisig can do this. Nothing was taken.',
   CubraCreatorCannotChallenge: 'A creator can’t challenge their own outcome.',
+  CubraNoBondCredit: 'There is no bond to withdraw. Nothing was taken.',
   // Phase 2 rounds (vault v3)
   CubraVaultAlreadyInRound: 'This wallet already has a deposit in the open round. Wait for the next round. Nothing was taken.',
   CubraVaultAlreadyPaid: 'Already paid out from this round.',

@@ -13,7 +13,7 @@ import { ProfilePanel } from '../components/Profile';
 import { Dots, SealedAmount, SealedTag, WhoTag } from '../components/Sealed';
 import { Empty, NotDeployed } from '../components/States';
 import { OkLine, Steps, type StepDef } from '../components/Steps';
-import { CHAIN_ID, CONTRACTS_READY, IS_DEMO } from '../config/mode';
+import { CHAIN_ID, CONTRACTS_READY } from '../config/mode';
 import { usePrefetchEncryption } from '../config/zamaWorker';
 import { useActions } from '../data/actionsContext';
 import {
@@ -74,9 +74,9 @@ function roundState(r: RoundInfo, min: number | undefined, noun: string): string
 
 /**
  * P2-L-04: the app closes a round only when the services' close policy would (target size in live slots, or the
- * maximum wait): profile/shared/closePolicy.ts, a byte-for-byte copy of services/lib/closePolicy.ts. Demo: local.
+ * maximum wait): profile/shared/closePolicy.ts, a byte-for-byte copy of services/lib/closePolicy.ts.
  */
-const CLOSE_POLICY = closePolicyFor(IS_DEMO ? 31337 : CHAIN_ID);
+const CLOSE_POLICY = closePolicyFor(CHAIN_ID);
 const canClose = (r: RoundInfo) => shouldClose({ ...r, liveSlots: r.live, openedAt: BigInt(r.openedAt) }, CLOSE_POLICY, BigInt(chainNow()));
 const policyWait = () => {
   const h = CLOSE_POLICY.maxWaitSeconds / 3600;
@@ -156,7 +156,7 @@ export default function MoneyPhase2() {
   return (
     <div className="wrap pb p2">
       {head}
-      {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
+      {!CONTRACTS_READY && <NotDeployed />}
       {(mint.busy || mint.error || mint.stage === 'done') && (
         <div className="mint-st">
           {mint.stage === 'done' && !mint.error ? (

@@ -1,6 +1,4 @@
 import { createContext, useContext } from 'react';
-import { IS_DEMO } from '../config/mode';
-import { demoActions } from '../demo/store';
 import type { CubraActions } from './types';
 
 const notReady = (): never => {
@@ -9,7 +7,7 @@ const notReady = (): never => {
 /** Stands in for the chain actions until the Zama SDK has loaded. */
 export const loading = new Proxy({} as CubraActions, { get: () => notReady });
 
-export const ActionsCtx = createContext<{ actions: CubraActions; ready: boolean }>({ actions: IS_DEMO ? demoActions : loading, ready: IS_DEMO });
+export const ActionsCtx = createContext<{ actions: CubraActions; ready: boolean }>({ actions: loading, ready: false });
 
 export function useActions() {
   return useContext(ActionsCtx);

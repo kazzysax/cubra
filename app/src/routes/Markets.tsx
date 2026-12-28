@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { categoryIcon } from '../components/icons';
 import { MarketCard, MarketCardSkeleton } from '../components/MarketCard';
 import { Empty, ErrorState, NotDeployed } from '../components/States';
-import { CONTRACTS_READY, IS_DEMO } from '../config/mode';
+import { CONTRACTS_READY } from '../config/mode';
 import { phaseOf, useMarkets, useMine, usePositions } from '../data/hooks';
 import { MarketKind, type Market } from '../data/types';
 import { CATEGORIES } from '../lib/categories';
@@ -196,7 +196,7 @@ export function MarketsPage() {
           ))}
         </div>
 
-        {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
+        {!CONTRACTS_READY && <NotDeployed />}
         {markets.isError && <ErrorState error={markets.error} retry={() => void markets.refetch()} />}
 
         <div className="grid" id="mk-grid" aria-busy={markets.isLoading}>

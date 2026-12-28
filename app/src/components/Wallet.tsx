@@ -1,15 +1,14 @@
 /**
- * Wallet: connect (injected / EIP-6963 wallets; the Hardhat test accounts on the local node; the demo wallet
- * in demo mode), the account menu, the network badge and the sealed balance chip.
+ * Wallet: connect (injected / EIP-6963 wallets), the account menu, the network badge and the sealed balance chip.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useConnect, useConnection, useConnectors, useSwitchChain } from 'wagmi';
-import { HARDHAT_ACCOUNTS, rememberLocal, storedLocalAccount } from '../chain/localConnector';
-import { CHAIN_ID, explorerAddress, IS_DEMO, MODE, MODE_LABEL } from '../config/mode';
+import { DEV_CONNECTOR_ID, DevAccountSwitch, DevConnect, forgetDevAccount } from '../dev-wallet';
+import { CHAIN_ID, explorerAddress, MODE, MODE_LABEL } from '../config/mode';
 import { useActions } from '../data/actionsContext';
 import { friendlyError, useBalances, useDisconnectMe, useMe, useReveal, valueOf } from '../data/hooks';
-import { demoConnection, forget, revealed } from '../data/session';
+import { forget, revealed } from '../data/session';
 import { openConnect, setConnectOpen, useConnectOpen } from '../data/ui';
 import { shortAddress } from '../lib/format';
 import { Dialog } from './Dialog';
@@ -17,14 +16,12 @@ import { Icon } from './Icon';
 import { Identicon } from './Identicon';
 import { SealedAmount } from './Sealed';
 
-type LocalConnector = { selectAccount?: (i: number) => void };
-
 /** The network as one short word on narrow screens (CRITIQUE-01 m12). */
-const SHORT_LABEL = { demo: 'Demo', local: 'Local', testnet: 'Testnet' } as const;
+const SHORT_LABEL = { local: 'Local', testnet: 'Testnet' } as const;
 
 export function NetworkBadge() {
   const conn = useConnection();
-  const wrong = !IS_DEMO && conn.isConnected && conn.chainId !== CHAIN_ID;
+  const wrong = conn.isConnected && conn.chainId !== CHAIN_ID;
   return (
     <span className={wrong ? 'net bad' : 'net'} title={wrong ? 'Your wallet is on another network' : `Network: ${MODE_LABEL[MODE]}`}>
       <i aria-hidden="true" />
@@ -143,21 +140,16 @@ export function ConnectDialog() {
   const connectors = useConnectors();
   const { mutateAsync, isPending, variables } = useConnect();
   const [err, setErr] = useState<string>();
-  const [acct, setAcct] = useState(storedLocalAccount());
 
-  const injected = connectors.filter((c) => c.id !== 'cubra-local');
+  const injected = connectors.filter((c) => c.id !== DEV_CONNECTOR_ID);
   // Prefer EIP-6963 wallets; keep the generic injected one only if no wallet announced itself.
   const announced = injected.filter((c) => c.id !== 'injected');
   const wallets = announced.length ? announced : injected;
-  const local = connectors.find((c) => c.id === 'cubra-local');
+  const local = connectors.find((c) => c.id === DEV_CONNECTOR_ID);
 
   const connect = async (c: (typeof connectors)[number]) => {
     setErr(undefined);
     try {
-      if (c.id === 'cubra-local') {
-        localStorage.setItem('cubra.localAccount', String(acct));
-        rememberLocal(true);
-      }
       await mutateAsync({ connector: c, chainId: CHAIN_ID });
       onClose();
     } catch (e) {
@@ -168,65 +160,18 @@ export function ConnectDialog() {
   return (
     <Dialog open={open} onClose={onClose} title="Connect">
       <div className="dlg-b">
-        {IS_DEMO ? (
-          <>
-            <button
-              type="button"
-              className="opt"
-              onClick={() => {
-                demoConnection.set(true);
-                onClose();
-              }}
-            >
-              <Identicon address="demo" />
-              <span className="grow">
-                <b>Demo wallet</b>
-                <small>Sample account and amounts. Nothing is sent to a chain.</small>
-              </span>
-              <Icon name="right" />
-            </button>
-          </>
-        ) : (
-          <>
-            {local && (
-              <div className="opt col">
-                <div className="row">
-                  <Identicon address={HARDHAT_ACCOUNTS[acct]} />
-                  <span className="grow">
-                    <b>Hardhat test account</b>
-                    <small>Local node only. The node signs for its own unlocked test accounts.</small>
-                  </span>
-                </div>
-                <div className="row">
-                  <label className="sr" htmlFor="acct">
-                    Test account
-                  </label>
-                  <select id="acct" className="select grow" value={acct} onChange={(e) => setAcct(Number(e.target.value))}>
-                    {HARDHAT_ACCOUNTS.map((a, i) => (
-                      <option key={a} value={i}>
-                        Account {i}: {shortAddress(a)}
-                      </option>
-                    ))}
-                  </select>
-                  <button type="button" className="btn btn-ghost sm" disabled={isPending} onClick={() => void connect(local)}>
-                    {isPending && variables?.connector === local ? 'Connecting…' : 'Use'}
-                  </button>
-                </div>
-              </div>
-            )}
-            {wallets.map((c) => (
-              <button type="button" key={c.uid} className="opt" disabled={isPending} onClick={() => void connect(c)}>
-                {c.icon ? <img src={c.icon} alt="" width={26} height={26} className="wicon" /> : <Icon name="wallet" className="s20" />}
-                <span className="grow">
-                  <b>{c.id === 'injected' ? 'Browser wallet' : c.name}</b>
-                  <small>{isPending && variables?.connector === c ? 'Check your wallet…' : MODE === 'testnet' ? 'BNB Chain testnet' : 'Local node, chain 31337'}</small>
-                </span>
-                <Icon name="right" />
-              </button>
-            ))}
-            {wallets.length === 0 && !local && <p className="muted">No browser wallet found. Install one, then reload this page.</p>}
-          </>
-        )}
+        <DevConnect connect={connect} pending={isPending} />
+        {wallets.map((c) => (
+          <button type="button" key={c.uid} className="opt" disabled={isPending} onClick={() => void connect(c)}>
+            {c.icon ? <img src={c.icon} alt="" width={26} height={26} className="wicon" /> : <Icon name="wallet" className="s20" />}
+            <span className="grow">
+              <b>{c.id === 'injected' ? 'Browser wallet' : c.name}</b>
+              <small>{isPending && variables?.connector === c ? 'Check your wallet…' : MODE === 'testnet' ? 'BNB Chain testnet' : 'Local node, chain 31337'}</small>
+            </span>
+            <Icon name="right" />
+          </button>
+        ))}
+        {wallets.length === 0 && !local && <p className="muted">No browser wallet found. Install one, then reload this page.</p>}
         {err && (
           <p className="step-err" role="alert">
             <span className="bang" aria-hidden="true">
@@ -247,9 +192,7 @@ function AccountDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const disconnect = useDisconnectMe();
   const { mutate: switchChain, isPending: switching } = useSwitchChain();
   const [copied, setCopied] = useState(false);
-  const wrong = !IS_DEMO && conn.chainId !== CHAIN_ID;
-  const isLocal = conn.connector?.id === 'cubra-local';
-  const idx = me.address ? HARDHAT_ACCOUNTS.findIndex((a) => a.toLowerCase() === me.address?.toLowerCase()) : -1;
+  const wrong = conn.chainId !== CHAIN_ID;
   if (!me.address) return null;
   return (
     <Dialog open={open} onClose={onClose} title="Account">
@@ -258,7 +201,7 @@ function AccountDialog({ open, onClose }: { open: boolean; onClose: () => void }
           <Identicon address={me.address} size={40} />
           <div className="grow">
             <div className="mono addr">{shortAddress(me.address, 8, 6)}</div>
-            <small className="steel">{me.connector ?? 'Wallet'}{isLocal && idx >= 0 ? `, account ${idx}` : ''}</small>
+            <small className="steel">{me.connector ?? 'Wallet'}</small>
           </div>
           <button
             type="button"
@@ -282,25 +225,7 @@ function AccountDialog({ open, onClose }: { open: boolean; onClose: () => void }
             </button>
           </div>
         )}
-        {isLocal && (
-          <div className="row">
-            <label className="t-label" htmlFor="acct2">
-              Test account
-            </label>
-            <select
-              id="acct2"
-              className="select grow"
-              value={idx}
-              onChange={(e) => (conn.connector as unknown as LocalConnector).selectAccount?.(Number(e.target.value))}
-            >
-              {HARDHAT_ACCOUNTS.map((a, i) => (
-                <option key={a} value={i}>
-                  Account {i}: {shortAddress(a)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <DevAccountSwitch />
         <nav className="acct-links" aria-label="Account">
           <Link to="/portfolio" onClick={onClose}>
             <Icon name="pie" /> Portfolio
@@ -323,7 +248,7 @@ function AccountDialog({ open, onClose }: { open: boolean; onClose: () => void }
           type="button"
           className="btn btn-ghost block"
           onClick={() => {
-            if (isLocal) rememberLocal(false);
+            forgetDevAccount();
             disconnect();
             onClose();
           }}

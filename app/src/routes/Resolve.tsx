@@ -5,13 +5,14 @@
  */
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { BondCredit } from '../components/BondCredit';
 import { Icon } from '../components/Icon';
 import { MarketLogo } from '../components/MarketLogo';
 import { Identicon } from '../components/Identicon';
 import { WhoTag } from '../components/Sealed';
 import { Empty, ErrorState, NotDeployed } from '../components/States';
 import { OkLine, Steps } from '../components/Steps';
-import { CONTRACTS_READY, IS_DEMO, ON_CHAIN } from '../config/mode';
+import { CONTRACTS_READY, ON_CHAIN } from '../config/mode';
 import { useActions } from '../data/actionsContext';
 import { phaseOf, useDeadlines, useMarkets, useMe, useParams, useRun, type Phase } from '../data/hooks';
 import { MarketKind, type Market } from '../data/types';
@@ -46,12 +47,13 @@ export default function ResolvePage() {
           <p className="ph-sub">Outcomes are public. Positions, pools and payouts stay sealed through all of it.</p>
         </div>
       </div>
-      {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
+      {!CONTRACTS_READY && <NotDeployed />}
       {markets.isError && <ErrorState error={markets.error} retry={() => void markets.refetch()} />}
       <p className="hint rs-note">
         <Icon name="info" />
-        {BONDS_PUBLIC} The creator proposes; anyone can challenge within the window; the team multisig decides challenges.
+        {BONDS_PUBLIC} The creator (community) or the oracle (imported) proposes; anyone can challenge within the window; the oracle decides challenges and has the final word.
       </p>
+      <BondCredit />
 
       {/* CRITIQUE-01 m9: with nothing waiting, one empty state and no section headers. */}
       {!markets.isLoading && list.length === 0 ? (
@@ -117,7 +119,7 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
   if (timedOut) {
     line =
       phase === 'challenged'
-        ? `The challenge wasn’t decided within ${limit} of close. Anyone can cancel the market: everyone gets their exact stake back, and the creator gets both bonds.`
+        ? 'The challenge wasn’t decided in time. Anyone can cancel the market: everyone gets their exact stake back, and each bond goes back to whoever posted it.'
         : `No outcome came within ${limit} of close. Anyone can cancel the market: everyone gets their exact stake back.`;
     acts.push({ label: 'Cancel with refunds', f: (on) => actions.finalize(m.id, on) });
   } else if (phase === 'awaiting') {
@@ -130,7 +132,7 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
         acts.push({ label: 'Propose Yes', f: (on) => actions.proposeOutcome(m.id, true, on) });
         acts.push({ label: 'Propose No', f: (on) => actions.proposeOutcome(m.id, false, on) });
       }
-    } else line = 'Waiting for the oracle (the team multisig) to post the result.';
+    } else line = 'Waiting for the oracle (the team multisig) to propose the result.';
   } else if (phase === 'proposed') {
     const open = d?.challengeUntil ? now < d.challengeUntil : true;
     line = (
@@ -139,12 +141,12 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
         {open ? `Challenge window ends ${d?.challengeUntil ? `${formatClose(d.challengeUntil)} (${countdown(d.challengeUntil, now)} left)` : 'soon'}.` : 'The challenge window is over; anyone can finalize.'}
       </>
     );
-    if (open && !mine && me.isConnected)
-      acts.push({ label: `Challenge for ${formatAmount(p?.challengeBond ?? 10_000_000n)} USDC`, f: (on) => actions.challenge(m.id, on), bond: true });
+    if (p && open && !(community && mine) && me.isConnected)
+      acts.push({ label: `Challenge for ${formatAmount(p.challengeBond)} USDC`, f: (on) => actions.challenge(m.id, on), bond: true });
     if (!open) acts.push({ label: 'Finalize the outcome', f: (on) => actions.finalize(m.id, on) });
   } else if (phase === 'challenged') {
     line = `Challenged. The team multisig decides; the side that loses the dispute loses its bond.${
-      d?.voidableAfter ? ` Not decided by ${formatClose(d.voidableAfter)}: the market can be cancelled with refunds, and the creator gets both bonds.` : ''
+      d?.voidableAfter ? ` Not decided by ${formatClose(d.voidableAfter)}: the market can be cancelled with refunds, and each bond goes back to whoever posted it.` : ''
     }`;
   } else {
     line = 'Not waiting for an outcome.';

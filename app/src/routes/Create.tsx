@@ -5,7 +5,7 @@ import { MarketCard } from '../components/MarketCard';
 import { WhoTag } from '../components/Sealed';
 import { NotDeployed } from '../components/States';
 import { OkLine, Steps } from '../components/Steps';
-import { CONTRACTS_READY, IS_DEMO, ON_CHAIN } from '../config/mode';
+import { CONTRACTS_READY, ON_CHAIN } from '../config/mode';
 import { useActions } from '../data/actionsContext';
 import { useBalances, useMe, useParams, useRun } from '../data/hooks';
 import { openConnect } from '../data/ui';
@@ -44,13 +44,19 @@ export default function CreatePage() {
   const [touched, setTouched] = useState(false);
 
   const p = params.data;
-  const bond = p?.creatorBond ?? 10_000_000n;
+  const bond = p?.creatorBond ?? 0n;
   const closeTime = close ? Math.floor(new Date(close).getTime() / 1000) : 0;
   const usdc = bal.data?.usdc;
   const errors = {
     q: q.trim().length < 10 ? 'Write the question in full, as a yes or no question.' : !q.trim().endsWith('?') ? 'End the question with a question mark.' : undefined,
     cat: cat ? undefined : 'Pick a category.',
-    close: !closeTime ? 'Pick a close date and time.' : closeTime < now + 3600 ? 'Close at least one hour from now.' : undefined,
+    close: !closeTime
+      ? 'Pick a close date and time.'
+      : closeTime < now + 3600
+        ? 'Close at least one hour from now.'
+        : closeTime > now + 365 * 86400 - 600
+          ? 'Close within a year from now.'
+          : undefined,
     criteria: criteria.trim().length < 12 ? 'Say exactly what decides Yes, and the source you’ll use.' : undefined,
   };
   const valid = Object.values(errors).every((e) => !e);
@@ -103,7 +109,7 @@ export default function CreatePage() {
             <p className="ph-sub">Community markets settle by their creator, with a public challenge window.</p>
           </div>
         </div>
-        {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
+        {!CONTRACTS_READY && <NotDeployed />}
 
         {done ? (
           <div className="panel cr-done">
@@ -196,7 +202,7 @@ export default function CreatePage() {
             <div className="bond">
               <div className="r">
                 <span>
-                  Bond: <b className="num">{formatAmount(bond)} USDC</b>, public. Returned if your outcome stands or the market is cancelled.
+                  Bond: <b className="num">{p ? formatAmount(bond) : '…'} USDC</b>, public. Returned to you (withdraw it on the Resolution page) if your outcome stands or the market is cancelled.
                 </span>
                 <WhoTag all>Everyone</WhoTag>
               </div>
@@ -204,7 +210,7 @@ export default function CreatePage() {
                 You propose the outcome{p ? ` within ${duration(p.creatorDeadline)} of close` : ''}. Anyone can challenge it
                 {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the team multisig decides
                 challenges, and the side it agrees with gets both bonds. If a challenge is still undecided {p ? duration(p.resolutionTimeout) : '30 days'} after
-                close, the market can be cancelled with refunds and you get both bonds. Miss your deadline, and the team multisig can post the outcome and
+                close, the market can be cancelled with refunds and each bond goes back. Miss your deadline, and the team multisig can post the outcome and
                 keep your bond. {BONDS_PUBLIC}
               </p>
             </div>

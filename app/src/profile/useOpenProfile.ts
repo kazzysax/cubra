@@ -1,32 +1,14 @@
 /** Open the private profile with the wallet's EIP-712 signature (Phase 2, profile key v2). */
-import { keccak256, toHex, type Address, type Hex } from 'viem';
+import { type Address, type Hex } from 'viem';
 import { getPublicClient, signTypedData } from 'wagmi/actions';
 import { wagmiConfig } from '../chain/wagmi';
-import { ADDRESSES, CHAIN_ID, IS_DEMO } from '../config/mode';
+import { ADDRESSES, CHAIN_ID } from '../config/mode';
 import { useMe } from '../data/hooks';
 import { openConnect } from '../data/ui';
 import { useNavigate } from 'react-router-dom';
 import { openProfile, useProfile, usesPassphrase, type ProfileOpener } from './store';
 
-/** Demo: a stand-in "vault" for the typed data's domain (no chain). */
-
 async function opener(account: Address): Promise<ProfileOpener> {
-  if (IS_DEMO) {
-    // A local stand-in wallet key, so the demo signature is real ECDSA and goes through the same derivation.
-    const { privateKeyToAccount } = await import('viem/accounts');
-    const demo = privateKeyToAccount(keccak256(toHex(`cubra-demo-wallet:${account}`)));
-    const { demoRoundReads, DEMO_VAULT } = await import('../demo/store');
-    return {
-      chainId: 31337,
-      vault: DEMO_VAULT,
-      signer: demo.address,
-      sign: async (td) => {
-        await new Promise((r) => setTimeout(r, 650));
-        return demo.signTypedData(td);
-      },
-      history: async () => ({ count: (await demoRoundReads.counts()).deposit, used: false }),
-    };
-  }
   if (!ADDRESSES.vault) throw new Error('No vault address yet. Waiting for contracts/exports.');
   return {
     chainId: CHAIN_ID,

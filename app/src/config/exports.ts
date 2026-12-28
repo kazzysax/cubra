@@ -6,10 +6,15 @@
  */
 import { getAddress, isAddress, type Abi, type Address } from 'viem';
 
-const files = import.meta.glob('../../../contracts/exports/**/*.json', { eager: true, import: 'default' }) as Record<
-  string,
-  unknown
->;
+// Local-node addresses (chain 31337) are read by the dev server only, never bundled into a build.
+const published = import.meta.glob(['../../../contracts/exports/**/*.json', '!../../../contracts/exports/deployments.31337.json'], {
+  eager: true,
+  import: 'default',
+}) as Record<string, unknown>;
+const local = import.meta.env.DEV
+  ? (import.meta.glob('../../../contracts/exports/deployments.31337.json', { eager: true, import: 'default' }) as Record<string, unknown>)
+  : {};
+const files = { ...published, ...local };
 
 const base = (path: string) => path.split('/').pop() ?? path;
 

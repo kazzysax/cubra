@@ -97,16 +97,17 @@ export const REFUNDED_MINIMUM_NOTE = 'Only you see this here. It’s never made 
 export const NEAR_MINIMUM =
   'Small markets are the weak spot: someone holding every other stake could work out yours from their own payouts. Large markets are the real protection.';
 /**
- * CONFIDENTIALITY §4, very few bettors and puppet accounts (CHALLENGE M-01). Shown in the ticket while fewer than
- * FEW_BETTORS distinct wallets have bet (participation is public), or as the general note when the app can't count.
+ * CONFIDENTIALITY §4, very few bettors and puppet accounts (CHALLENGE M-01). ALWAYS shown in the ticket: the wallet
+ * count includes wallets that bet nothing (an uncovered bet goes through as 0), so no count can show a market is
+ * big enough to hide in.
  */
-export const FEW_BETTORS = 10;
-export const FEW_BETTORS_NOTE = 'Few wallets have bet here so far. With so few bettors, your side or stake may be worked out from payouts.';
-export const SMALL_MARKET_NOTE = 'In a market with few bettors, your side or stake may be worked out from payouts.';
+export const SMALL_MARKET_NOTE = 'In a market with few real bettors, your side or stake may be worked out from payouts.';
+export const walletCountNote = (n: number) =>
+  `${n === 1 ? '1 wallet has' : `${n} wallets have`} bet here, some possibly with nothing, so this can’t show how many real bettors there are. ${SMALL_MARKET_NOTE}`;
 
 /** CONFIDENTIALITY §4, trust assumption. */
 export const ORACLE_TRUST =
-  'The Cubra team multisig posts imported outcomes and decides challenged community outcomes. It can’t see any stake, but you trust it to report outcomes honestly.';
+  'The Cubra oracle proposes imported outcomes, can close betting early and has the final word on every challenge. An unchallenged wrong outcome also becomes final. It can’t see any stake, but you trust it to report outcomes honestly.';
 
 /** CONFIDENTIALITY §1, user decryption. */
 export const USER_DECRYPTION =

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useConnection, useSwitchChain } from 'wagmi';
-import { CHAIN_ID, explorerTx, IS_DEMO, MODE, MODE_LABEL, ON_CHAIN } from '../config/mode';
+import { CHAIN_ID, explorerTx, MODE, MODE_LABEL, ON_CHAIN } from '../config/mode';
 import { isFirstEncryption, usePrefetchEncryption } from '../config/zamaWorker';
 import { useActions } from '../data/actionsContext';
 import { useActor, useBalances, useBettorCount, useMe, useParams, useReveal, useRun, valueOf } from '../data/hooks';
@@ -15,7 +15,7 @@ import { useOpenProfile } from '../profile/useOpenProfile';
 import { openConnect } from '../data/ui';
 import { MARKET_OPENING, type Market } from '../data/types';
 import { formatAmount, parseAmount, shortAddress } from '../lib/format';
-import { FEW_BETTORS, FEW_BETTORS_NOTE, SIDE_HIDDEN_SHORT, SIDE_SHOWN_SHORT, SMALL_MARKET_NOTE } from '../lib/privacy';
+import { SIDE_HIDDEN_SHORT, SIDE_SHOWN_SHORT, SMALL_MARKET_NOTE, walletCountNote } from '../lib/privacy';
 import { busyLabel } from '../lib/stages';
 import { Icon } from './Icon';
 import { Dots, SEAL_HOLD_MS, SealedAmount, SealingText, SealedTag } from './Sealed';
@@ -25,8 +25,7 @@ import { Switch } from './Switch';
 export type Side = 'yes' | 'no' | null;
 
 const NO_WALLET_HINT = {
-  demo: 'No side is picked for you. The demo wallet uses sample funds; nothing is sent to a chain.',
-  local: 'Connect a Hardhat test account, or any wallet on the local node, to take a position.',
+  local: import.meta.env.DEV ? 'Connect a Hardhat test account, or any wallet on the local node, to take a position.' : '',
   testnet: 'No side is picked for you. Cubra works with any EVM wallet on BSC testnet.',
 } as const;
 
@@ -92,7 +91,7 @@ export function Ticket({
   const balance = valueOf(rev.revealed, vaultHandle);
   const minStake = params.data?.minStake ?? 1_000_000n;
   const fee = params.data ? params.data.feeBps / 100 : undefined;
-  const wrongNet = !IS_DEMO && me.isConnected && conn.chainId !== CHAIN_ID;
+  const wrongNet = me.isConnected && conn.chainId !== CHAIN_ID;
   const sealing = run.busy || run.stage === 'done' || (hold && !run.error);
   const done = run.stage === 'done' && !run.busy && !run.error && !hold;
   const loading = loadingEnc && run.stage === 'encrypting';
@@ -296,10 +295,10 @@ export function Ticket({
       )}
       {noFunds && !run.busy && <p className="hint">Your Cubra balance is 0. Add funds privately first, then come back.</p>}
       {/* CHALLENGE M-01: participation is public, so say plainly when a market is small enough to deduce from. */}
-      {!sealing && (bettors.data === null || (bettors.data !== undefined && bettors.data < FEW_BETTORS)) && (
+      {!sealing && (
         <p className="hint few">
           <Icon name="info" />
-          {bettors.data === null ? SMALL_MARKET_NOTE : FEW_BETTORS_NOTE}
+          {bettors.data ? walletCountNote(bettors.data) : SMALL_MARKET_NOTE}
         </p>
       )}
       <div className="sumrows">

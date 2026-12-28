@@ -158,6 +158,9 @@ export const chainReads: CubraReads = {
       settlementTimeout: Number(settleTimeout),
     };
   },
+  async bondCredit(account) {
+    return readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'bondCreditOf', args: [account] }) as Promise<bigint>;
+  },
   async minimumMetHandle(id) {
     return readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'minimumMetHandle', args: [id] });
   },

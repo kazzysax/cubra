@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Empty, NotDeployed } from '../components/States';
 import { OkLine, Steps } from '../components/Steps';
-import { CONTRACTS_READY, IS_DEMO } from '../config/mode';
+import { CONTRACTS_READY } from '../config/mode';
 import { useActions } from '../data/actionsContext';
 import { phaseOf, useDeadlines, useMarkets, useMe, useParams, useRun, type Phase } from '../data/hooks';
 import { MarketKind, type Market, type OnStage } from '../data/types';
@@ -66,20 +66,38 @@ export default function TeamPage() {
           </p>
         </div>
       </div>
-      {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
+      {!CONTRACTS_READY && <NotDeployed />}
 
       {isOracle && (
-        <Panel title="Post imported outcomes" sub="Oracle. After close; no transaction is needed to close a market.">
+        <Panel title="Close betting early" sub="Oracle. Use it the moment an answer is known, before anyone can bet on it.">
+          {by(['open', 'closing']).length ? (
+            by(['open', 'closing']).map((m) => (
+              <Row key={String(m.id)} m={m} sub={`Closes ${formatClose(m.closeTime)}`}>
+                {(go, a) => (
+                  <button type="button" className="btn btn-ghost sm" onClick={() => go((on) => a.closeNow(m.id, on))}>
+                    Close betting now
+                  </button>
+                )}
+              </Row>
+            ))
+          ) : (
+            <p className="steel">No market is open.</p>
+          )}
+        </Panel>
+      )}
+
+      {isOracle && (
+        <Panel title="Propose imported outcomes" sub="Oracle. After close; final after the challenge window, unless challenged.">
           {importedAwaiting.length ? (
             importedAwaiting.map((m) => (
               <Row key={String(m.id)} m={m} sub={`Closed ${formatClose(m.closeTime)}`}>
                 {(go, a) => (
                   <>
                     <button type="button" className="btn btn-ghost sm" onClick={() => go((on) => a.resolve(m.id, true, on))}>
-                      Resolve Yes
+                      Propose Yes
                     </button>
                     <button type="button" className="btn btn-ghost sm" onClick={() => go((on) => a.resolve(m.id, false, on))}>
-                      Resolve No
+                      Propose No
                     </button>
                   </>
                 )}

@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon';
 import { Dots, SealedAmount, SealedTag, WhoTag } from '../components/Sealed';
 import { Empty, NotDeployed } from '../components/States';
 import { OkLine, Steps } from '../components/Steps';
-import { CONTRACTS_READY, IS_DEMO } from '../config/mode';
+import { CONTRACTS_READY } from '../config/mode';
 import { usePrefetchEncryption } from '../config/zamaWorker';
 import { useActions } from '../data/actionsContext';
 import { useBalances, useMe, useReveal, useRun, valueOf } from '../data/hooks';
@@ -54,7 +54,7 @@ function MoneyPhase1() {
     <div className="ph">
       <div>
         <h1 className="d-l">Money</h1>
-        <p className="ph-sub">Move funds into Cubra and back. Inside Cubra, only you can see your balance.</p>
+        <p className="ph-sub">Move funds into Cubra and back. Inside Cubra, only you can see your balance. USDC and cUSDC here are BSC testnet test money with no value.</p>
       </div>
       {me.isConnected && (
         <button
@@ -94,7 +94,7 @@ function MoneyPhase1() {
   return (
     <div className="wrap pb">
       {head}
-      {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
+      {!CONTRACTS_READY && <NotDeployed />}
       {(mint.busy || mint.error || mint.stage === 'done') && (
         <div className="mint-st">
           {mint.stage === 'done' && !mint.error ? (

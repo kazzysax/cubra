@@ -6,7 +6,7 @@ import { wagmiConfig } from './chain/wagmi';
 import { Shell } from './components/Shell';
 import { PageLoading } from './components/States';
 import { ActionsProvider } from './data/actions';
-import { useDemoSync } from './data/hooks';
+import { useChainClock } from './data/hooks';
 import { MarketsPage } from './routes/Markets';
 
 const MarketPage = lazy(() => import('./routes/Market'));
@@ -24,8 +24,8 @@ const queryClient = new QueryClient({
   },
 });
 
-function DemoSync() {
-  useDemoSync();
+function ChainClock() {
+  useChainClock();
   return null;
 }
 
@@ -34,7 +34,7 @@ export function App() {
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         <ActionsProvider>
-          <DemoSync />
+          <ChainClock />
           <BrowserRouter>
             <Shell>
               <Suspense fallback={<PageLoading />}>

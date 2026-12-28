@@ -30,7 +30,7 @@ const common = {
 
 /** The FHE chain preset and transport for this mode (shared with the Phase 2 profile SDK, chain/profileChain.ts). */
 export function fheTarget() {
-  if (MODE === 'testnet') {
+  if (!import.meta.env.DEV || MODE === 'testnet') {
     const chain = { ...bscTestnet, network: BSC_RPC };
     return { chain, relayer: web({ offloadWorker: ZAMA_WORKER_URL }) };
   }

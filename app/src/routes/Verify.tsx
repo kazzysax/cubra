@@ -8,8 +8,7 @@ import { isAddressEqual, zeroAddress, zeroHash, type Address, type Hex } from 'v
 import { Icon } from '../components/Icon';
 import { SealedTag, WhoTag } from '../components/Sealed';
 import { StepIcon } from '../components/Steps';
-import { DEMO_VAULT } from '../demo/store';
-import { ADDRESSES, ADDRESS_SOURCE, CHAIN_ID, deployment, explorerAddress, IS_DEMO, MODE, MODE_LABEL, ZAMA_CONTRACTS, PERMIT_TTL_DAYS } from '../config/mode';
+import { ADDRESSES, ADDRESS_SOURCE, CHAIN_ID, deployment, explorerAddress, MODE, MODE_LABEL, ZAMA_CONTRACTS, PERMIT_TTL_DAYS } from '../config/mode';
 import { MARKETS_ADDRESS, reads, loadRoundReads, useActor, useMarkets, useMe, useParams, useRoundRules, useVaultBinding } from '../data/hooks';
 import { P2_ROUND_RULE } from '../lib/privacy';
 import { useProfile } from '../profile/store';
@@ -83,7 +82,7 @@ function AddrRow({ name, role, address }: { name: string; role: string; address?
             <Copy text={address} />
           </span>
         ) : (
-          <span className="steel">{IS_DEMO ? 'Not used in demo mode' : 'Not deployed on this network yet'}</span>
+          <span className="steel">Not deployed on this network yet</span>
         )}
       </td>
       <td className="links">
@@ -124,39 +123,30 @@ export default function VerifyPage() {
           Network and contracts
         </h2>
         <p className="vline">
-          {IS_DEMO ? (
+          {MODE_LABEL[MODE]}, chain id <span className="mono">{CHAIN_ID}</span>. Addresses from <span className="mono">{ADDRESS_SOURCE ?? 'built-in token list'}</span>
+          {deployment?.commit && (
             <>
-              <span className="demo-pill">Demo data</span> Sample data in this tab. Nothing below is on a chain; build with <span className="mono">--mode local-node</span>{' '}
-              or <span className="mono">testnet</span> to check real contracts.
-            </>
-          ) : (
-            <>
-              {MODE_LABEL[MODE]}, chain id <span className="mono">{CHAIN_ID}</span>. Addresses from <span className="mono">{ADDRESS_SOURCE ?? 'built-in token list'}</span>
-              {deployment?.commit && (
-                <>
-                  , commit <span className="mono">{deployment.commit.slice(0, 10)}</span>
-                </>
-              )}
-              {deployment?.compiler && (
-                <>
-                  , solc <span className="mono">{deployment.compiler}</span>
-                </>
-              )}
-              . ABIs: markets from <span className="mono">{abiSource.markets}</span>, vault from <span className="mono">{abiSource.vault}</span>.
+              , commit <span className="mono">{deployment.commit.slice(0, 10)}</span>
             </>
           )}
+          {deployment?.compiler && (
+            <>
+              , solc <span className="mono">{deployment.compiler}</span>
+            </>
+          )}
+          . ABIs: markets from <span className="mono">{abiSource.markets}</span>, vault from <span className="mono">{abiSource.vault}</span>.
         </p>
         <div className="vtable-wrap">
           <table className="vtable">
             <tbody>
-              <AddrRow name="CubraMarkets" role="Markets, sealed pools, settlement, claims" address={IS_DEMO ? undefined : ADDRESSES.markets} />
-              <AddrRow name="CubraVault" role="Your sealed Cubra balance" address={IS_DEMO ? undefined : ADDRESSES.vault} />
-              <AddrRow name="cUSDC" role="Confidential USDC (ERC-7984 wrapper)" address={IS_DEMO ? undefined : ADDRESSES.cusdc} />
-              <AddrRow name="USDC" role="Public test USDC, used for bonds" address={IS_DEMO ? undefined : ADDRESSES.usdc} />
-              {p && !IS_DEMO && <AddrRow name="Oracle" role="Posts imported outcomes (team multisig)" address={p.oracle} />}
-              {p && !IS_DEMO && <AddrRow name="Admin" role="Owner: imports markets, decides challenges" address={p.admin} />}
+              <AddrRow name="CubraMarkets" role="Markets, sealed pools, settlement, claims" address={ADDRESSES.markets} />
+              <AddrRow name="CubraVault" role="Your sealed Cubra balance" address={ADDRESSES.vault} />
+              <AddrRow name="cUSDC" role="Confidential USDC (ERC-7984 wrapper)" address={ADDRESSES.cusdc} />
+              <AddrRow name="USDC" role="Public test USDC, used for bonds" address={ADDRESSES.usdc} />
+              {p && <AddrRow name="Oracle" role="Proposes outcomes, closes early, decides challenges" address={p.oracle} />}
+              {p && <AddrRow name="Admin" role="Owner: imports markets, can replace the oracle" address={p.admin} />}
               {(ZAMA_CONTRACTS[CHAIN_ID] ?? []).map((z) => (
-                <AddrRow key={z.name} name={`Zama ${z.name}`} role="Zama protocol" address={IS_DEMO ? undefined : z.address} />
+                <AddrRow key={z.name} name={`Zama ${z.name}`} role="Zama protocol" address={z.address} />
               ))}
             </tbody>
           </table>
@@ -264,7 +254,7 @@ const same = (a: Address | undefined, b: Address | undefined) => Boolean(a && b 
 function VaultBindingCheck() {
   const q = useVaultBinding();
   const b = q.data;
-  const vault = IS_DEMO ? DEMO_VAULT : ADDRESSES.vault;
+  const vault = ADDRESSES.vault;
   const rows: { k: string; call: string; value?: Address; ok?: boolean; want: string }[] = [
     { k: 'Bound to CubraMarkets', call: 'vault.markets()', value: b?.markets, ok: b && same(b.markets, MARKETS_ADDRESS), want: 'the CubraMarkets address above' },
     { k: 'No owner', call: 'vault.owner()', value: b?.owner, ok: b && b.owner === zeroAddress, want: '0x0' },
@@ -281,7 +271,6 @@ function VaultBindingCheck() {
       </h2>
       <p className="vline">
         {VAULT_BINDING_INTRO}
-        {IS_DEMO && ' Simulated in demo mode.'}
       </p>
       {q.isError ? (
         <p className="hint">Couldn’t read the vault: {q.error instanceof Error ? q.error.message.split('\n')[0] : String(q.error)}</p>
@@ -387,7 +376,7 @@ function NothingPublicCheck() {
         Nothing is public
       </h2>
       <p className="vline">
-        Asks Zama’s ACL{IS_DEMO ? ' (simulated in demo mode)' : ''} whether any sealed value of any market is publicly decryptable: both pools, both counts,
+        Asks Zama’s ACL whether any sealed value of any market is publicly decryptable: both pools, both counts,
         the multiplier and the “minimum met” bit. None should be.
       </p>
       <div className="acl-ctl">
@@ -535,7 +524,7 @@ function AclCheck() {
             reads.isAllowed(handle, p.oracle),
             reads.isPublic(handle),
           ]);
-          // The connected wallet may itself be the admin or the oracle (the demo wallet plays both): that's you, not another party.
+          // The connected wallet may itself be the admin or the oracle: that's you, not another party.
           const youAdmin = same(p.admin, you);
           const youOracle = same(p.oracle, you);
           const role = (allowed: boolean, isYou: boolean) => (isYou ? 'you' : allowed ? 'YES' : 'no');
@@ -562,7 +551,7 @@ function AclCheck() {
         ACL check
       </h2>
       <p className="vline">
-        Reads Zama’s ACL contract{IS_DEMO ? ' (simulated in demo mode)' : <> at <span className="mono">{ADDRESSES.acl}</span></>}: who may decrypt each sealed value of a market. Pools,
+        Reads Zama’s ACL contract at <span className="mono">{ADDRESSES.acl}</span>: who may decrypt each sealed value of a market. Pools,
         counts and the multiplier should be decryptable by no wallet; the markets contract may compute on them. The “minimum met” bit only by wallets that
         have claimed in that market.
       </p>
@@ -613,7 +602,7 @@ function RoundsCheck() {
   const [out, setOut] = useState<Line[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
-  const vault = IS_DEMO ? DEMO_VAULT : ADDRESSES.vault;
+  const vault = ADDRESSES.vault;
   const r = rules.data;
 
   const run = async () => {
@@ -675,7 +664,7 @@ function RoundsCheck() {
         Deposit and withdrawal rounds
       </h2>
       <p className="vline">
-        Reads the vault’s round views{IS_DEMO ? ' (simulated in demo mode)' : ''} and Zama’s ACL. Each slot’s encrypted profile or destination and amount should be
+        Reads the vault’s round views and Zama’s ACL. Each slot’s encrypted profile or destination and amount should be
         usable by the vault alone and never public. This checks the vault, your wallet and your open profile. {r ? P2_ROUND_RULE(r.min, r.max, r.window) : ''}
       </p>
       <div className="acl-ctl">

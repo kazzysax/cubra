@@ -1,10 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { IS_DEMO, MODE_LABEL, MODE } from '../config/mode';
-import { resetDemo } from '../demo/store';
+import { MODE_LABEL, MODE } from '../config/mode';
 import { isBettable, useIsTeam, useMarket } from '../data/hooks';
 import { MOBILE, useMedia } from '../lib/media';
-import { useQueryClient } from '@tanstack/react-query';
 import { Brand } from './Brand';
 import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
@@ -26,28 +24,6 @@ const MORE: { to: string; label: string; icon: IconName; note: string }[] = [
   { to: '/verify', label: 'Verify', icon: 'shield', note: 'Contracts, explorer links, who can see what.' },
   { to: '/team', label: 'Team tools', icon: 'tool', note: 'Oracle and keeper actions.' },
 ];
-
-function DemoBar() {
-  const qc = useQueryClient();
-  return (
-    <div className="demobar" role="note">
-      <div className="wrap demobar-in">
-        <span className="demo-pill">Demo data</span>
-        <span className="grow">Sample markets and amounts, kept in this tab only. Nothing is sent to a chain.</span>
-        <button
-          type="button"
-          className="txtbtn"
-          onClick={() => {
-            resetDemo();
-            void qc.invalidateQueries({ queryKey: ['cubra'] });
-          }}
-        >
-          Reset
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function TabBar() {
   const [more, setMore] = useState(false);
@@ -100,7 +76,7 @@ function Footer() {
     <footer className="foot">
       <div className="wrap">
         <span>
-          {IS_DEMO ? 'Sample markets and amounts. ' : `Running on ${MODE_LABEL[MODE]}. `}
+          Running on {MODE_LABEL[MODE]}. All tokens here are test money with no value.{' '}
           Cubra is not affiliated with any market it imports questions from.
         </span>
         <span className="foot-links">
@@ -207,7 +183,6 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      {IS_DEMO && <DemoBar />}
       <main id="main" tabIndex={-1}>
         {children}
       </main>

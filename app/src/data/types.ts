@@ -153,13 +153,15 @@ export interface CubraReads {
    */
   minimumMetHandle(id: bigint): Promise<Hex>;
   deadlines(id: bigint): Promise<Deadlines>;
+  /** Bonds the markets contract holds for `account` to withdraw (plain USDC, public). */
+  bondCredit(account: Address): Promise<bigint>;
   sealedHandles(id: bigint): Promise<SealedHandles>;
   /** Zama ACL: may `account` decrypt `handle`? (Verify page) */
   isAllowed(handle: Hex, account: Address): Promise<boolean>;
   isPublic(handle: Hex): Promise<boolean>;
   /**
    * Distinct addresses that bet in this market, from the contract's bettorCount(id) view (participation is public,
-   * the same fact as the Bet events). `null` when it can't be read (and in demo mode, which never invents counts).
+   * the same fact as the Bet events). `null` when it can't be read.
    */
   bettorCount(id: bigint): Promise<number | null>;
   /** Why a cancelled market was cancelled, from public data; null when this RPC can't tell. */
@@ -245,6 +247,10 @@ export interface CubraActions {
   decideChallenge(id: bigint, outcome: boolean, on: OnStage): Promise<void>;
   resolve(id: bigint, outcome: boolean, on: OnStage): Promise<void>;
   resolveOverdue(id: bigint, outcome: boolean, on: OnStage): Promise<void>;
+  /** Oracle only: end betting on an open market now. */
+  closeNow(id: bigint, on: OnStage): Promise<void>;
+  /** Send the connected account its credited bonds. */
+  withdrawBonds(on: OnStage): Promise<void>;
   settleStep(id: bigint, maxSteps: number, on: OnStage): Promise<void>;
   /** User decryption of the connected account's own values. Asks for a permit signature when needed. */
   decrypt(items: Sealed[], on: OnStage): Promise<Record<Hex, Clear>>;

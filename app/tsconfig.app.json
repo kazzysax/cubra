@@ -22,5 +22,5 @@
     "exactOptionalPropertyTypes": false,
     "useDefineForClassFields": true
   },
-  "include": ["src"]
+  "include": ["src", "dev"]
 }

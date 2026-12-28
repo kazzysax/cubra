@@ -7,7 +7,7 @@ import { MarketLogo } from '../components/MarketLogo';
 import { Dots, RevealText, SealedAmount, SealedTag, WhoTag } from '../components/Sealed';
 import { Empty, ErrorState, NotDeployed } from '../components/States';
 import { Steps } from '../components/Steps';
-import { CONTRACTS_READY, IS_DEMO, PERMIT_TTL_DAYS } from '../config/mode';
+import { CONTRACTS_READY, PERMIT_TTL_DAYS } from '../config/mode';
 import { PERMIT_NOTE_FOR } from '../lib/privacy';
 import { useActions } from '../data/actionsContext';
 import {
@@ -30,6 +30,7 @@ import {
   valueOf,
 } from '../data/hooks';
 import { PHASE2 } from '../config/phase';
+import { BondCredit } from '../components/BondCredit';
 import { ProfilePanel } from '../components/Profile';
 import { forget, revealed as revealedStore } from '../data/session';
 import { openConnect } from '../data/ui';
@@ -103,9 +104,10 @@ export default function PortfolioPage() {
           Hide amounts
         </button>
       </div>
-      {!IS_DEMO && !CONTRACTS_READY && <NotDeployed />}
+      {!CONTRACTS_READY && <NotDeployed />}
       <Balances />
       <ClaimBar markets={done} />
+      <BondCredit />
 
       <div className="ptabs" role="tablist" aria-label="Positions">
         <button type="button" role="tab" aria-selected={tab === 'open'} onClick={() => setTab('open')}>

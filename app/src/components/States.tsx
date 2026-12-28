@@ -40,7 +40,7 @@ export function NotDeployed() {
   return (
     <div className="banner" role="status">
       <span className="grow">
-        Cubra’s contracts have no address for this network yet. Run the local stack, or switch to demo data with <code className="mono">npm run dev:demo</code>.
+        Cubra is not deployed on this network yet, so there is nothing to show.
       </span>
       <Link className="btn btn-ghost sm" to="/verify">
         Details

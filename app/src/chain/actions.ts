@@ -281,6 +281,8 @@ export function useChainActions(): CubraActions {
       decideChallenge: (id, outcome, on) => call(on, 'decideChallenge', [id, outcome]),
       resolve: (id, outcome, on) => call(on, 'resolve', [id, outcome]),
       resolveOverdue: (id, outcome, on) => call(on, 'resolveOverdue', [id, outcome]),
+      closeNow: (id, on) => call(on, 'closeNow', [id]),
+      withdrawBonds: (on) => call(on, 'withdrawBonds', []),
       settleStep: (id, maxSteps, on) => call(on, 'settleStep', [id, maxSteps]),
       async resetPrivate() {
         me();

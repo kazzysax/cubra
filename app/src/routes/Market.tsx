@@ -376,11 +376,17 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
             Community market by <span className="mono">{shortAddress(m.creator)}</span>. The creator proposes the outcome
             {p ? ` within ${duration(p.creatorDeadline)} of close` : ''}. Anyone can challenge it
             {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the team multisig decides challenges, and
-            the side it agrees with gets both bonds. If a challenge is still undecided {p ? duration(p.resolutionTimeout) : '30 days'} after close, the
-            market can be cancelled with refunds, and the creator gets both bonds. Bonds are public. <Link className="link" to={`/resolve?id=${m.id}`}>Resolution</Link>
+            the side it agrees with gets both bonds. If a challenge is never decided, the market can be cancelled with
+            refunds (no sooner than {p ? duration(p.resolutionTimeout) : '30 days'} after close) and each bond goes back. Bonds are public and are
+            withdrawn from the Resolution page. <Link className="link" to={`/resolve?id=${m.id}`}>Resolution</Link>
           </p>
         ) : (
-          <p className="steel">Imported from a public market. The Cubra oracle (the team multisig) posts the result. It can’t see any position.</p>
+          <p className="steel">
+            Imported from a public market. The Cubra oracle (the team multisig) proposes the result
+            {p ? `; anyone can challenge it within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}. The oracle
+            decides challenges, so it has the final word, and it can close betting early if the answer is out. It can’t see any position.{' '}
+            <Link className="link" to={`/resolve?id=${m.id}`}>Resolution</Link>
+          </p>
         )}
         {r.url && (
           <p className="src">
@@ -600,11 +606,17 @@ function StatusCard({ m, phase, now, why }: { m: Market; phase: Phase; now: numb
       title = 'Outcome proposed';
       line = (
         <>
-          The creator{' '}
-          <span className="who-in">
-            <Identicon address={m.creator} size={16} />
-            <span className="mono">{shortAddress(m.creator)}</span>
-          </span>{' '}
+          {community ? (
+            <>
+              The creator{' '}
+              <span className="who-in">
+                <Identicon address={m.creator} size={16} />
+                <span className="mono">{shortAddress(m.creator)}</span>
+              </span>
+            </>
+          ) : (
+            'The oracle'
+          )}{' '}
           proposed <Word yes={m.outcome} />.{' '}
           {d?.challengeUntil && now < d.challengeUntil ? `Anyone can challenge for ${countdown(d.challengeUntil, now)} more.` : 'The challenge window is over.'}
         </>
@@ -614,8 +626,8 @@ function StatusCard({ m, phase, now, why }: { m: Market; phase: Phase; now: numb
     case 'challenged':
       title = 'Challenged';
       line = timedOut
-        ? `The challenge wasn’t decided within ${pr ? duration(pr.resolutionTimeout) : '30 days'} of close. ${refundsNote} The creator gets both bonds.`
-        : `The team multisig decides the outcome. The loser of the dispute loses its bond.${d?.voidableAfter ? ` If it isn’t decided by ${formatClose(d.voidableAfter)}, the market can be cancelled with refunds and the creator gets both bonds.` : ''}`;
+        ? `The challenge wasn’t decided in time. ${refundsNote} Each bond goes back to whoever posted it.`
+        : `The team multisig decides the outcome. The loser of the dispute loses its bond.${d?.voidableAfter ? ` If it isn’t decided by ${formatClose(d.voidableAfter)}, the market can be cancelled with refunds and each bond goes back to whoever posted it.` : ''}`;
       link = { to: `/resolve?id=${m.id}`, label: 'Open resolution' };
       break;
     case 'resolved':

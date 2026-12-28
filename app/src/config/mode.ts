@@ -1,24 +1,16 @@
 /**
- * Which data the app runs on. One config change switches it: `VITE_CUBRA_MODE` in `.env`
- * (or `npm run dev:demo`, `dev:local`, `build:testnet`).
+ * The app runs on BSC testnet and shows only what is on that chain. The one exception is for development: the Vite
+ * dev server in `--mode local-node` reads a local Hardhat node. A build is always testnet.
  */
 import { getAddress, type Address } from 'viem';
 import { deploymentFor, type Deployment } from './exports';
 
-export type CubraMode = 'demo' | 'local' | 'testnet';
+export type CubraMode = 'local' | 'testnet';
 
-const raw = String(import.meta.env.VITE_CUBRA_MODE ?? 'auto').toLowerCase();
-
-function resolve(): CubraMode {
-  if (raw === 'demo' || raw === 'local' || raw === 'testnet') return raw;
-  return deploymentFor(31337) ? 'local' : 'demo';
-}
-
-export const MODE: CubraMode = resolve();
-export const IS_DEMO = MODE === 'demo';
+export const MODE: CubraMode = import.meta.env.DEV && import.meta.env.VITE_CUBRA_MODE === 'local' ? 'local' : 'testnet';
 export const CHAIN_ID = MODE === 'testnet' ? 97 : 31337;
 
-export const LOCAL_RPC = String(import.meta.env.VITE_LOCAL_RPC ?? 'http://127.0.0.1:8545');
+export const LOCAL_RPC = import.meta.env.DEV ? String(import.meta.env.VITE_LOCAL_RPC ?? 'http://127.0.0.1:8545') : '';
 export const BSC_RPC = String(import.meta.env.VITE_BSC_RPC ?? 'https://bsc-testnet.bnbchain.org');
 /**
  * Where to start reading public events, used only to tell which timeout cancelled a market (chain/reads.ts
@@ -46,12 +38,15 @@ export const ZAMA_CONTRACTS: Record<number, { name: string; address: Address }[]
     { name: 'FHEVM executor', address: '0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08' },
     { name: 'HCU limit', address: '0x7bDfa66E82659de3e47C6bc69E97B82f7142441E' },
   ],
-  31337: [
+  // Development only (empty in a build).
+  31337: import.meta.env.DEV
+    ? [
     { name: 'ACL', address: '0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D' },
     { name: 'KMS verifier', address: '0x901F8942346f7AB3a01F6D7613119Bca447Bb030' },
     { name: 'Input verifier', address: '0x36772142b74871f255CbD7A3e89B401d3e45825f' },
     { name: 'FHEVM executor', address: '0xe3a9105a3a932253A70F126eb1E3b589C643dD24' },
-  ],
+  ]
+    : [],
 };
 
 export interface CubraAddresses {
@@ -62,11 +57,11 @@ export interface CubraAddresses {
   acl: Address;
 }
 
-export const deployment: Deployment | undefined = IS_DEMO ? undefined : deploymentFor(CHAIN_ID);
+export const deployment: Deployment | undefined = deploymentFor(CHAIN_ID);
 
 /**
  * Optional per-machine overrides (`VITE_ADDR_*`), for a local node whose addresses differ from the exports file,
- * e.g. written by `scripts/local-deploy.mjs` into `.env.local-node.local` (git-ignored). Never used in demo mode.
+ * e.g. written by `scripts/local-deploy.mjs` into `.env.local-node.local` (git-ignored). Ignored by builds.
  */
 // Read one by one (static keys): a dynamic `import.meta.env[...]` makes Vite inline every VITE_* variable of the
 // build into the bundle, a local relayer URL included (P2-L-01).
@@ -78,7 +73,7 @@ const OVERRIDES: Record<string, string | undefined> = {
 };
 function override(name: keyof typeof OVERRIDES & string): Address | undefined {
   const v = OVERRIDES[name];
-  return !IS_DEMO && v && /^0x[0-9a-fA-F]{40}$/.test(v) ? getAddress(v) : undefined;
+  return MODE === 'local' && v && /^0x[0-9a-fA-F]{40}$/.test(v) ? getAddress(v) : undefined;
 }
 
 export const ADDRESS_SOURCE = override('MARKETS') ? '.env (VITE_ADDR_*)' : deployment?.source;
@@ -110,14 +105,12 @@ export function explorerTx(hash: string): string | undefined {
 }
 
 export const MODE_LABEL: Record<CubraMode, string> = {
-  demo: 'Demo data',
   local: 'Local node',
   testnet: 'BSC testnet',
 };
 
 /** Where transactions are recorded, for step labels ("Recorded on BNB Chain"). */
 export const CHAIN_NAME: Record<CubraMode, string> = {
-  demo: 'the demo ledger',
   local: 'the local node',
   testnet: 'BNB Chain',
 };

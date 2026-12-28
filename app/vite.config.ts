@@ -11,9 +11,8 @@ const require = createRequire(import.meta.url);
  * The app owns the worker's URL and passes it to `web({ offloadWorker })` (src/chain/zama.ts), so it can prefetch
  * it on intent (QUALITY_BAR 11, CRITIQUE-01 M5). The URL comes from `virtual:cubra-zama-worker`:
  * - dev: the SDK file is served as-is from a fixed path (dependency pre-bundling breaks the SDK's relative URL);
- * - testnet build: the SDK file is emitted unchanged as a hashed asset (`assets/encrypt.worker-[hash].js`), so
+ * - build: the SDK file is emitted unchanged as a hashed asset (`assets/encrypt.worker-[hash].js`), so
  *   anyone can check it byte for byte against the published `@zama-fhe/sdk` (sha256 in STATUS.md).
- * Other builds (demo, local node) never encrypt with FHE in the browser and export an empty URL.
  * The SDK file itself is never modified.
  */
 function zamaWorker(): Plugin {
@@ -24,12 +23,10 @@ function zamaWorker(): Plugin {
   const route = '/zama/encrypt.worker.js';
   const id = 'virtual:cubra-zama-worker';
   let serve = false;
-  let testnet = false;
   return {
     name: 'cubra-zama-worker',
     configResolved(config) {
       serve = config.command === 'serve';
-      testnet = config.env.VITE_CUBRA_MODE === 'testnet';
     },
     resolveId(source) {
       return source === id ? `\0${id}` : undefined;
@@ -37,7 +34,6 @@ function zamaWorker(): Plugin {
     load(resolved) {
       if (resolved !== `\0${id}`) return undefined;
       if (serve) return `export default ${JSON.stringify(route)};`;
-      if (!testnet) return `export default '';`;
       return `import url from ${JSON.stringify(`${workerPath}?url`)};\nexport default url;`;
     },
     configureServer(server) {
@@ -77,15 +73,35 @@ function phase2Gate(): Plugin {
       on = config.env.VITE_PHASE2 === 'on';
     },
     async resolveId(source, importer, options) {
-      if (on || !importer || !/(^|\/)(store|useOpenProfile|roundsAbi|rounds|relayer|profileChain|profileRpc)$/.test(source) || importer.includes(join('profile', 'off'))) return undefined;
+      // join() normalises Vite's forward slashes, which otherwise never match these paths on Windows.
+      if (on || !importer || !/(^|\/)(store|useOpenProfile|roundsAbi|rounds|relayer|profileChain|profileRpc)$/.test(source) || join(importer).includes(join('profile', 'off'))) return undefined;
       const r = await this.resolve(source, importer, { ...options, skipSelf: true });
-      return r && swap[r.id] ? swap[r.id] : undefined;
+      return r ? swap[join(r.id)] : undefined;
+    },
+  };
+}
+
+/** The Hardhat test-account wallet (dev/wallet.tsx) exists only in the dev server's local-node mode. */
+function devWallet(): Plugin {
+  const stub = join(import.meta.dirname, 'src', 'dev-wallet.tsx');
+  const real = join(import.meta.dirname, 'dev', 'wallet.tsx');
+  let on = false;
+  return {
+    name: 'cubra-dev-wallet',
+    enforce: 'pre',
+    configResolved(config) {
+      on = config.command === 'serve' && config.mode === 'local-node';
+    },
+    async resolveId(source, importer, options) {
+      if (!on || !importer || !source.endsWith('/dev-wallet')) return undefined;
+      const r = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return r && join(r.id) === stub ? real : undefined;
     },
   };
 }
 
 export default defineConfig({
-  plugins: [phase2Gate(), react(), zamaWorker()],
+  plugins: [devWallet(), phase2Gate(), react(), zamaWorker()],
   resolve: {
     alias: { 'node:url': nodeOnly, 'node:worker_threads': nodeOnly },
   },

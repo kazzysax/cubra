@@ -1,5 +1,8 @@
 # App status
 
+> **Dec 27: demo mode is gone.** The app and every build show only BSC testnet data; the Hardhat test-account wallet
+> (`dev/wallet.tsx`) exists only in `npm run dev:local`. Demo-mode notes further down are history.
+
 > Kept current by the frontend agent. The UI critic starts Phase B from this file.
 > Last update: Dec 23, 2026 (midday). All screens built; Phase 1 runs end to end through the app on a local node.
 > CRITIQUE-01 (UI critic) and the challenger's app items M-01, M-05, L-03 are addressed: see the tables below.
@@ -22,9 +25,6 @@ a clamp. The first requestAnimationFrame timestamp can be earlier than the `perf
 ```bash
 cd app && npm install
 
-# A. Demo data (no chain, no wallet): labelled "Demo data" everywhere
-npx vite --port 5174 --strictPort --mode demo          # or: npm run dev:demo (default port)
-
 # B. The real local stack (contracts + Zama cleartext FHEVM + seeded markets + keeper)
 cd ../services && npm run dev:stack -- --port 8546 --no-app --detach    # your own port, not 8545
 cd ../app && printf 'VITE_LOCAL_RPC=http://127.0.0.1:8546\n' > .env.local-node.local
@@ -34,14 +34,10 @@ npx vite --port 5174 --strictPort --mode local-node
 #   Move time / outcomes: services `npm run dev:warp -- --close 0`, `npm run dev:resolve -- 0 yes`
 cd ../services && npm run dev:stop -- --port 8546                       # when done
 
-npm run check           # typecheck + lint + build (all clean, 0 warnings)
-npm run build:testnet   # BSC testnet build (no Cubra contracts on chain 97 yet: "Not deployed" banner)
-node scripts/shots.mjs http://localhost:5174                            # demo screenshots → screenshots/*.png
-SHOTS_LOCAL_ACCOUNT=2 node scripts/shots.mjs http://localhost:5174      # local-node screenshots → screenshots/local-*.png (none current, see below)
+npm run check           # typecheck + lint + build
+npm run build:testnet   # BSC testnet build (empty "not deployed" state until exports/deployments.97.json exists)
+node scripts/check-phase2-off.mjs   # after a build: no Phase 2, demo or local-test-account code in dist/
 ```
-
-Demo mode: "Connect wallet" offers a "Demo wallet"; the screenshot script starts connected. The demo wallet is also
-admin and oracle, so Team tools can be reviewed. "Reset" in the demo bar restores the sample data.
 
 ## Screens (all built)
 
