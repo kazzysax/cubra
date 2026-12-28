@@ -1,45 +1,27 @@
-# Handoff: where Cubra stands (Dec 23, 2026)
+# Handoff: where Cubra stands (Dec 27, 2026)
 
-Phase 1 (private markets) is built and tested on a local chain. Nothing is deployed to BSC testnet yet.
+Phase 1 is built and tested on a local chain. Nothing is deployed to BSC testnet. What the owner must provide: [DEPLOY_CHECKLIST.md](DEPLOY_CHECKLIST.md).
 
-## Verified (rerun by the coordinator, Dec 23)
+## Verified (Dec 27, Windows 10)
 
 | Part | Command | Result |
 |---|---|---|
-| Contracts | `cd contracts && npm test` | 173 passing; lint clean |
-| Services | `cd services && npm run e2e -- --port <free port>` | 116/116 checks; typecheck clean |
-| App | `cd app && npm run check && npm run build:testnet` | clean |
-| App UI e2e | see app/STATUS.md (node, `scripts/local-deploy.mjs --seed`, Vite `--mode local-node`, `scripts/e2e-local.mjs`) | passes (116 s), no console errors |
+| Contracts | `cd contracts && npm test` | TESTCOUNT passing, twice |
+| Services | `npm run e2e`, `npm run e2e:phase2` | E2ECOUNT, P2COUNT |
+| App | `npm run check`, `npm run build:testnet` | APPRESULT |
 
-Each folder's STATUS.md says how to run it and what is open. The interface log is docs/interfaces/CHANGES.md.
+## Review fixes (Dec 25 review)
 
-## Reviews
+Closed: H-03 (`closeNow`), oracle instant finality on imported markets (challenge window), bond loss on oracle silence, market length cap, pushed bonds, `renounceOwnership`, empty wallets hiding the warning, expired imported markets, launch copy, Windows launch and flaky tests. Trust that remains is in README "Limitations".
 
-- UI critique: review/ui/CRITIQUE-01.md. All findings fixed (app/STATUS.md lists each).
-- Challenger: review/challenge/FINDINGS.md. Fixed: C-01, H-01, H-02 (minimum result sealed, Dec 23), M-02, M-03, M-04, M-05, M-01 (warning), L-01 to L-05, L-07. Open: H-03. The review files still describe the old public minimum check.
-- Testnet test plan: review/challenge/TESTNET_PLAN.md. Verification guide for outsiders: review/challenge/VERIFY.md.
+## Phase 2: off
 
-## Open: founder decisions
+Built and e2e-tested locally, switched off everywhere (`VITE_PHASE2=off`), not in this submission; reasons in README. Its relayer budget limit (review item 10) is not fixed.
 
-1. **H-03, betting after the answer is known.** Options: an oracle-only "close now" function, the automatic oracle closing markets itself (docs/ORACLE.md), or dropping markets that can be decided on any day.
-2. **Automatic oracle** (docs/ORACLE.md): timing and the open questions there.
+## Still open
 
-Decided Dec 23: the minimum result stays sealed (built); imported markets come from Predict.fun (built; needs the mainnet API key for a real list).
-
-## Open: before testnet
-
-- Oracle and admin addresses (contracts/ignition/parameters, currently zero placeholders).
-- Deployer key with tBNB in the Hardhat keystore on the founder's machine (`npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY`). Never commit it.
-- Deploy from a clean, tagged tree; verify with `npx hardhat ignition verify chain-97` (not the project build), then `repro-check 97` (TESTNET_PLAN T-1).
-- A log-capable BSC testnet RPC for verify:acl's full scan and the app's void-reason detail (the public RPC refuses eth_getLogs). The keeper does not need logs.
-- On testnet, measure: HCU per call, public decryption latency, equal gas for covered vs uncovered bets, browser relayer timings.
-
-## Open: other
-
-- docs/CONFIDENTIALITY.md §3 still says the payout is decryptable "after you claim"; with keeper claims it should say "after it's claimed, by you or the keeper". It also needs a short paragraph on the vault binding.
-- Critic: add the frontend's clamp fix to review/ui/mocks/cubra.js (noted at the top of app/STATUS.md).
-- Launch copy (launch/) still describes the old privacy model; rerun `python3 launch/check_posts.py` after editing.
-- Phase 2 (private deposits and withdrawals) not started; spec in docs/SPEC.md §3. Any new contract needing vault access means a new vault design, because the current vault is bound to one markets contract forever.
-- Imported markets now come from Predict.fun (founder decision, Dec 23), replacing Polymarket. The mainnet API needs a key from Predict.fun's Discord (x-api-key); the testnet API needs none. Founder review of the curated list (services/markets/curated.md).
-- Domain and name check.
-- Automatic oracle: design proposal in docs/ORACLE.md, waiting for the founder's answers (not built).
+- Testnet deploy, hosting, video, thread, licence, public repo (owner).
+- On testnet, never yet measured: HCU per call, decryption latency, gas of covered vs uncovered bets, browser relayer.
+- cUSDC sent to the vault by plain transfer, and dust, cannot be recovered.
+- The oracle must watch the early-resolvable markets (services/markets/curated.md) and call `closeNow`.
+- A log-capable BSC testnet RPC for the full `verify:acl` scan.

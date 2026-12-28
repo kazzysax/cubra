@@ -25,7 +25,7 @@
 | **Bettor (you)** | Holds cUSDC, deposits into Cubra, bets, claims, withdraws. From Phase 2, also has a separate Cubra profile (§5) |
 | **Public** | Anyone reading the chain, including other bettors and block explorers |
 | **Market creator** | Creates a community market, proposes its outcome, posts a bond |
-| **Oracle (Cubra team multisig)** | Posts outcomes of imported markets and decides challenged community outcomes. Holds no decryption rights |
+| **Oracle (Cubra team multisig)** | Proposes outcomes of imported markets, can close betting early, decides challenged outcomes. Holds no decryption rights |
 | **Keeper** | Runs the settlement steps (§3). Anyone can be the keeper. Holds no decryption rights |
 | **Cubra team** | Runs the app, the oracle service, the keeper and the indexer (and in Phase 2 the relayer). Holds no decryption rights |
 | **Zama KMS** | Threshold network that performs authorized decryptions only |
@@ -74,7 +74,7 @@
 | Claiming before the keeper | Only winners have a reason to claim, so the wallets that claim could reveal sides | The keeper claims for every bettor, winners and losers alike, in the same pass that settles the market. A winner who claims in the seconds before the keeper, or while the keeper is down, still stands out |
 | Over-broad decryption permits in the browser | A stolen permit and key could decrypt more | Permits cover **only the Cubra contracts and your cUSDC**, and the permit and its key last 1 day; private state resets on account or chain switch, or with "Reset private state" |
 
-**Trust assumptions (not leaks, but we name them):** the Cubra team multisig posts imported outcomes and decides challenged community outcomes. It can't see any stake, but users trust it to report outcomes honestly. We say this openly and plan a decentralized oracle before mainnet. The Zama KMS is a threshold network.
+**Trust assumptions (not leaks, but we name them):** the Cubra oracle proposes imported outcomes, can close betting early, and decides every challenged outcome (imported or community), so it has the final word; an unchallenged wrong outcome also becomes final, and the admin can replace the oracle at once. It may bet itself, which sealed pools hide. It can't see any stake, but users trust it to report outcomes honestly. We say this openly and plan a decentralized oracle before mainnet. The Zama KMS is a threshold network.
 
 ## 5. Phase 2: private deposits and withdrawals (profile unlinked from wallet)
 
