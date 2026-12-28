@@ -55,6 +55,13 @@ function MoneyPhase1() {
       <div>
         <h1 className="d-l">Money</h1>
         <p className="ph-sub">Move funds into Cubra and back. Inside Cubra, only you can see your balance. USDC and cUSDC here are BSC testnet test money with no value.</p>
+        <p className="ph-sub">
+          You need a little testnet BNB for gas:{' '}
+          <a className="link" href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noreferrer">
+            BNB Chain testnet faucet
+          </a>
+          . Then get test USDC here.
+        </p>
       </div>
       {me.isConnected && (
         <button

@@ -519,3 +519,6 @@ main[tabindex='-1']:focus,#side:focus{outline:none}
 .prof-pp .fine{margin:0}
 .prof-site{display:flex;gap:8px;align-items:flex-start;margin-top:10px}
 .prof-site .icon,.prof-site svg{flex:none;margin-top:2px}
+
+.net-banner{margin-top:12px}
+.net-banner .banner{flex-wrap:wrap}

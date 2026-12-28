@@ -7,7 +7,7 @@ import { Brand } from './Brand';
 import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
 import { RunToasts } from './RunToasts';
-import { BalanceChip, ConnectDialog, NetworkBadge, WalletButton } from './Wallet';
+import { BalanceChip, ConnectDialog, NetworkBadge, WalletButton, WrongNetworkBanner } from './Wallet';
 import { ProfileChip } from './Profile';
 
 const NAV: { to: string; label: string }[] = [
@@ -184,6 +184,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main id="main" tabIndex={-1}>
+        <WrongNetworkBanner />
         {children}
       </main>
       <Footer />

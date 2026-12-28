@@ -19,8 +19,8 @@ import type { ZamaSDKEvent } from '@zama-fhe/sdk';
 import { useMemo } from 'react';
 import { encodeAbiParameters, parseEventLogs, type Abi, type Address, type Hex } from 'viem';
 import { useConnection } from 'wagmi';
-import { getBlockNumber, simulateContract, waitForTransactionReceipt, writeContract } from 'wagmi/actions';
-import { ADDRESSES } from '../config/mode';
+import { getAccount, getBlockNumber, simulateContract, switchChain, waitForTransactionReceipt, writeContract } from 'wagmi/actions';
+import { ADDRESSES, CHAIN_ID } from '../config/mode';
 import { runtimeAbi } from '../lib/abi';
 import { contractErrorName } from '../lib/errors';
 import { ALREADY_PAID, MARKET_OPENING, type Clear, type CubraActions, type OnStage } from '../data/types';
@@ -113,6 +113,21 @@ async function whenOpen(on: OnStage, req: { address: Address; abi: Abi; function
   throw new Error('Market opens in a moment. Betting starts one block after a market is created; try again in a few seconds. Nothing was sent.');
 }
 
+/**
+ * A wallet can change network at any moment, and a transaction sent on the wrong one would spend gas on nothing.
+ * Every action first moves the wallet to Cubra's chain (adding it if the wallet lacks it), and stops if it can't.
+ */
+function onRightChain(actions: CubraActions): CubraActions {
+  const guard = (fn: (...args: unknown[]) => Promise<unknown>) => async (...args: unknown[]) => {
+    const { isConnected, chainId } = getAccount(wagmiConfig);
+    if (isConnected && chainId !== CHAIN_ID) await switchChain(wagmiConfig, { chainId: CHAIN_ID });
+    return fn(...args);
+  };
+  return Object.fromEntries(
+    Object.entries(actions).map(([name, fn]) => [name, name === 'resetPrivate' ? fn : guard(fn as (...args: unknown[]) => Promise<unknown>)]),
+  ) as unknown as CubraActions;
+}
+
 const locked = (): never => {
   throw new Error(PROFILE_LOCKED);
 };
@@ -140,7 +155,7 @@ export function useChainActions(): CubraActions {
     const call = (on: OnStage, functionName: string, args: readonly unknown[]) =>
       send(on, { address: markets(), abi: M, functionName, args, account: me() }).then(() => on('done'));
 
-    return {
+    return onRightChain({
       async mintUsdc(amount, on) {
         await send(on, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc as Abi, functionName: 'mint', args: [me(), amount], account: me() });
         on('done');
@@ -309,6 +324,6 @@ export function useChainActions(): CubraActions {
         }
         return out;
       },
-    };
+    });
   }, [address, sdk, encryptAsync, shieldAsync, unshieldAsync, transferAndCallAsync]);
 }

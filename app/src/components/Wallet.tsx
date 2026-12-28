@@ -34,6 +34,25 @@ export function NetworkBadge() {
   );
 }
 
+/** Shown under the header while the connected wallet is on another network. */
+export function WrongNetworkBanner() {
+  const conn = useConnection();
+  const { mutate: switchChain, isPending, error } = useSwitchChain();
+  if (!conn.isConnected || conn.chainId === CHAIN_ID) return null;
+  return (
+    <div className="wrap net-banner">
+      <div className="banner" role="alert">
+        <span className="grow">
+          Your wallet is on another network. Cubra runs on {MODE_LABEL[MODE]}.{error && ` ${friendlyError(error)}`}
+        </span>
+        <button type="button" className="btn btn-gold sm" disabled={isPending} onClick={() => switchChain({ chainId: CHAIN_ID })}>
+          {isPending ? 'Check your wallet…' : 'Switch network'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function BalanceChip() {
   const { isConnected } = useMe();
   const bal = useBalances();
@@ -144,7 +163,9 @@ export function ConnectDialog() {
   const injected = connectors.filter((c) => c.id !== DEV_CONNECTOR_ID);
   // Prefer EIP-6963 wallets; keep the generic injected one only if no wallet announced itself.
   const announced = injected.filter((c) => c.id !== 'injected');
-  const wallets = announced.length ? announced : injected;
+  // The generic connector is listed even with no wallet at all, so look for a provider too.
+  const noWallet = !announced.length && !(globalThis as { ethereum?: unknown }).ethereum;
+  const wallets = announced.length ? announced : noWallet ? [] : injected;
   const local = connectors.find((c) => c.id === DEV_CONNECTOR_ID);
 
   const connect = async (c: (typeof connectors)[number]) => {
@@ -171,7 +192,15 @@ export function ConnectDialog() {
             <Icon name="right" />
           </button>
         ))}
-        {wallets.length === 0 && !local && <p className="muted">No browser wallet found. Install one, then reload this page.</p>}
+        {noWallet && !local && (
+          <p className="muted">
+            No browser wallet found. Install{' '}
+            <a className="link" href="https://metamask.io/download/" target="_blank" rel="noreferrer">
+              MetaMask
+            </a>{' '}
+            or another EVM wallet and reload this page. On a phone, open this page in your wallet app’s browser.
+          </p>
+        )}
         {err && (
           <p className="step-err" role="alert">
             <span className="bang" aria-hidden="true">
