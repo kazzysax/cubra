@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check X post lengths in launch/POSTS.md (and VIDEO_SCRIPT.md has none).
+"""Check X post lengths in launch/POSTS.md.
 
 Counts like X's weighted length: code points in Latin/general-punctuation ranges
 weigh 1, everything else (emoji, CJK, arrows, bullets) weighs 2; URLs and
@@ -30,7 +30,7 @@ def weight(text: str) -> int:
 
 def main() -> int:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("POSTS.md")
-    src = path.read_text()
+    src = path.read_text(encoding="utf-8")
     blocks = re.findall(r"```x\n(.*?)\n```", src, flags=re.S)
     bad = 0
     for i, b in enumerate(blocks, 1):
