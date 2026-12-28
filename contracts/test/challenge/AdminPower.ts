@@ -108,7 +108,7 @@ void describe('regression: no admin power over the vault (C-01, M-03)', async fu
     const { id } = await c.createImported(DAY);
     for (const [i, w] of players.entries()) await c.betHidden(w, id, i < 3, 2n * ONE);
     assert.equal(await c.closeAndCheck(id), true);
-    await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+    await c.resolveFinal(id, true);
     await c.settle(id, 13);
 
     await c.viem.assertions.revertWithCustomError(

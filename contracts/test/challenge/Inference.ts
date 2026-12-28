@@ -114,7 +114,7 @@ void describe('challenge: inference and market integrity', async function () {
     }
     // Premise only (test-only cleartext read): the puppets make the sealed minimum hold.
     assert.equal(await c.closeAndCheck(id), true, 'minimum met: 4 bettors on Yes, 3 on No (the same three wallets)');
-    await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+    await c.resolveFinal(id, true);
     await c.settle(id, 13);
     for (const w of [p1, p2, p3]) await c.claim(w, id);
 
@@ -134,7 +134,7 @@ void describe('challenge: inference and market integrity', async function () {
     );
   });
 
-  void it('challenge: once an outcome is known before closeTime, a late bettor takes the losers’ money and nobody can close the market early', async function () {
+  void it('challenge: H-03: if the oracle does not call closeNow in time, a late bettor who knows the outcome still takes the losers’ money', async function () {
     const c = await deployCubra(connection);
     const players = c.bettors.slice(0, 6);
     const late = c.bettors[6];
@@ -150,16 +150,13 @@ void describe('challenge: inference and market integrity', async function () {
       c.markets,
       'CubraBettingStillOpen', // was CubraWrongState before the H-02 fix; the PoC is otherwise unchanged
     );
-    // ...and the contract has no function to stop betting early.
-    const names = new Set(c.markets.abi.filter((x) => x.type === 'function').map((x) => (x as { name: string }).name));
-    for (const n of ['closeEarly', 'closeNow', 'setCloseTime', 'pause', 'haltBetting', 'cancel'])
-      assert.equal(names.has(n), false);
+    // ...unless it closes betting with closeNow (test/challenge/Review.ts). Here it does not: the remaining trust.
 
     // A late bettor who knows the result bets 100 on Yes, a minute before close, side hidden.
     await networkHelpers.time.increaseTo(closeTime - 60n);
     await c.betHidden(late, id, true, 100n * ONE);
     assert.equal(await c.closeAndCheck(id), true);
-    await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+    await c.resolveFinal(id, true);
     await c.settle(id, 13);
     await c.claim(late, id);
     await c.claim(players[0], id);

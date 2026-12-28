@@ -31,8 +31,16 @@ import {ICubraVault} from "./interfaces/ICubraVault.sol";
 /// market goes through resolution and settlement whether or not it was met; each claim then pays
 /// select(met, winnings, stakeYes + stakeNo), and a fee is taken only when met.
 ///
+/// Oracle and challenges: an outcome is never final at once. The oracle (imported) or the creator (community)
+/// proposes it, anyone may challenge within challengeWindow() by posting challengeBond(), and the oracle decides
+/// challenges. TRUST: the oracle still has the final word on a challenged market, and an unchallenged wrong
+/// outcome becomes final. The window makes a wrong outcome public before any money moves, so the admin can
+/// replace a faulty oracle (setOracle) before the challenge is decided. The oracle may also close betting early
+/// (closeNow), and it may itself bet, which sealed pools hide.
+///
 /// Liveness: every state has a public way forward or out. After closeTime a market waits for its outcome at once
-/// (no transaction needed). AwaitingOutcome and Challenged void RESOLUTION_TIMEOUT after closeTime, Resolved and
+/// (no transaction needed). AwaitingOutcome voids RESOLUTION_TIMEOUT after closeTime (Challenged too, but never
+/// sooner than DECISION_TIMEOUT after its challenge window ended), Resolved and
 /// Settling void SETTLEMENT_TIMEOUT after the outcome (finalize, anyone), and every bettor then gets an exact
 /// refund. These voids are public because they are about the outcome, not the bets. Anyone may claim for anyone
 /// (claimFor): payouts always go to the position's own vault balance.
@@ -56,6 +64,10 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     uint64 public constant RESOLUTION_TIMEOUT = 30 days;
     /// A resolved market not Settled this long after its outcome can be voided by anyone (refunds).
     uint64 public constant SETTLEMENT_TIMEOUT = 30 days;
+    /// The oracle always has at least this long after a challenge window ends before the market can be voided.
+    uint64 public constant DECISION_TIMEOUT = 7 days;
+    /// Longest a market may stay open for betting (stakes are locked until it resolves or voids).
+    uint64 public constant MAX_MARKET_DURATION = 365 days;
     /// Initial settleStep size (HCU_REPORT.md). The admin may only lower it, never below 1.
     uint32 public constant DEFAULT_SETTLE_STEPS_PER_TX = 13;
     /// Division steps the settlement setup (the sealed minimum check, then the divisor select) counts for in the
@@ -83,6 +95,8 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     error CubraAlreadyClaimed(uint256 id, address account);
     error CubraZeroSteps();
     error CubraInvalidParameter();
+    error CubraRenounceDisabled();
+    error CubraNoBondCredit(address account);
 
     // ---------------------------------------------------------------- storage
 
@@ -148,6 +162,9 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     /// Fees taken from winnings (only when feeBps > 0), summed per market at settlement. Readable by nobody; Phase 1
     /// has no sweep on purpose (see HCU_REPORT.md, Notes).
     euint64 internal _feesAccrued;
+    /// Bonds (and forfeited bonds) each account may withdraw. Credited instead of pushed, so a bond token that
+    /// refuses a recipient can never block a market's resolution.
+    mapping(address account => uint256) private _bondCredit;
 
     struct Params {
         ICubraVault vault;
@@ -218,6 +235,7 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     ) private returns (uint256 id) {
         if (
             closeTime <= block.timestamp ||
+            closeTime > block.timestamp + MAX_MARKET_DURATION ||
             bytes(question).length == 0 ||
             bytes(question).length > MAX_QUESTION_BYTES ||
             bytes(category).length > MAX_CATEGORY_BYTES ||
@@ -337,9 +355,18 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     // ================================================================ resolution
 
     /// @inheritdoc ICubraMarkets
+    function closeNow(uint256 id) external onlyOracle {
+        Market storage m = _market(id);
+        MarketState state = _stateOf(m);
+        if (state != MarketState.Open) revert CubraWrongState(id, state);
+        m.closeTime = uint64(block.timestamp);
+        emit ClosedEarly(id);
+    }
+
+    /// @inheritdoc ICubraMarkets
     function resolve(uint256 id, bool outcome) external onlyOracle {
         Market storage m = _awaiting(id, MarketKind.Imported);
-        _resolve(id, m, outcome);
+        _propose(id, m, outcome);
     }
 
     /// @inheritdoc ICubraMarkets
@@ -347,6 +374,10 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         Market storage m = _awaiting(id, MarketKind.Community);
         if (msg.sender != m.creator) revert CubraNotCreator(msg.sender);
         if (block.timestamp >= m.closeTime + _creatorDeadline) revert CubraDeadlinePassed(id);
+        _propose(id, m, outcome);
+    }
+
+    function _propose(uint256 id, Market storage m, bool outcome) private {
         m.state = MarketState.Proposed;
         m.outcome = outcome;
         m.proposedAt = uint64(block.timestamp);
@@ -358,7 +389,7 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         Market storage m = _market(id);
         if (m.state != MarketState.Proposed) revert CubraWrongState(id, _stateOf(m));
         if (block.timestamp >= m.proposedAt + _challengeWindow) revert CubraDeadlinePassed(id);
-        if (msg.sender == m.creator) revert CubraCreatorCannotChallenge();
+        if (m.kind == MarketKind.Community && msg.sender == m.creator) revert CubraCreatorCannotChallenge();
         m.state = MarketState.Challenged;
         m.challenger = msg.sender;
         emit Challenged(id, msg.sender);
@@ -366,13 +397,18 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     }
 
     /// @inheritdoc ICubraMarkets
-    /// @dev The side the oracle agrees with gets both bonds back.
+    /// @dev Community: the side the oracle agrees with is credited both bonds. Imported (no creator bond): a
+    /// successful challenger gets their bond back, a failed one forfeits it to the admin (treasury).
     function decideChallenge(uint256 id, bool outcome) external onlyOracle nonReentrant {
         Market storage m = _market(id);
         if (m.state != MarketState.Challenged) revert CubraWrongState(id, _stateOf(m));
-        address winner = outcome == m.outcome ? m.creator : m.challenger;
+        bool upheld = outcome == m.outcome;
         _resolve(id, m, outcome);
-        _pay(winner, _creatorBond + _challengeBond);
+        if (m.kind == MarketKind.Community) {
+            _credit(upheld ? m.creator : m.challenger, _creatorBond + _challengeBond);
+        } else {
+            _credit(upheld ? owner() : m.challenger, _challengeBond);
+        }
     }
 
     /// @inheritdoc ICubraMarkets
@@ -382,15 +418,13 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         if (state == MarketState.Proposed) {
             if (block.timestamp < m.proposedAt + _challengeWindow) revert CubraTooEarly(id);
             _resolve(id, m, m.outcome);
-            _pay(m.creator, _creatorBond);
+            if (m.kind == MarketKind.Community) _credit(m.creator, _creatorBond);
         } else if (state == MarketState.AwaitingOutcome || state == MarketState.Challenged) {
-            if (block.timestamp < m.closeTime + RESOLUTION_TIMEOUT) revert CubraTooEarly(id);
+            if (block.timestamp < _voidableAfter(m, state)) revert CubraTooEarly(id);
             _void(id, m);
-            if (m.kind == MarketKind.Community) {
-                // Challenged and never decided: the creator's proposal stood unrefuted, so the creator gets both
-                // bonds (a challenge is never free). AwaitingOutcome: the creator's bond goes back.
-                _pay(m.creator, state == MarketState.Challenged ? _creatorBond + _challengeBond : _creatorBond);
-            }
+            // Nobody decided, so nobody lost: every bond goes back to whoever posted it.
+            if (m.kind == MarketKind.Community) _credit(m.creator, _creatorBond);
+            if (state == MarketState.Challenged) _credit(m.challenger, _challengeBond);
         } else if (state == MarketState.Resolved || state == MarketState.Settling) {
             // Settlement never finished (an HCU or KMS change, nobody running the steps): refunds for everyone.
             // Bonds were already paid out at resolution.
@@ -409,7 +443,16 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         Market storage m = _awaiting(id, MarketKind.Community);
         if (block.timestamp < m.closeTime + _creatorDeadline) revert CubraTooEarly(id);
         _resolve(id, m, outcome);
-        _pay(owner(), _creatorBond);
+        _credit(owner(), _creatorBond);
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function withdrawBonds() external nonReentrant {
+        uint256 amount = _bondCredit[msg.sender];
+        if (amount == 0) revert CubraNoBondCredit(msg.sender);
+        _bondCredit[msg.sender] = 0;
+        emit BondWithdrawn(msg.sender);
+        _bondToken.safeTransfer(msg.sender, amount);
     }
 
     function _awaiting(uint256 id, MarketKind kind) private view returns (Market storage m) {
@@ -441,8 +484,19 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         emit MarketVoided(id);
     }
 
-    function _pay(address to, uint256 amount) private {
-        if (amount > 0) _bondToken.safeTransfer(to, amount);
+    function _credit(address to, uint256 amount) private {
+        if (amount == 0) return;
+        _bondCredit[to] += amount;
+        emit BondCredited(to);
+    }
+
+    /// @dev AwaitingOutcome or Challenged only.
+    function _voidableAfter(Market storage m, MarketState state) private view returns (uint64 t) {
+        t = m.closeTime + RESOLUTION_TIMEOUT;
+        if (state == MarketState.Challenged) {
+            uint64 decideBy = m.proposedAt + _challengeWindow + DECISION_TIMEOUT;
+            if (decideBy > t) t = decideBy;
+        }
     }
 
     // ================================================================ settlement
@@ -596,6 +650,12 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         emit SettleStepsPerTxChanged(steps);
     }
 
+    /// @dev Disabled: without an owner, forfeited bonds would have no recipient and the oracle could never be
+    /// replaced.
+    function renounceOwnership() public pure override {
+        revert CubraRenounceDisabled();
+    }
+
     // ================================================================ views
 
     /// @inheritdoc ICubraMarkets
@@ -677,7 +737,7 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         if (m.proposedAt != 0) challengeUntil = m.proposedAt + _challengeWindow;
         MarketState state = _stateOf(m);
         if (state == MarketState.AwaitingOutcome || state == MarketState.Challenged) {
-            voidableAfter = m.closeTime + RESOLUTION_TIMEOUT;
+            voidableAfter = _voidableAfter(m, state);
         } else if (state == MarketState.Resolved || state == MarketState.Settling) {
             voidableAfter = m.resolvedAt + SETTLEMENT_TIMEOUT;
         }
@@ -715,6 +775,11 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     /// @inheritdoc ICubraMarkets
     function challengeWindow() external view returns (uint64) {
         return _challengeWindow;
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function bondCreditOf(address account) external view returns (uint256) {
+        return _bondCredit[account];
     }
 
     /// @inheritdoc ICubraMarkets

@@ -305,6 +305,7 @@ void describe('Privacy', async function () {
           'MarketCreated',
           'Bet',
           'BetWithSide',
+          'OutcomeProposed',
           'Resolved',
           'SettleProgress',
           'Claimed',

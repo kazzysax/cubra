@@ -172,7 +172,7 @@ async function runScenario(world: World, seed: number, totals: Record<string, nu
     await c.networkHelpers.time.increase(Number(DAY));
     await c.wait(c.markets.write.finalize([id]));
   } else {
-    await c.wait(c.markets.write.resolve([id, outcome], { account: c.oracle.account }));
+    await c.resolveFinal(id, outcome);
   }
   if (stuck) {
     totals.timeoutVoid++;

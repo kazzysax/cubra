@@ -1378,6 +1378,17 @@ export const CubraMarketsAbi = [
   {
     inputs: [
       {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'CubraNoBondCredit',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
         internalType: 'uint256',
         name: 'id',
         type: 'uint256',
@@ -1411,6 +1422,11 @@ export const CubraMarketsAbi = [
       },
     ],
     name: 'CubraNotOracle',
+    type: 'error',
+  },
+  {
+    inputs: [],
+    name: 'CubraRenounceDisabled',
     type: 'error',
   },
   {
@@ -1575,6 +1591,32 @@ export const CubraMarketsAbi = [
     inputs: [
       {
         indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'BondCredited',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'BondWithdrawn',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
         internalType: 'uint256',
         name: 'id',
         type: 'uint256',
@@ -1606,6 +1648,19 @@ export const CubraMarketsAbi = [
       },
     ],
     name: 'Claimed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'ClosedEarly',
     type: 'event',
   },
   {
@@ -1775,6 +1830,19 @@ export const CubraMarketsAbi = [
   },
   {
     inputs: [],
+    name: 'DECISION_TIMEOUT',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
     name: 'DEFAULT_SETTLE_STEPS_PER_TX',
     outputs: [
       {
@@ -1807,6 +1875,19 @@ export const CubraMarketsAbi = [
         internalType: 'uint16',
         name: '',
         type: 'uint16',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'MAX_MARKET_DURATION',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
       },
     ],
     stateMutability: 'view',
@@ -2002,6 +2083,25 @@ export const CubraMarketsAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'bondCreditOf',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'bondToken',
     outputs: [
@@ -2080,6 +2180,19 @@ export const CubraMarketsAbi = [
       },
     ],
     name: 'claimFor',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'closeNow',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -2647,7 +2760,7 @@ export const CubraMarketsAbi = [
     inputs: [],
     name: 'renounceOwnership',
     outputs: [],
-    stateMutability: 'nonpayable',
+    stateMutability: 'pure',
     type: 'function',
   },
   {
@@ -2832,6 +2945,13 @@ export const CubraMarketsAbi = [
       },
     ],
     stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'withdrawBonds',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
 ] as const;
@@ -3802,6 +3922,32 @@ export const ICubraMarketsAbi = [
     inputs: [
       {
         indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'BondCredited',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'BondWithdrawn',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
         internalType: 'uint256',
         name: 'id',
         type: 'uint256',
@@ -3833,6 +3979,19 @@ export const ICubraMarketsAbi = [
       },
     ],
     name: 'Claimed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'ClosedEarly',
     type: 'event',
   },
   {
@@ -4067,6 +4226,25 @@ export const ICubraMarketsAbi = [
     type: 'function',
   },
   {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'bondCreditOf',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'bondToken',
     outputs: [
@@ -4145,6 +4323,19 @@ export const ICubraMarketsAbi = [
       },
     ],
     name: 'claimFor',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'closeNow',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -4838,6 +5029,13 @@ export const ICubraMarketsAbi = [
       },
     ],
     stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'withdrawBonds',
+    outputs: [],
+    stateMutability: 'nonpayable',
     type: 'function',
   },
 ] as const;

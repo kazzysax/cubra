@@ -586,9 +586,9 @@ void describe('CubraMarkets', async function () {
       await c.close(id);
       await c.wait(c.markets.write.proposeOutcome([id, true], { account: c.creator.account }));
       await networkHelpers.time.increase(Number(DAY));
-      const before = await c.usdc.read.balanceOf([c.addr(c.creator)]);
+      const before = await c.holdings(c.addr(c.creator));
       await c.wait(c.markets.write.finalize([id]));
-      assert.equal(await c.usdc.read.balanceOf([c.addr(c.creator)]), before + 10n * ONE);
+      assert.equal(await c.holdings(c.addr(c.creator)), before + 10n * ONE);
       await c.settle(id, 13);
       for (const [i, w] of c.bettors.slice(0, 5).entries()) {
         await c.claimFor(c.keeper, id, w);
@@ -616,8 +616,8 @@ void describe('CubraMarkets', async function () {
           'CubraNotOracle',
         );
       }
-      const receipt = await c.wait(c.markets.write.resolve([id, false], { account: c.oracle.account }));
-      const ev = parseEventLogs({ abi: c.markets.abi, logs: receipt.logs, eventName: 'Resolved' });
+      const receipt = await c.resolveFinal(id, false);
+      const ev = parseEventLogs({ abi: c.markets.abi, logs: receipt.logs, eventName: 'OutcomeProposed' });
       assert.deepEqual(ev[0].args, { id, outcome: false });
       const m = await c.markets.read.getMarket([id]);
       assert.equal(m.state, State.Resolved);
@@ -687,9 +687,9 @@ void describe('CubraMarkets', async function () {
         c.markets,
         'CubraNotOracle',
       );
-      const before = await c.usdc.read.balanceOf([c.addr(c.admin)]);
+      const before = await c.holdings(c.addr(c.admin));
       await c.wait(c.markets.write.resolveOverdue([id, false], { account: c.oracle.account }));
-      assert.equal(await c.usdc.read.balanceOf([c.addr(c.admin)]), before + 10n * ONE);
+      assert.equal(await c.holdings(c.addr(c.admin)), before + 10n * ONE);
       const m = await c.markets.read.getMarket([id]);
       assert.equal(m.state, State.Resolved);
       assert.equal(m.outcome, false);
@@ -701,9 +701,9 @@ void describe('CubraMarkets', async function () {
       await c.wait(c.markets.write.proposeOutcome([id, false], { account: c.creator.account }));
       await viem.assertions.revertWithCustomError(c.markets.write.finalize([id]), c.markets, 'CubraTooEarly');
       await networkHelpers.time.increase(Number(DAY));
-      const before = await c.usdc.read.balanceOf([c.addr(c.creator)]);
+      const before = await c.holdings(c.addr(c.creator));
       const receipt = await c.wait(c.markets.write.finalize([id], { account: c.bettors[0].account }));
-      assert.equal(await c.usdc.read.balanceOf([c.addr(c.creator)]), before + 10n * ONE);
+      assert.equal(await c.holdings(c.addr(c.creator)), before + 10n * ONE);
       const ev = parseEventLogs({ abi: c.markets.abi, logs: receipt.logs, eventName: 'Resolved' });
       assert.deepEqual(ev[0].args, { id, outcome: false });
       assert.equal((await c.markets.read.getMarket([id])).state, State.Resolved);
@@ -755,9 +755,9 @@ void describe('CubraMarkets', async function () {
         c.markets,
         'CubraNotOracle',
       );
-      const before = await c.usdc.read.balanceOf([c.addr(c.creator)]);
+      const before = await c.holdings(c.addr(c.creator));
       await c.wait(c.markets.write.decideChallenge([id, true], { account: c.oracle.account }));
-      assert.equal(await c.usdc.read.balanceOf([c.addr(c.creator)]), before + 20n * ONE);
+      assert.equal(await c.holdings(c.addr(c.creator)), before + 20n * ONE);
       const m = await c.markets.read.getMarket([id]);
       assert.equal(m.state, State.Resolved);
       assert.equal(m.outcome, true);
@@ -766,9 +766,9 @@ void describe('CubraMarkets', async function () {
     void it('decideChallenge for the challenger: challenger gets both bonds, outcome flips', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const id = await challenged(c, true);
-      const before = await c.usdc.read.balanceOf([c.addr(c.challenger)]);
+      const before = await c.holdings(c.addr(c.challenger));
       await c.wait(c.markets.write.decideChallenge([id, false], { account: c.oracle.account }));
-      assert.equal(await c.usdc.read.balanceOf([c.addr(c.challenger)]), before + 20n * ONE);
+      assert.equal(await c.holdings(c.addr(c.challenger)), before + 20n * ONE);
       assert.equal((await c.markets.read.getMarket([id])).outcome, false);
       await viem.assertions.revertWithCustomError(
         c.markets.write.decideChallenge([id, false], { account: c.oracle.account }),
@@ -777,22 +777,24 @@ void describe('CubraMarkets', async function () {
       );
     });
 
-    void it('nobody resolves for 30 days: finalize voids; an undecided challenge costs the challenger its bond (L-01)', async function () {
+    void it('nobody resolves for 30 days: finalize voids; an undecided challenge returns each bond to its owner', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const id = await challenged(c, true);
       const imported = await awaitingMarket(c);
       await viem.assertions.revertWithCustomError(c.markets.write.finalize([imported.id]), c.markets, 'CubraTooEarly');
       await networkHelpers.time.increase(Number(30n * DAY));
-      const creatorBefore = await c.usdc.read.balanceOf([c.addr(c.creator)]);
-      const challengerBefore = await c.usdc.read.balanceOf([c.addr(c.challenger)]);
+      const creatorBefore = await c.holdings(c.addr(c.creator));
+      const challengerBefore = await c.holdings(c.addr(c.challenger));
       const receipt = await c.wait(c.markets.write.finalize([id]));
       assert.deepEqual(
         parseEventLogs({ abi: c.markets.abi, logs: receipt.logs }).map((e) => e.eventName),
-        ['MarketVoided'],
+        ['MarketVoided', 'BondCredited', 'BondCredited'],
       );
-      // The proposal stood unrefuted: the creator gets both bonds, the challenger nothing.
-      assert.equal(await c.usdc.read.balanceOf([c.addr(c.creator)]), creatorBefore + 20n * ONE);
-      assert.equal(await c.usdc.read.balanceOf([c.addr(c.challenger)]), challengerBefore);
+      // Nobody decided, so nobody lost.
+      assert.equal(await c.holdings(c.addr(c.creator)), creatorBefore + 10n * ONE);
+      assert.equal(await c.holdings(c.addr(c.challenger)), challengerBefore + 10n * ONE);
+      await c.wait(c.markets.write.withdrawBonds({ account: c.creator.account }));
+      await c.wait(c.markets.write.withdrawBonds({ account: c.challenger.account }));
       assert.equal(await c.usdc.read.balanceOf([c.markets.address]), 0n, 'no bond left behind');
       await c.wait(c.markets.write.finalize([imported.id]));
       assert.equal((await c.markets.read.getMarket([imported.id])).state, State.Voided);
@@ -815,7 +817,7 @@ void describe('CubraMarkets', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const { id } = await awaitingMarket(c);
       await viem.assertions.revertWithCustomError(c.markets.write.settleStep([id, 13]), c.markets, 'CubraWrongState');
-      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.resolveFinal(id, true);
       await viem.assertions.revertWithCustomError(c.markets.write.settleStep([id, 0]), c.markets, 'CubraZeroSteps');
       const first = await c.wait(c.markets.write.settleStep([id, 1_000_000], { account: c.bettors[7].account }));
       const ev = parseEventLogs({ abi: c.markets.abi, logs: first.logs, eventName: 'SettleProgress' });
@@ -851,7 +853,7 @@ void describe('CubraMarkets', async function () {
       await c.betHidden(l2, id, false, ONE);
       await c.betPublic(l3, id, false, ONE);
       assert.equal(await c.closeAndCheck(id), true);
-      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.resolveFinal(id, true);
       await c.settle(id, 13);
       const total = huge + 5n * ONE;
       const q = (total << 20n) / (3n * ONE);
@@ -874,7 +876,7 @@ void describe('CubraMarkets', async function () {
   void describe('claims', function () {
     async function settled(c: CubraFixture, outcome: boolean) {
       const { id } = await awaitingMarket(c);
-      await c.wait(c.markets.write.resolve([id, outcome], { account: c.oracle.account }));
+      await c.resolveFinal(id, outcome);
       await c.settle(id, 13);
       return id;
     }
@@ -888,7 +890,7 @@ void describe('CubraMarkets', async function () {
         c.markets,
         'CubraWrongState',
       );
-      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.resolveFinal(id, true);
       await viem.assertions.revertWithCustomError(
         c.markets.write.claim([id], { account: b1.account }),
         c.markets,
@@ -969,7 +971,7 @@ void describe('CubraMarkets', async function () {
       const { id } = await c.createImported();
       for (const [i, w] of [b1, b2, b3, b4, b5, b6].entries()) await c.betHidden(w, id, i < 3, BigInt(i + 1) * ONE);
       assert.equal(await c.closeAndCheck(id), true);
-      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.resolveFinal(id, true);
       const receipts = await c.settle(id, 13);
       assert.equal(receipts.length, 6, 'setup runs alone when there is a fee');
       const total = 21n * ONE;
@@ -1108,7 +1110,7 @@ void describe('CubraMarkets', async function () {
     void it('a keeper can claimFor every position from bettorsOf alone, no logs', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const { id } = await awaitingMarket(c);
-      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.resolveFinal(id, true);
       await c.settle(id, 13);
       const count = await c.markets.read.bettorCount([id]);
       for (let o = 0n; o < count; o += 4n) {
@@ -1130,7 +1132,7 @@ void describe('CubraMarkets', async function () {
         await networkHelpers.time.increase(Number(DAY));
         await c.wait(c.markets.write.finalize([id]));
       } else {
-        await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+        await c.resolveFinal(id, true);
       }
       assert.equal((await c.markets.read.getMarket([id])).state, State.Resolved);
       return id;
@@ -1186,11 +1188,12 @@ void describe('CubraMarkets', async function () {
     void it('community market: bonds were paid at resolution and are not paid again by the void', async function () {
       const c = await networkHelpers.loadFixture(fixture);
       const id = await resolved(c, true);
+      await c.wait(c.markets.write.withdrawBonds({ account: c.creator.account }));
       assert.equal(await c.usdc.read.balanceOf([c.markets.address]), 0n, 'creator bond already returned');
-      const creatorBefore = await c.usdc.read.balanceOf([c.addr(c.creator)]);
+      const creatorBefore = await c.holdings(c.addr(c.creator));
       await networkHelpers.time.increase(Number(30n * DAY));
       await c.wait(c.markets.write.finalize([id]));
-      assert.equal(await c.usdc.read.balanceOf([c.addr(c.creator)]), creatorBefore);
+      assert.equal(await c.holdings(c.addr(c.creator)), creatorBefore);
       await refundsExact(c, id);
     });
 
@@ -1199,7 +1202,7 @@ void describe('CubraMarkets', async function () {
       for (const w of c.bettors.slice(0, 6)) await c.fund(w, 100n * ONE);
       const { id } = await filledMarket(c);
       assert.equal(await c.closeAndCheck(id), true);
-      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.resolveFinal(id, true);
       const harness = await c.viem.getContractAt('CubraMarketsHarness', c.markets.address);
       await c.wait(c.markets.write.settleStep([id, 13])); // the fee setup runs alone
       const fee = ((47n - 35n) * ONE * 500n) / 10_000n;
@@ -1218,7 +1221,7 @@ void describe('CubraMarkets', async function () {
       const awaiting = (await c.markets.read.deadlines([id]))[2];
       assert.equal(awaiting, (await c.now()) + 30n * DAY);
       await networkHelpers.time.increase(Number(HOUR));
-      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.resolveFinal(id, true);
       assert.equal((await c.markets.read.deadlines([id]))[2], (await c.now()) + 30n * DAY, 'Resolved');
       await c.settle(id, 13);
       assert.equal((await c.markets.read.deadlines([id]))[2], 0n, 'Settled');
@@ -1230,7 +1233,7 @@ void describe('CubraMarkets', async function () {
   void describe('claimFor: anyone claims for anyone, the payout goes to the account (M-02)', function () {
     async function settledMarket(c: CubraFixture) {
       const { id } = await awaitingMarket(c);
-      await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+      await c.resolveFinal(id, true);
       await c.settle(id, 13);
       return id;
     }
@@ -1367,7 +1370,7 @@ void describe('CubraMarkets', async function () {
       );
       await c.wait(c.markets.write.setSettleStepsPerTx([1]));
       const { id } = await awaitingMarket(c);
-      await c.wait(c.markets.write.resolve([id, false], { account: c.oracle.account }));
+      await c.resolveFinal(id, false);
       await c.wait(c.markets.write.settleStep([id, 13]));
       assert.equal((await c.markets.read.getMarket([id])).settleDone, 1);
       const calls = await c.settle(id, 13);

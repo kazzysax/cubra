@@ -27,7 +27,7 @@ void describe('challenge: liveness and stuck funds', async function () {
     const c = await deployCubra(connection, { harness: true });
     const { id, players } = await filled(c);
     assert.equal(await c.closeAndCheck(id), true);
-    await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+    await c.resolveFinal(id, true);
     await c.wait(c.markets.write.settleStep([id, 1])); // the setup step alone
     const harness = await c.viem.getContractAt('CubraMarketsHarness', c.markets.address);
     await c.wait(harness.write.setStepsPerTx([16]));
@@ -47,7 +47,7 @@ void describe('challenge: liveness and stuck funds', async function () {
     const c = await deployCubra(connection, { harness: true });
     const { id, players } = await filled(c);
     assert.equal(await c.closeAndCheck(id), true);
-    await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+    await c.resolveFinal(id, true);
     await c.wait(c.markets.write.settleStep([id, 1]));
     const harness = await c.viem.getContractAt('CubraMarketsHarness', c.markets.address);
     await c.wait(harness.write.setStepsPerTx([16]));
@@ -86,7 +86,7 @@ void describe('challenge: liveness and stuck funds', async function () {
     }
   });
 
-  void it('regression L-01: challenging a correct proposal is not free: if the oracle never decides, the void sends the challenger’s bond to the creator', async function () {
+  void it('review item 7: if the oracle never decides a challenge, the void returns each bond to its owner', async function () {
     const c = await deployCubra(connection);
     const players = c.bettors.slice(0, 6);
     for (const w of players) await c.fund(w, 10n * ONE);
@@ -107,11 +107,11 @@ void describe('challenge: liveness and stuck funds', async function () {
     await networkHelpers.time.increaseTo(voidableAfter);
     await c.wait(c.markets.write.finalize([id]));
     assert.equal((await c.markets.read.getMarket([id])).state, State.Voided);
-    assert.equal(await c.usdc.read.balanceOf([c.addr(griefer)]), before - bond, 'the griefer lost the bond');
+    assert.equal(await c.holdings(c.addr(griefer)), before, 'the challenger gets the bond back');
     assert.equal(
-      await c.usdc.read.balanceOf([c.addr(c.creator)]),
-      creatorBefore + (await c.markets.read.creatorBond()) + bond,
-      'the creator got both bonds',
+      await c.holdings(c.addr(c.creator)),
+      creatorBefore + (await c.markets.read.creatorBond()),
+      'the creator gets only their own bond back',
     );
   });
 });

@@ -47,7 +47,7 @@ void describe('HCU limits (15% margin)', async function () {
       bettors.push(g);
     }
     assert.equal(await c.closeAndCheck(id), met); // no transaction: the market waits for its outcome at close
-    await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+    await c.resolveFinal(id, true);
     const calls = await c.settle(id, 1000);
     for (const [i, r] of calls.entries()) await measure(`settleStep call ${String(i + 1)}`, r);
     assert.equal(await c.metClear(id), met);
@@ -81,7 +81,7 @@ void describe('HCU limits (15% margin)', async function () {
     const { id } = await c.createImported(DAY);
     for (const [i, w] of players.entries()) await c.betHidden(w, id, i < 3, ONE + BigInt(i));
     assert.equal(await c.closeAndCheck(id), true);
-    await c.wait(c.markets.write.resolve([id, true], { account: c.oracle.account }));
+    await c.resolveFinal(id, true);
     await c.wait(c.markets.write.settleStep([id, 13])); // fee setup
     await c.wait(c.markets.write.settleStep([id, 13]));
     await c.networkHelpers.time.increase(Number(30n * DAY));
@@ -162,7 +162,7 @@ void describe('HCU limits (15% margin)', async function () {
     const { id } = await c.createImported(DAY);
     for (const [i, w] of [a, b, d, e, f, g].entries()) await c.betHidden(w, id, i < 3, ONE + BigInt(i));
     assert.equal(await c.closeAndCheck(id), true);
-    await c.wait(c.markets.write.resolve([id, false], { account: c.oracle.account }));
+    await c.resolveFinal(id, false);
     await c.wait(c.markets.write.settleStep([id, 1])); // setup + 0 steps beyond it
     const harness = await c.viem.getContractAt('CubraMarketsHarness', c.markets.address);
     await c.wait(harness.write.setStepsPerTx([16]));

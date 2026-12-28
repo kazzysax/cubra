@@ -25,8 +25,8 @@ interface ICubraMarkets {
         Open, // created; betting until closeTime
         Voided, // nobody resolved or settled in time (public timeouts): everyone gets an exact refund
         AwaitingOutcome, // closed; waiting for the oracle (imported) or the creator (community)
-        Proposed, // community: outcome proposed, challenge window running
-        Challenged, // community: challenged, waiting for the oracle's decision
+        Proposed, // outcome proposed (oracle or creator), challenge window running
+        Challenged, // challenged, waiting for the oracle's decision
         Resolved, // outcome final; settlement may start
         Settling, // encrypted long division in progress
         Settled // multiplier ready; every position claims (payout, or refund if the minimum was not met)
@@ -42,7 +42,7 @@ interface ICubraMarkets {
         address creator;
         uint64 createdAt;
         uint64 closeTime;
-        uint64 proposedAt; // community: when the outcome was proposed (0 if not)
+        uint64 proposedAt; // when the outcome was proposed (0 if not)
         bool outcome; // final from Resolved on (true = YES); while Proposed/Challenged: the proposed outcome
         uint32 settleDone; // settlement progress, in steps
         uint32 settleTotal; // 64: 1 setup step + 63 quotient bits
@@ -62,6 +62,9 @@ interface ICubraMarkets {
     event MarketVoided(uint256 indexed id);
     event OracleChanged(address indexed oracle);
     event SettleStepsPerTxChanged(uint32 steps);
+    event ClosedEarly(uint256 indexed id);
+    event BondCredited(address indexed account); // the sum: bondCreditOf(account)
+    event BondWithdrawn(address indexed account);
 
     // ---------- creating markets ----------
     /// Admin only.
@@ -84,19 +87,28 @@ interface ICubraMarkets {
     function betPublic(uint256 id, bool isYes, externalEuint64 amount, bytes calldata inputProof) external;
 
     // ---------- resolution (from closeTime on; earlier reverts CubraBettingStillOpen) ----------
-    function resolve(uint256 id, bool outcome) external; // oracle only, imported markets
+    /// Oracle only, any Open market: ends betting now (closeTime becomes this block's time). For when the answer
+    /// becomes known before the listed close.
+    function closeNow(uint256 id) external;
+    /// Oracle only, imported markets. PROPOSES the outcome: the challenge window runs, then finalize().
+    function resolve(uint256 id, bool outcome) external;
     /// Creator, community markets, before closeTime + creatorDeadline() (deadlines(id).proposeBy).
     function proposeOutcome(uint256 id, bool outcome) external;
-    function challenge(uint256 id) external; // anyone during the window; pulls challengeBond() of USDCMock
-    function decideChallenge(uint256 id, bool outcome) external; // oracle only; loser of the dispute loses its bond
-    /// Anyone. Proposed + window over: resolves with the proposed outcome and returns the creator's bond.
-    /// AwaitingOutcome or Challenged resolutionTimeout() after closeTime: voids the market
-    /// (refunds); the creator gets their bond back, and from Challenged the challenger's bond too (the proposal
-    /// stood unrefuted). Resolved or Settling for settlementTimeout() after the outcome: voids the market
+    /// Anyone during the window (not the creator of a community market); pulls challengeBond() of USDCMock.
+    function challenge(uint256 id) external;
+    /// Oracle only; the loser of the dispute loses its bond (imported: a failed challenger's goes to owner()).
+    function decideChallenge(uint256 id, bool outcome) external;
+    /// Sends the caller every bond credited to them. Bonds are never pushed during resolution.
+    function withdrawBonds() external;
+    function bondCreditOf(address account) external view returns (uint256);
+    /// Anyone. Proposed + window over: resolves with the proposed outcome and credits the creator's bond back.
+    /// AwaitingOutcome resolutionTimeout() after closeTime, or Challenged after deadlines(id).voidableAfter (at
+    /// least 7 days past the challenge window): voids the market (refunds); each bond is credited back to
+    /// whoever posted it. Resolved or Settling for settlementTimeout() after the outcome: voids the market
     /// (refunds; bonds were settled at resolution). `deadlines(id).voidableAfter` says when.
     function finalize(uint256 id) external;
     /// Oracle, if the creator missed the proposal deadline (closeTime + creatorDeadline()). The creator's bond goes
-    /// to the admin (owner()).
+    /// is credited to the admin (owner()).
     function resolveOverdue(uint256 id, bool outcome) external;
 
     // ---------- settlement and claims ----------

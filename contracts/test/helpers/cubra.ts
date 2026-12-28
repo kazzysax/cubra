@@ -54,7 +54,26 @@ export type Options = {
 };
 
 export async function createConnection() {
-  return network.create();
+  const connection = await network.create();
+  datePermitsByChainTime(connection);
+  return connection;
+}
+
+/**
+ * The plugin dates a decryption permit by the wall clock, but the permit is checked against block time, which
+ * falls behind the wall clock after a fixture snapshot is restored (CleartextErrorStartTimestampInFuture), and
+ * runs ahead of it after a time warp. Date every permit by whichever clock is behind.
+ */
+function datePermitsByChainTime({ fhevm, networkHelpers }: Awaited<ReturnType<typeof network.create>>) {
+  const helpers = fhevm.helpers as unknown as Record<string, (args: object) => Promise<unknown>>;
+  for (const method of ['decryptBool', 'decryptUint32', 'decryptUint64', 'decryptUint128', 'decryptAddress']) {
+    const original = helpers[method].bind(helpers);
+    helpers[method] = async (args: object) => {
+      // The SDK refuses a start after the wall clock, the chain refuses one after block time: take the earlier.
+      const startTimestamp = Math.min(await networkHelpers.time.latest(), Math.floor(Date.now() / 1000)) - 10;
+      return original({ ...args, options: { validity: { startTimestamp, durationDays: 365 } } });
+    };
+  }
 }
 
 export type Connection = Awaited<ReturnType<typeof createConnection>>;
@@ -150,6 +169,11 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     return wait(vault.write.withdraw([enc.externalEuint64, enc.inputProof], { account: w.account }));
   }
 
+  /** Bond-token holdings: the wallet balance plus bonds credited and not yet withdrawn. */
+  async function holdings(account: Address): Promise<bigint> {
+    return (await usdc.read.balanceOf([account])) + (await markets.read.bondCreditOf([account]));
+  }
+
   // ------------------------------------------------------------------ markets
 
   async function createImported(closeIn: bigint = DAY, question = 'Will it rain in Lagos tomorrow?') {
@@ -233,10 +257,18 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     });
   }
 
-  /** Imported market: closes it, the oracle resolves it, and the keeper settles it. */
+  /** Imported market, closed: the oracle proposes, the challenge window passes unchallenged, anyone finalizes. */
+  async function resolveFinal(id: bigint, outcome: boolean, account = oracle.account) {
+    const receipt = await wait(markets.write.resolve([id, outcome], { account }));
+    await networkHelpers.time.increase(await markets.read.challengeWindow());
+    await wait(markets.write.finalize([id]));
+    return receipt;
+  }
+
+  /** Imported market: closes it, resolves it (proposal + window), and the keeper settles it. */
   async function resolveAndSettle(id: bigint, outcome: boolean, maxSteps = 13) {
     await close(id);
-    await wait(markets.write.resolve([id, outcome], { account: oracle.account }));
+    await resolveFinal(id, outcome);
     return settle(id, maxSteps);
   }
 
@@ -503,6 +535,8 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     minimumClear,
     metClear,
     metAs,
+    resolveFinal,
+    holdings,
     resolveAndSettle,
     settle,
     claim,
