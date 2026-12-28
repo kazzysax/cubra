@@ -19,9 +19,13 @@ const hardhat = join(root, 'node_modules', 'hardhat', 'dist', 'src', 'cli.js');
 const DEPLOYMENT_ID = 'cubra-bsc-testnet';
 const MIN_BALANCE = parseEther('0.1');
 
+// Never process.exit() here: after an RPC request Node on Windows aborts with a libuv assertion.
+process.once('uncaughtException', (e) => {
+  console.error(`deploy:bsc-testnet: ${e.message}`);
+  process.exitCode = 1;
+});
 const fail = (msg) => {
-  console.error(`deploy:bsc-testnet: ${msg}`);
-  process.exit(1);
+  throw new Error(msg);
 };
 const check = process.argv.includes('--check');
 if (!check && !process.argv.includes('--yes')) fail('pass --check (read-only) or --yes (sends testnet transactions)');
@@ -48,12 +52,11 @@ console.log(`deployer ${deployer}: ${formatEther(balance)} tBNB`);
 console.log(`admin    ${admin}${admin === deployer ? ' (the deployer)' : ''}`);
 console.log(`oracle   ${oracle}${oracle === admin ? '  (same as admin: a single key has the final word)' : ''}`);
 if (balance < MIN_BALANCE) fail(`fund the deployer with at least ${formatEther(MIN_BALANCE)} tBNB first`);
-if (check) {
-  console.log('check passed; nothing was sent');
-  process.exit(0);
-}
+if (check) console.log('check passed; nothing was sent');
+else deploy();
 
-const dir = mkdtempSync(join(tmpdir(), 'cubra-deploy-'));
+function deploy() {
+  const dir = mkdtempSync(join(tmpdir(), 'cubra-deploy-'));
 const params = join(dir, 'params.json');
 writeFileSync(params, JSON.stringify({ CubraBscTestnet: { admin, oracle } }));
 const run = (args, env = {}) =>
@@ -84,4 +87,5 @@ try {
   console.log('done: contracts/exports/deployments.97.json');
 } finally {
   rmSync(dir, { recursive: true, force: true });
+}
 }
