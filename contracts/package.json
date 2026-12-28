@@ -34,7 +34,7 @@
     "clean": "rimraf ./artifacts ./cache ./coverage ./dist ./ignition/deployments ./*.tsbuildinfo",
     "compile": "hardhat build",
     "deploy:local": "hardhat ignition deploy --network localhost ignition/modules/CubraLocal.ts --reset",
-    "deploy:bsc-testnet": "hardhat ignition deploy --network bsc_testnet ignition/modules/CubraBscTestnet.ts --parameters ignition/parameters/bsc_testnet.json",
+    "deploy:bsc-testnet": "node scripts/deploy-testnet.mjs",
     "export": "hardhat build && node scripts/export.ts && prettier --write --log-level warn exports",
     "hcu-report": "hardhat run scripts/hcu-report.ts && prettier --write --log-level warn HCU_REPORT.md",
     "lint": "npm run lint:ts && npm run prettier:check",

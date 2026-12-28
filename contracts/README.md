@@ -58,17 +58,14 @@ be 0 before the deploy).
 
 ## BSC testnet (not deployed yet)
 
-Needs the founder's deployer key and the coordinator's go-ahead. Keys live in the Hardhat keystore, never in the repo:
+One command, after setting the environment variables listed in [docs/DEPLOY_CHECKLIST.md](../docs/DEPLOY_CHECKLIST.md):
 
 ```bash
-npx hardhat keystore set BSC_TESTNET_RPC_URL
-npx hardhat keystore set BSC_TESTNET_PRIVATE_KEY
-npx hardhat keystore set ETHERSCAN_API_KEY      # for verification
+npm run deploy:bsc-testnet -- --check   # read-only
+npm run deploy:bsc-testnet -- --yes     # deploys, exports, verifies
 ```
 
-Fill `oracle` and `admin` in `ignition/parameters/bsc_testnet.json` (zero addresses on purpose: the deploy reverts
-until they are set), then `npm run deploy:bsc-testnet` and `npm run export`. The module uses the hackathon's
-existing USDCMock and cUSDCMock. Keep the resulting `ignition/deployments/chain-97/` folder in git (`.gitignore`
+Keys stay in the environment, never in the repo. The module uses the hackathon's existing USDCMock and cUSDCMock. Keep the resulting `ignition/deployments/chain-97/` folder in git (`.gitignore`
 keeps it, and ignores local deployments): its journal and build-info let anyone check and verify the deployment.
 
 ## Scripts
@@ -81,7 +78,7 @@ keeps it, and ignores local deployments): its journal and build-info let anyone 
 | `npm run build:ts`           | Type-check TypeScript                                            |
 | `npm run chain`              | Local Hardhat node with the FHEVM mock                           |
 | `npm run deploy:local`       | Deploy `CubraLocal` to the local node                            |
-| `npm run deploy:bsc-testnet` | Deploy `CubraBscTestnet` (needs keystore entries and parameters) |
+| `npm run deploy:bsc-testnet` | Deploy, export and verify on BSC testnet (`--check`, `--yes`) |
 | `npm run export`             | Build, then write `exports/` (ABIs, addresses, build-info links) |
 | `npm run hcu-report`         | Measure every transaction's HCU and write `HCU_REPORT.md`        |
 | `npm run verify:bsc-testnet` | Verify a testnet contract (`-- <ADDRESS> <constructor args>`)    |
