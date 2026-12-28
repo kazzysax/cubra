@@ -1,0 +1,83 @@
+{
+  "about": "Hand-picked imported markets, from Polymarket (ids are Gamma API market ids). Cubra closes betting before the source ends; `early` marks questions that can be decided before the close (oracle calls closeNow). Edit this file, not curated.json.",
+  "markets": [
+    {
+      "id": "6322991",
+      "category": "Economy",
+      "question": "Will the Fed leave interest rates unchanged at its March 2027 meeting?",
+      "close": "2027-03-16T00:00:00Z",
+      "decidedBy": "FOMC statement of the March 2027 meeting (upper bound of the target range unchanged)"
+    },
+    {
+      "id": "3145011",
+      "category": "Culture",
+      "question": "Will The Odyssey win Best Picture at the 99th Academy Awards?",
+      "close": "2027-03-13T00:00:00Z",
+      "decidedBy": "Academy announcement at the March 14, 2027 ceremony (No if not nominated)",
+      "early": true
+    },
+    {
+      "id": "2771324",
+      "category": "Sports",
+      "question": "Will Arsenal win the 2026-27 Premier League?",
+      "close": "2027-03-31T00:00:00Z",
+      "decidedBy": "Official 2026-27 Premier League champion",
+      "early": true
+    },
+    {
+      "id": "2243324",
+      "category": "Sports",
+      "question": "Will the San Antonio Spurs win the 2027 NBA Finals?",
+      "close": "2027-04-16T00:00:00Z",
+      "decidedBy": "Official NBA champion of the 2026-27 season",
+      "early": true
+    },
+    {
+      "id": "679018",
+      "category": "Politics",
+      "question": "Will Marine Le Pen win the 2027 French presidential election?",
+      "close": "2027-04-09T00:00:00Z",
+      "decidedBy": "Official result of the next French presidential election",
+      "early": true
+    },
+    {
+      "id": "2127309",
+      "category": "Politics",
+      "question": "Will Javier Milei win the 2027 Argentina presidential election?",
+      "close": "2027-10-22T00:00:00Z",
+      "decidedBy": "Official result, including any runoff, of the election scheduled for October 24, 2027"
+    },
+    {
+      "id": "7559111",
+      "category": "Crypto",
+      "question": "Will a wallet attributed to Satoshi Nakamoto send or swap bitcoin by June 30, 2027?",
+      "close": "2027-03-31T00:00:00Z",
+      "decidedBy": "Arkham Intel Explorer entity page for Satoshi Nakamoto, through June 30, 2027 (ET)",
+      "early": true
+    },
+    {
+      "id": "3748066",
+      "category": "Crypto",
+      "question": "Will Bitcoin hit $100,000 by September 30, 2027?",
+      "close": "2027-03-31T00:00:00Z",
+      "decidedBy": "Source market rule: a Bitcoin price of $100,000 or more at any time up to September 30, 2027 (ET)",
+      "early": true
+    },
+    {
+      "id": "3585432",
+      "category": "Tech",
+      "question": "Will a Tesla and SpaceX merger be officially announced by June 30, 2027?",
+      "close": "2027-03-31T00:00:00Z",
+      "decidedBy": "Official announcement by Tesla or SpaceX by June 30, 2027 (ET)",
+      "early": true
+    },
+    {
+      "id": "3957123",
+      "category": "Tech",
+      "question": "Will OpenAI IPO by June 30, 2027?",
+      "close": "2027-03-31T00:00:00Z",
+      "decidedBy": "OpenAI shares trading on a public exchange by June 30, 2027 (ET)",
+      "early": true
+    }
+  ]
+}
