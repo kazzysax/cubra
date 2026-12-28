@@ -1,6 +1,6 @@
 # Deploy checklist (BSC testnet, chain 97)
 
-Nothing here has been run against testnet yet. Keys go in your shell environment only; never in the repo.
+Nothing here has been run against testnet yet. The deploy, market creation and one keeper pass were rehearsed on a local fork of it (Dec 29). Keys go in your shell environment only; never in the repo.
 
 ## You provide
 

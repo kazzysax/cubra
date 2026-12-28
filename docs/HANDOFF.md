@@ -6,9 +6,13 @@ Phase 1 is built and tested on a local chain. Nothing is deployed to BSC testnet
 
 | Part | Command | Result |
 |---|---|---|
-| Contracts | `cd contracts && npm test` | TESTCOUNT passing, twice |
-| Services | `npm run e2e`, `npm run e2e:phase2` | E2ECOUNT, P2COUNT |
-| App | `npm run check`, `npm run build:testnet` | APPRESULT |
+| Contracts | `cd contracts && npm test` | 204 passing, twice |
+| Services | `npm run e2e`, `npm run e2e:phase2` | 117/117, 120/120 |
+| App | `npm run check`, `npm run build:testnet` | clean (4 fast-refresh warnings); no demo, local-account or Phase 2 markers in `dist/` |
+| Deploy, markets, keeper | rehearsed on a local fork of BSC testnet | deployed, 10 markets created, one keeper pass with 0 errors |
+| Wallet | testnet build on that fork, with a test provider injected by the browser | no wallet, connect from another network (adds chain 97), switch, guarded action, account change, reload, disconnect |
+
+Not verified: anything on the real BSC testnet; shield, deposit, bet, reveal and claim in the testnet build (Zama's relayer can't serve a fork; these ran locally only); real wallet extensions and WalletConnect (not offered); hosting.
 
 ## Review fixes (Dec 25 review)
 
