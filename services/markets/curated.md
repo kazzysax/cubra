@@ -1,6 +1,6 @@
 # Imported markets
 
-10 Yes/No markets mirrored from public Polymarket markets, read live from `https://gamma-api.polymarket.com/markets` at 2026-12-26T23:36:15.947Z. Cubra is not affiliated with Polymarket.
+10 Yes/No markets mirrored from public Polymarket markets, read live from `https://gamma-api.polymarket.com/markets` at 2026-12-29T22:34:42.536Z. Cubra is not affiliated with Polymarket.
 
 **⚠ can be decided before the listed close.** The oracle operator has to watch these and call `closeNow(id)` as soon as the answer is known, or later bettors could bet on a known result.
 
