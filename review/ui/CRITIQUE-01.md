@@ -61,7 +61,7 @@ Typed values stay Frost (16.9:1), so the placeholder still reads as a hint. Crea
       let raf = 0;
       const t0 = performance.now();
       const step = (t: number) => {
-        const k = Math.min(1, (t - t0) / 600);
+        const k = Math.min(1, Math.max(0, (t - t0) / 600)); // clamp: the first rAF time can be earlier than t0
         if (k < 1) { setN(Math.ceil((1 - k) * text.length)); raf = requestAnimationFrame(step); } else setN(null);
       };
       raf = requestAnimationFrame(step);
@@ -71,7 +71,7 @@ Typed values stay Frost (16.9:1), so the placeholder still reads as a hint. Crea
       return (
         <span className="sealing num" aria-hidden="true">
           <span className="kept">{text.slice(0, n)}</span>
-          <span className="scr">{'•'.repeat(text.length - n)}</span>
+          <span className="scr">{'•'.repeat(Math.max(0, text.length - n))}</span>
         </span>
       );
     return <Dots size={size} label="Sealed in this browser" />;

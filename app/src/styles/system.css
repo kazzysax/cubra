@@ -262,8 +262,10 @@ kbd{font:500 11px/1 var(--m);color:var(--steel);border:1px solid var(--line-3);b
 
 /* sealed pool panel (the slot where a price chart usually sits) */
 .vault{position:relative;overflow:hidden;border-radius:var(--r-xl);border:1px solid var(--line);background:var(--night);min-height:270px;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between}
-.vault canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
-.vault::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,7,13,.85) 0%,rgba(5,7,13,.35) 50%,rgba(5,7,13,0) 75%),linear-gradient(180deg,rgba(5,7,13,.9) 0%,rgba(5,7,13,.25) 45%,rgba(5,7,13,0) 70%,rgba(5,7,13,.45) 100%)}
+.vault-art.fx-plate{position:absolute;top:0;right:0;bottom:0;width:62%;z-index:-2;-webkit-mask:linear-gradient(90deg,transparent,#000 46%);mask:linear-gradient(90deg,transparent,#000 46%)}
+.vault-art.fx-plate>img{width:100%;height:100%;object-fit:cover}
+.vault::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,7,13,.9) 0%,rgba(5,7,13,.78) 46%,rgba(5,7,13,0) 74%)}
+@media(max-width:639px){.vault-art.fx-plate{width:100%;opacity:.3;-webkit-mask:none;mask:none}}
 .vault p.minrule{display:flex;gap:8px;max-width:34em;font-size:12px;line-height:17px;color:var(--steel);margin-top:10px}
 .minrule .ic{width:14px;height:14px;margin-top:1px;color:var(--steel)}
 
@@ -351,7 +353,7 @@ details.acc .body p+p{margin-top:8px}
 .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 .presets button{height:30px;border-radius:8px;background:var(--s2);border:1px solid var(--line);font-size:12px;font-weight:500;color:var(--fog);font-variant-numeric:tabular-nums;transition:border-color var(--d2) var(--ease),color var(--d2) var(--ease)}
 .presets button:hover{border-color:var(--line-3);color:var(--frost)}
-.presets button[aria-disabled=true]{color:#56627F;cursor:not-allowed}
+.presets button[aria-disabled=true]{color:var(--steel);cursor:not-allowed}
 .sumrows{display:flex;flex-direction:column;gap:8px;font-size:13px}
 .sumrows .r{display:flex;justify-content:space-between;gap:12px;color:var(--steel)}
 .sumrows .r span:last-child{color:var(--fog);text-align:right}
@@ -479,3 +481,4 @@ details.acc .body p+p{margin-top:8px}
   .dots{animation:none;background:none;-webkit-text-fill-color:var(--ice)}
   .mcard:hover{transform:none}
 }
+.site-loading{min-height:100vh;background:var(--night)}

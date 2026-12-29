@@ -86,7 +86,7 @@ export default function CreatePage() {
       title: 'Your new market',
       success: 'Market created',
       failure: 'The market wasn’t created',
-      to: '/?tab=community',
+      to: '/markets?tab=community',
       toLabel: 'View community markets',
     });
   };
@@ -117,7 +117,7 @@ export default function CreatePage() {
               It’s open for sealed positions now. Propose the outcome after it closes.
             </OkLine>
             <div className="row2">
-              <Link className="btn btn-ghost" to="/?tab=community">
+              <Link className="btn btn-ghost" to="/markets?tab=community">
                 See community markets
               </Link>
               <button

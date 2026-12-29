@@ -22,6 +22,8 @@
     "relayer": "tsx relayer/index.ts",
     "keeper:once": "tsx keeper/index.ts --once",
     "markets:fetch": "tsx markets/fetch.ts",
+    "markets:fetch-all": "tsx markets/fetch-all.ts",
+    "markets:import-all": "tsx markets/import-all.ts",
     "markets:candidates": "tsx markets/candidates.ts",
     "markets:curate": "tsx markets/polymarket.ts",
     "markets:curate:predict": "tsx markets/curate.ts",

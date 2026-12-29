@@ -37,6 +37,8 @@ export interface Market {
   settleTotal: number;
   /** Optional logo, a file shipped under app/public/markets/ ("/markets/<file>"). Never a third-party URL. */
   image?: string;
+  /** Optional short context the question leaves out, such as the two teams of a match. */
+  event?: string;
 }
 
 export interface Position {

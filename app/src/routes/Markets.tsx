@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import eclipse from '../assets/cubra-mark-glow-transparent.svg';
-import { Field } from '../components/Field';
+import { Plate } from '../site/Plate';
 import { Icon } from '../components/Icon';
 import { categoryIcon } from '../components/icons';
 import { MarketCard, MarketCardSkeleton } from '../components/MarketCard';
@@ -11,8 +10,36 @@ import { phaseOf, useMarkets, useMine, usePositions } from '../data/hooks';
 import { MarketKind, type Market } from '../data/types';
 import { CATEGORIES } from '../lib/categories';
 import { useNow } from '../lib/time';
+import { useReveal } from '../lib/reveal';
+import { artVariants } from '../lib/marketArt';
 
-type Sort = 'soon' | 'new' | 'late';
+type Sort = 'top' | 'soon' | 'new' | 'late';
+
+/** Cards per page: the import holds hundreds of markets, so the grid grows on request. */
+const PAGE = 24;
+
+/** The question without its numbers and dates: price bands and dates of one series share it. */
+const series = (m: Market) => (m.event ?? '') + m.question.replace(/\$?[\d.,]+[kKmMbB%°CF]*|January|February|March|April|May|June|July|August|September|October|November|December/g, '');
+
+/** Featured order: the categories take turns; in each, one market per series before a second one, then by closing time. */
+function featured(list: Market[]): Market[] {
+  const by = new Map<string, Market[]>();
+  for (const m of list) by.set(m.category, [...(by.get(m.category) ?? []), m]);
+  const rows = [...by.values()].map((ms) => {
+    const seen = new Map<string, number>();
+    const turn = new Map<Market, number>();
+    ms.sort((a, b) => a.closeTime - b.closeTime);
+    for (const m of ms) {
+      const k = series(m);
+      turn.set(m, seen.get(k) ?? 0);
+      seen.set(k, (seen.get(k) ?? 0) + 1);
+    }
+    return ms.sort((a, b) => turn.get(a)! - turn.get(b)! || a.closeTime - b.closeTime);
+  });
+  const out: Market[] = [];
+  for (let i = 0; out.length < list.length; i++) for (const r of rows) if (r[i]) out.push(r[i]);
+  return out;
+}
 
 /** Arrow keys, Home and End move along a tab row (roving focus); the focused tab is selected, as with clicks. */
 function onTabKeys(e: ReactKeyboardEvent<HTMLElement>) {
@@ -38,11 +65,12 @@ export function MarketsPage() {
   const tab = params.get('tab') === 'community' ? 'community' : 'imported';
   const cat = params.get('cat') ?? 'All';
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState<Sort>('soon');
+  const [sort, setSort] = useState<Sort>('top');
   const now = useNow();
   const markets = useMarkets();
   const mine = useMine();
   const search = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const mineSet = useMemo(() => new Set((mine.data ?? []).map(String)), [mine.data]);
   // "Claim" on a card: your settled or cancelled markets with a position not yet claimed (public flags only).
   const done = (markets.data ?? []).filter((m) => mineSet.has(String(m.id)) && ['settled', 'voided'].includes(phaseOf(m, now)));
@@ -74,9 +102,9 @@ export function MarketsPage() {
   const ofKind = all.filter((m) => m.kind === kind);
   const cats = [...CATEGORIES, ...new Set(ofKind.map((m) => m.category).filter((c) => !(CATEGORIES as readonly string[]).includes(c)))];
   const needle = q.trim().toLowerCase();
-  const list = ofKind
+  const matching = ofKind
     .filter((m) => cat === 'All' || m.category === cat)
-    .filter((m) => !needle || m.question.toLowerCase().includes(needle) || m.category.toLowerCase().includes(needle))
+    .filter((m) => !needle || m.question.toLowerCase().includes(needle) || m.category.toLowerCase().includes(needle) || m.event?.toLowerCase().includes(needle))
     .sort((a, b) => {
       const la = isLive(a, now);
       const lb = isLive(b, now);
@@ -86,19 +114,25 @@ export function MarketsPage() {
       return la ? a.closeTime - b.closeTime : b.closeTime - a.closeTime;
     });
 
+  const list = sort === 'top' ? [...featured(matching.filter((m) => isLive(m, now))), ...matching.filter((m) => !isLive(m, now))] : matching;
+  // How many cards are shown, for these filters only: any change of filter starts again at one page.
+  const view = `${tab}|${cat}|${sort}|${needle}`;
+  const [more, setMore] = useState({ view, n: PAGE });
+  const shown = more.view === view ? more.n : PAGE;
+  const page = list.slice(0, shown);
+
+  const variants = artVariants(page);
+  // Cards reveal on first load only; after a tab, category or search change they are simply shown (CRITIQUE-02 m4).
+  useReveal(gridRef, [markets.isLoading]);
   return (
     <>
-      <section className="hero" aria-labelledby="hero-h">
-        <Field pitch={0.5} light={[0.62, 5.5]} horizon={0.24} ice={false} />
-        <div className="wrap hero-in">
+      {/* CRITIQUE-02 M9: a slim header. The landing already made the pitch; markets start high on the page. */}
+      <section className="mhero" aria-labelledby="hero-h">
+        <div className="wrap mhero-in">
           <div>
-            <h1 id="hero-h" className="d-xl">
-              Predict in private.
+            <h1 id="hero-h" className="d-l">
+              Markets
             </h1>
-            <p>
-              Your stake, balance and payout are sealed with Zama FHE. Your side stays hidden unless you choose to show it. Pool sizes are never
-              revealed.
-            </p>
             <div className="facts">
               <span className="tag ice">
                 <span className="dot" aria-hidden="true" />
@@ -118,13 +152,15 @@ export function MarketsPage() {
               </Link>
             </div>
           </div>
-          <img className="ecl" src={eclipse} alt="" width={210} height={210} />
+<div className="mhero-art fx-host fx-auto" aria-hidden="true">
+            <Plate name="eye" w={1300} h={660} eager />
+          </div>
         </div>
       </section>
 
       <section className="wrap" aria-labelledby="mk-h">
         <div className="controls">
-          <h2 id="mk-h">Markets</h2>
+          <h2 id="mk-h" className="sr">All markets</h2>
           <div className="srcseg" role="tablist" aria-label="Market source" onKeyDown={onTabKeys}>
             {(
               [
@@ -143,7 +179,7 @@ export function MarketsPage() {
               >
                 <Icon name={icon} />
                 {label}
-                {count(k) !== undefined && <span className="cnt">{count(k)}</span>}
+                {count(k) !== undefined && <span className="cnt">{count(k)?.toLocaleString('en-US')}</span>}
               </button>
             ))}
           </div>
@@ -171,6 +207,7 @@ export function MarketsPage() {
           <label className="select">
             <span className="steel only-d">Sort</span>
             <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort markets">
+              <option value="top">Featured</option>
               <option value="soon">Closing soon</option>
               <option value="late">Closing last</option>
               <option value="new">Newest</option>
@@ -199,11 +236,21 @@ export function MarketsPage() {
         {!CONTRACTS_READY && <NotDeployed />}
         {markets.isError && <ErrorState error={markets.error} retry={() => void markets.refetch()} />}
 
-        <div className="grid" id="mk-grid" aria-busy={markets.isLoading}>
+        <div className="grid" id="mk-grid" ref={gridRef} aria-busy={markets.isLoading}>
           {markets.isLoading
             ? Array.from({ length: 8 }, (_, i) => <MarketCardSkeleton key={i} />)
-            : list.map((m) => <MarketCard key={String(m.id)} m={m} now={now} mine={mineSet.has(String(m.id))} claim={claimable.has(String(m.id))} />)}
+            : page.map((m) => <MarketCard key={String(m.id)} m={m} now={now} mine={mineSet.has(String(m.id))} claim={claimable.has(String(m.id))} art={variants.get(String(m.id))} />)}
         </div>
+        {!markets.isLoading && list.length > page.length && (
+          <div className="mk-more">
+            <button type="button" className="btn btn-ghost" onClick={() => setMore({ view, n: shown + PAGE })}>
+              Show more
+            </button>
+            <p className="steel" role="status">
+              {page.length} of {list.length.toLocaleString('en-US')}
+            </p>
+          </div>
+        )}
         {!markets.isLoading && markets.isSuccess && list.length === 0 && (
           <Empty
             title={

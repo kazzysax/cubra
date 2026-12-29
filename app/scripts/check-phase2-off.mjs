@@ -13,6 +13,8 @@ const MARKERS = [
   '/finalize',
   '127.0.0.1:859', // a local relayer URL
   'bsc-testnet-rpc.publicnode.com', // the profile's RPC host
+  'Phase 2', // any mention on the site pages (landing, design, token) or the app
+  'Private deposits and withdrawals',
 ];
 // No demo, sample or local-node code may ship either (these apply to every build).
 MARKERS.push(

@@ -109,7 +109,7 @@ function mixedRequests(profiles, plainArgs) {
 }
 
 async function as(i, path) {
-  await page.goto(`${app}/`);
+  await page.goto(`${app}/markets`);
   await page.evaluate((n) => {
     localStorage.setItem('cubra.localAccount', String(n));
     localStorage.setItem('cubra.localAccount.on', '1');

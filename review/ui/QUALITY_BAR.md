@@ -2,6 +2,7 @@
 
 > v1, 21 Dec 2026, by the UI critic. Read this before building any screen.
 > v1.1, 22 Dec 2026: rulings from `CRITIQUE-01.md` folded in (placeholder colour, source host name, toasts, Zama loading, mobile bars). Changed lines say "(v1.1)".
+> v2, 25 Dec 2026: the founder's design v2 choices folded in (site pages, segmented tabs, padlock on the Sealed chip, 3-column cards, image headers, glitch and frost effects, one gold pill). Section 14 holds them; changed lines say "(v2)". Where v2 and an older line disagree, v2 wins.
 > Reference mocks: `review/ui/mocks/` (open the `.html` files from the repo; screenshots in `mocks/shots/`).
 > `mocks/cubra.css` and `mocks/cubra.js` are a working reference for every token, component and effect below. Copy from them freely.
 > Precedence: `brand/BRAND.md` for colour, logo and type. `docs/CONFIDENTIALITY.md` for every privacy word. This file for everything else in the UI. Where they conflict, raise it; don't pick silently.
@@ -81,7 +82,7 @@ Every brand text colour passes AA on every step. `#5E6A88` and anything darker a
 | sm | 640 | 24 | 12 | same | 2 columns |
 | md | 900 | 24 | 16 | 64, full nav | 3 columns |
 | lg | 1200 | 32 | 16 | 64 | 3 columns |
-| xl | 1280+ | 32 | 16 | 64 | 4 columns |
+| xl | 1280+ | 32 | 16 | 64 | 3 columns (v2: never 4) |
 
 - Content max width **1280 px** plus padding. Long text max **68 ch**.
 - **Market page:** ≥1200: main `1fr` + ticket **384 px**, gap 32, ticket `position:sticky; top: header + 20px`. 900 to 1199: ticket 340, gap 24. Below 900: one column; the ticket becomes a **bottom sheet** opened from a sticky action bar (Yes / No) at the bottom. On mobile, "Your position" moves up under the sealed vault.
@@ -157,11 +158,13 @@ Each component lists anatomy, sizes and every state. `mocks/cubra.css` has the e
 
 ### 5.2 Markets toolbar
 - Row 1: "Markets" (28 light) · **segmented control** Imported / Community (track Step 1 + line; item 32 px, 14/500; selected Step 3 + Frost + edge) · spacer · **search** (40 px pill, 300 px, Step 1, magnifier icon, placeholder "Search markets", `/` key hint in a mono kbd on desktop; focus: Step 2 + `--line-3`; filters in place as you type, 150 ms debounce) · **sort** select ("Closing soon", "Newest", "Recently settled").
-- Row 2: **category chips**, 34 px pills, 13/500 Steel with a 15 px icon. Hover: Frost + Step 1. **Selected: Frost fill, Midnight text** (one chip). Single select, `aria-pressed`. One row, scrolls horizontally with a 40 px fade at the right edge; never wraps.
+- (v2) Row 2 is now **segmented tabs**, not chips: icon + label, 13/500 Steel, current tab Frost with a 2 px Frost underline on a hairline, `role="tablist"`, arrow keys move. One row, scrolls horizontally with the right-edge fade; never wraps. The chip spec below is kept for filters elsewhere.
+- Row 2 (v1): **category chips**, 34 px pills, 13/500 Steel with a 15 px icon. Hover: Frost + Step 1. **Selected: Frost fill, Midnight text** (one chip). Single select, `aria-pressed`. One row, scrolls horizontally with a 40 px fade at the right edge; never wraps.
 - Below 900: segmented + sort on one row, search full width, chips scroll edge to edge.
 - Status filter: open markets first, then closed, then settled, in one list sorted by the chosen sort. No separate status tabs.
 
 ### 5.3 Market card (the most repeated thing; get it perfect)
+(v2) The founder's card replaces the v1 anatomy below: see Section 14.3. The v1 states, focus and loading rules still apply.
 ```
 ┌───────────────────────────────────────┐
 │ [icon]  Will BNB close above $900     │  40 px icon tile + question (16/22, 3 lines max, min 2)
@@ -172,7 +175,7 @@ Each component lists anatomy, sizes and every state. `mocks/cubra.css` has the e
 └───────────────────────────────────────┘
 ```
 - Step 1, radius 16, padding 16, gap 14, line border + edge. Whole card is one link via a stretched `::after` on the question link; Yes / No are their own links above it (`z-index:1`) and open the market page with that side preselected and "Hide my side" still on.
-- **Icon tile:** 40 px, radius 10, Step 3 to `#141C33` gradient, edge + bottom inner shadow (a small raised tile), Fog 19 px monoline icon. Category name in `title` and visually hidden text. Icons: Lucide-style 1.5 px stroke, round caps (`lucide-react` or inline SVG). **No coins, rockets, moons, padlocks-as-decoration, charts.**
+- **Icon tile:** 40 px, radius 10, Step 3 to `#141C33` gradient, edge + bottom inner shadow (a small raised tile), Fog 19 px monoline icon. Category name in `title` and visually hidden text. Icons: Lucide-style 1.5 px stroke, round caps (`lucide-react` or inline SVG). **No coins, rockets, moons, padlocks-as-decoration, charts.** (v2: the padlock on the Sealed chip is a status icon, not decoration, and is allowed there only.)
 - **Yes / No buttons:** `--yes-tint` / `--no-tint` fill with Yes / No colour text 14/500. Hover: edge border + 15% tint. No numbers on them, ever.
 - **Footer:** hairline, then `● Pool sealed` (ice) left; right: time left, plus `✓ Yours` (Fog) if the user has a position. Settled: "Pool sealed, for good".
 - **States** (the Yes/No row is replaced by a 38 px well with one line, same height so cards align):
@@ -421,15 +424,17 @@ Section 5.7. CSS only. It's the one ambient motion on most screens, so it must s
 - Fake odds, prices, percentages, probability bars, charts, sparklines, volume, participant or holder counts, "X people bet", "trending".
 - Any visual that looks like a ratio between Yes and No (split bars, two-tone progress, donuts), even decorative.
 - Bulky detail panels: stat grids, "market info" tables of zeros or dashes, more than one line per fact on cards.
-- Gold backgrounds behind text, gold panels, gold headlines, gold links, gold focus rings, more than one gold pill per screen, faded gold for disabled.
+- Gold backgrounds behind text, gold panels, gold headlines, gold links, gold focus rings, more than one gold pill per screen, faded gold for disabled. (v2) On site pages (landing, Design, Token) the one gold pill is the nav "Launch app" at the far right; every other call to action there is a Frost or ghost pill.
 - Ice for links, focus, charts, decoration, borders of non-sealed things, the field line in the app.
 - Green or red for anything but the sides and profit or loss. Red for errors or urgency.
-- Stock crypto clichés: coins, rockets, moons, lightning, neon gradients, glassmorphism stacks, matrix code rain, padlock and shield icons as decoration, "military-grade", hacker green.
-- Blur or black bars for sealed values. Dashes for unknown sealed values.
+- Stock crypto clichés: coins, rockets, moons, lightning, neon gradients, glassmorphism stacks (v2: two frosted panes at most), matrix code rain (v2: still banned; ciphertext imagery is static rows of handles), padlock and shield icons as decoration, "military-grade", hacker green.
+- Blur or black bars for sealed values. Dashes for unknown sealed values. (v2) Blur, frost and redaction are welcome in **imagery** and as a labelled **redaction bar** standing for a pool nobody can read (with "Sealed" for screen readers). A blurred value is never a real number the client holds: show what the chain shows, a ciphertext handle or ice dots.
 - Auto-revealing values, revealing on a timer, re-sealing on a timer.
 - Uppercase letter-spaced labels, title case, em dashes, exclamation marks, emoji.
-- Spinners that rotate, count-up numbers, bounce, confetti, parallax.
+- Spinners that rotate, count-up numbers, bounce, confetti, parallax. (v2) Exception: the one-time blur-to-sharp reveal of Section 14.4.
 - The Polymarket name, logo, colours or images on imported markets (Cubra is not affiliated; a "Source market" link is fine). (v1.1) The source's plain host name (`polymarket.com`) inside that link, in Steel, lowercase, in the Rules section only, is attribution and is fine. No favicon, no logo, no brand colour, no capitalised brand name, and never on cards, the Markets list, the hero or share images.
+- (v2) Photos, logos or artwork taken from Polymarket (or any source market) as card or hero images: they are someone else's images, and many show third-party marks or real people. Use original category art or licensed images. A small-print "Data from Polymarket. Not affiliated." line is attribution and is fine.
+- (v2) Odds, percentages or charts anywhere except the one "Public market" card on the landing that shows what a public market looks like, labelled "Illustration".
 - Privacy claims stronger than CONFIDENTIALITY.md.
 
 ---
@@ -441,3 +446,55 @@ Section 5.7. CSS only. It's the one ambient motion on most screens, so it must s
 - **Minor:** spacing off by a step, copy that could be plainer, a hover or focus detail.
 
 Before asking for review, check each screen at 1440 and 400 px, with keyboard only, and with reduced motion on.
+
+---
+
+## 14. Design v2 (founder decisions, 25 Dec 2026)
+
+### 14.1 Site pages and nav
+- Routes: `/` landing, `/brand` (labelled "Design" in the nav), `/token`; everything else is the app.
+- **Site nav:** logo left; How it works, Markets, Verify, Design, Token centred (14 px Steel, current page Frost on Step 2); **Launch app**: a rounded gold pill at the far right, the only gold on the page. Below 900: logo, the gold pill, a 40 px menu button (`aria-expanded`, Esc closes, focus returns). The app keeps its own nav (5.1).
+- Announcement bar above the nav: "Testnet" tag + one sentence + "Verify it yourself ›". One line at 1440; two lines allowed at 400.
+- **Rhythm:** one idea per section, each with a heading, one short paragraph and one visual (art, a live demo or a real table). Section padding 128 desktop, 80 mobile. Vary the layout: split (text left, visual right) for most; centred for the two statement sections; never three left-aligned heads in a row with an empty right half.
+- **Footer:** logo + one line, three link columns, the legal lines, the engraved eclipse. No "coming soon" links: hide a column until it has a target.
+
+### 14.2 Tabs
+- **Segmented control** (two to three options, one track): Imported / Community, What you see / What the public sees. Track Step 1 + line, 36 px; selected Step 3 + Frost + edge; icon 14 px optional. `role="tablist"` or radiogroup with arrow keys.
+- **Category tabs** on Markets: see 5.2 (v2).
+
+### 14.3 Market card (v2)
+```
+┌───────────────────────────────────────┐
+│ [image, 16:9-ish, frosted]  [🔒 Sealed]│  Sealed chip top right: padlock 12 px + "Sealed", ice on rgba(5,7,13,.6)
+│ [Pool ▬▬▬]                            │  redaction bar = the sealed pool (sr text "Pool sealed")
+├───────────────────────────────────────┤
+│ [icon] Question, 16/22, 2 lines max   │
+│ Category · ◷ Closes in 1d 15h          │
+│ [   Yes   ] [   No    ]               │  same as v1: tinted, words only
+└───────────────────────────────────────┘
+```
+- **3 columns** from 900 px up, 2 from 640, 1 below. Gap 16. Cards in a row share height.
+- **Image:** original category art (or a licensed image), `object-fit: cover`, width and height set. At rest: **blur 3 px** (2 to 4 px; v2 second pass: 6 px still smudged the 1.7 px line art at card size) under a light frost; on hover or focus: sharp in 600 ms. On touch (`hover: none`) the image turns sharp once the card has entered the viewport. Every image must read at rest as a shape, not a smudge: art lines at 35% opacity or more, one accent per category. Touch devices never hover, so the rest state is the state most people see.
+- The padlock is allowed **only** in the Sealed chip (and its tooltip). No other padlocks on cards.
+- States, focus, loading: as v1 (5.3).
+
+### 14.4 Effects (v2)
+| Effect | Where | Spec | Reduced motion |
+|---|---|---|---|
+| Frost to sharp | card images, art on site pages | filter blur to 0 + scale 1.08 to 1.02, 600 ms `--ease`, on hover and `:focus-within` | instant swap, no scale |
+| Glitch | Sealed chip and the sealed-number area of a card, once per hover or focus | scanlines + a 1.5 px RGB split (red #F2615E at 55%, ice at 70%), 700 ms, `steps(7)`, **one run, never looping** | off |
+| Redaction shimmer | redaction bars | 2.8 s linear sweep, ice at 30%; pause when off screen | off, bar static |
+| Blur-to-sharp reveal | site sections; app cards only on first load | opacity + blur 10 px to 0, 700 ms (400 ms in the app), once per element, IntersectionObserver with a positive bottom margin so nothing is blank while scrolling | everything shown at once |
+- Nothing flashes more than 3 times a second; no effect changes layout; animate only filter, opacity, transform, background-position.
+- "Nothing liquid": no blobs, metaballs, gooey filters or wave distortions.
+
+### 14.5 Imagery
+- Original pieces drawn in code, each under 150 KB, in `app/public/art/`: frost, redaction, engraved line work (eclipse, keyhole, contours), ciphertext as static Geist Mono handles. One piece per section; never behind body text.
+- On the Design page every piece is shown **sharp**: it is the spec sheet.
+
+### 14.6 v3 look (25 Dec, evening; replaces 14.4's frosted card image and 14.5's frost panes)
+- Images are engraved line plates (app/scripts/engrave), sharp or sealed, never softly blurred. One large plate per view, bleeding off an edge, with a ruled caption; never behind body text.
+- A plate rests sealed (sliced, pixelated, redacted) and must still be recognisable. It opens in at most three jumps on hover, focus, or entering the view on touch; reduced motion shows it sharp.
+- Heads are two-tone: the first line Frost, the second muted, on its own line.
+- A page has one or two Frost sheets, with the stepped-block edge. On them ice only appears on ink.
+- Gold: the star and the nav's Launch app, nothing else.

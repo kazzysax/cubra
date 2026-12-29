@@ -191,7 +191,7 @@ select.select.inp:focus{border-color:var(--frost)}
 .min input::placeholder{color:var(--steel)} /* CRITIQUE-01 B1 */
 .min .u{font-size:12px;color:var(--steel)}
 .min .mx{height:30px;padding:0 10px;border-radius:var(--r-sm);font-size:12px;color:var(--fog);background:var(--s2);border:1px solid var(--line)}
-.min .mx[aria-disabled=true]{color:#56627F;cursor:not-allowed}
+.min .mx[aria-disabled=true]{color:var(--steel);cursor:not-allowed}
 .min .mx:not([aria-disabled=true]):hover{color:var(--frost);border-color:var(--line-3)}
 .who-line{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:12px;line-height:17px;color:var(--steel)}
 .who-line .who{flex:none}
@@ -430,6 +430,7 @@ main[tabindex='-1']:focus,#side:focus{outline:none}
 .sealchip .ic{width:12px;height:12px;stroke-width:2}
 .mc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:24px;font-size:13px;color:var(--steel);position:relative;z-index:1;pointer-events:none}
 .mc-meta>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.mc-meta>.ev{display:block;overflow:hidden;text-overflow:ellipsis;max-width:min(100%,210px)}
 .mc-meta .ic{width:13px;height:13px}
 .mc-meta .sep{width:3px;height:3px;border-radius:50%;background:var(--line-3)}
 .mc-meta .soon{color:var(--frost);font-weight:500}
@@ -522,3 +523,23 @@ main[tabindex='-1']:focus,#side:focus{outline:none}
 
 .net-banner{margin-top:12px}
 .net-banner .banner{flex-wrap:wrap}
+/* ---------------------------------------------------------------- Markets v3 (design v2, Dec 25): image headers, effects */
+.mcard .mc-art{position:relative;display:block;margin:-16px -16px 0;aspect-ratio:16/9;overflow:hidden;border-bottom:1px solid var(--line);border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--s2)}
+.mcard .mc-art>img{width:100%;height:100%;object-fit:cover}
+.mc-art>img:only-of-type{opacity:1!important}
+.mcard .mc-art.sk{border-radius:var(--r-lg) var(--r-lg) 0 0}
+.mcard .mc-art .sealchip{position:absolute;top:12px;right:12px;z-index:2;background:rgba(5,7,13,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.mc-pool{position:absolute;left:12px;bottom:12px;z-index:2;display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:var(--r-pill);
+  background:rgba(5,7,13,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(238,242,250,.10);font-size:12px;color:var(--fog)}
+.mc-pool .fx-redact{width:56px}
+.mcard .mc-top{grid-template-columns:46px minmax(0,1fr)}
+.mcard:hover{border-color:var(--line-2)}
+/* Markets header: the eye, sealed, off the right edge; hover opens it. */
+.mhero{position:relative;overflow:clip;border-bottom:1px solid var(--line)}
+.mhero-in{position:relative;display:flex;align-items:center;min-height:clamp(200px,19vw,272px);padding-top:28px;padding-bottom:28px}
+.mhero h1{font-size:clamp(44px,6.4vw,92px);font-weight:300;letter-spacing:-.05em;line-height:1}
+.mhero .facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.mhero-in>div:first-child{position:relative;z-index:1}
+.mhero-art{position:absolute;right:-3%;top:50%;width:min(50%,620px);transform:translateY(-50%)}
+@media(max-width:639px){.mhero-in{min-height:172px;padding-top:20px;padding-bottom:18px}.mhero-art{width:300px;right:-120px;top:38%;opacity:.8}.mhero .facts .tag.ice{display:none}}
+.mk-more{display:grid;justify-items:center;gap:12px;margin:36px 0 8px;font-size:13px}

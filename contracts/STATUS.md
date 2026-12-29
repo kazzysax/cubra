@@ -206,9 +206,9 @@ The H-02 regression (`test/challenge/Inference.ts`) runs the challenger's market
     each request is public (`WithdrawalRequested.toUSDC`).
   - **Gas difference.** A first-ever balance or destination costs one more trivial encryption. That state is public
     anyway and does not depend on whether a slot matched.
-- The testnet cUSDCMock implementation could not be checked for `unwrap(address,address,bytes32)` (selector
-  `0xe8c15fd4`): this session can't reach a BSC testnet RPC. It is the OpenZeppelin wrapper family, and the local
-  mock (OZ 0.5.3) passes. Check this on testnet before the reveal.
+- Checked on BSC testnet, Dec 25 (read-only): the cUSDCMock implementation (`0xc220…6795`) contains the selectors
+  for `unwrap(address,address,bytes32)` (`0xe8c15fd4`), `finalizeUnwrap(bytes32,uint64,bytes)`, `wrap`,
+  `confidentialTransferAndCall` (both forms), `setOperator` and `isOperator`. A live unwrap is still the real check.
 - **Open:** H-03 (no way to close betting early once an outcome is known; on hold, the founder is considering an
   automatic oracle) and M-01 (puppet wallets on both sides make the minimum and can infer a lone bettor's stake from
   their own payouts; not assigned). Their PoCs in `test/challenge/` still pass.

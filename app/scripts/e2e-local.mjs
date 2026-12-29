@@ -67,7 +67,7 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text().slice(0, 300)}`));
 
 async function as(i, path) {
-  await page.goto(`${app}/`);
+  await page.goto(`${app}/markets`);
   await page.evaluate((n) => {
     localStorage.setItem('cubra.localAccount', String(n));
     localStorage.setItem('cubra.localAccount.on', '1');
@@ -145,7 +145,7 @@ for (const [i, side, hidden, amount] of FROM === 'start' ? BETS : []) {
     });
     await page.evaluate(() => {
       document.querySelector('.ticket.desk .btn-gold')?.click();
-      document.querySelector('.nav a[href="/"]')?.click();
+      document.querySelector('.nav a[href="/markets"]')?.click();
     });
     const toast = page.locator('.toasts .toast', { hasText: /Position sealed/ });
     await toast.waitFor({ timeout: 60_000 });

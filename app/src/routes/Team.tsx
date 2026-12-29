@@ -267,7 +267,7 @@ function CreateImported() {
             void run.run((on) => actions.createImported(q.trim(), cat, closeTime, src.trim(), on), {
               title: 'Importing a market',
               success: 'Market imported',
-              to: '/',
+              to: '/markets',
               toLabel: 'Browse markets',
             });
         }}

@@ -1,0 +1,64 @@
+/* Cubra design v2 effects: sealed-to-sharp plates, glitch on sealed things, redaction shimmer, viewport reveal.
+   Shared by the site pages and the app. Every effect animates only filter, opacity, transform or background-position
+   (no layout shift), runs once per hover (the glitch) or slowly (the shimmer, 2.8 s), so nothing flashes more than
+   three times a second. Under prefers-reduced-motion all of it is off: plates are shown sharp, nothing moves. */
+
+/* ---------- sealed plate: an image and its scrambled twin (.sl). Hover, focus, or scrolling into view on touch, breaks
+   the twin up in three steps and leaves the sharp one ---------- */
+.fx-plate{position:relative;display:block;isolation:isolate}
+.fx-plate>img{display:block;width:100%;height:auto}
+.fx-plate>img:not(.sl){opacity:0}
+.fx-plate>.sl{position:absolute;inset:0}
+:is(a,article,.fx-host):is(:hover,:focus-within) .fx-plate>img:not(.sl){opacity:1}
+:is(a,article,.fx-host):is(:hover,:focus-within) .fx-plate>.sl{animation:fx-open 640ms linear 1 both}
+@media(hover:none){
+  .fx-auto .fx-plate>img:not(.sl){opacity:1;transition:opacity 0s 900ms}
+  .fx-auto .fx-plate>.sl{animation:fx-open 640ms linear 900ms 1 both}
+  .fx-reveal.in .fx-plate>img:not(.sl){opacity:1;transition:opacity 0s 900ms}
+  .fx-reveal.in .fx-plate>.sl{animation:fx-open 640ms linear 900ms 1 both}
+}
+@keyframes fx-open{
+  0%,24%{opacity:1;clip-path:inset(0);transform:translateX(-1.6%)}
+  24.01%,52%{opacity:1;clip-path:inset(34% 0 0 0);transform:translateX(2.4%)}
+  52.01%,80%{opacity:1;clip-path:inset(62% 0 12% 0);transform:translateX(-.9%)}
+  80.01%,100%{opacity:0;clip-path:inset(62% 0 12% 0);transform:none}}
+
+/* ---------- glitch: scanlines + a short RGB split, once per hover ---------- */
+.fx-glitch{position:relative}
+.fx-glitch::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
+  background:repeating-linear-gradient(180deg,rgba(238,242,250,.10) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
+:is(a,article,.fx-host):is(:hover,:focus-within) .fx-glitch::before,
+.fx-glitch:is(:hover,:focus-visible)::before{animation:fx-scan 700ms steps(7,end) 1}
+:is(a,article,.fx-host):is(:hover,:focus-within) .fx-glitch,.fx-glitch:hover{animation:fx-split 700ms steps(7,end) 1}
+@keyframes fx-scan{0%{opacity:.9;background-position:0 0}60%{opacity:.6;background-position:0 6px}100%{opacity:0;background-position:0 9px}}
+@keyframes fx-split{
+  0%{text-shadow:none;transform:none}
+  15%{text-shadow:-1.5px 0 rgba(242,97,94,.55),1.5px 0 rgba(142,197,255,.7);transform:translateX(.5px)}
+  30%{text-shadow:1px 0 rgba(242,97,94,.5),-1px 0 rgba(142,197,255,.6);transform:translateX(-.5px)}
+  45%{text-shadow:-.5px 0 rgba(242,97,94,.4),.5px 0 rgba(142,197,255,.5);transform:none}
+  100%{text-shadow:none;transform:none}}
+
+/* ---------- redaction bar with a slow shimmer ---------- */
+.fx-off .fx-redact,.fx-redact.fx-off{animation-play-state:paused}
+.fx-redact{display:inline-block;height:.72em;min-width:3em;border-radius:3px;vertical-align:-.04em;
+  background:linear-gradient(100deg,var(--s3) 0 40%,rgba(142,197,255,.30) 50%,var(--s3) 60% 100%) 0 0/250% 100%;
+  box-shadow:inset 0 0 0 1px rgba(142,197,255,.22);animation:fx-shimmer 2.8s linear infinite}
+@keyframes fx-shimmer{from{background-position:100% 0}to{background-position:-150% 0}}
+
+/* ---------- blurred number: the digits are decoration, the sealed label is the content ---------- */
+.fx-blurnum{filter:blur(6px);user-select:none;color:var(--ice);font-variant-numeric:tabular-nums}
+
+/* ---------- blur-to-sharp reveal when an element enters the viewport (class "in" set by useReveal) ---------- */
+.fx-reveal{transition:opacity 700ms var(--ease),filter 700ms var(--ease),transform 700ms var(--ease)}
+.js-reveal .fx-reveal.pending:not(.in){opacity:0;filter:blur(10px);transform:translateY(10px)}
+/* In the app (cards on first load): shorter, no movement (QUALITY_BAR 14.4). */
+.fx-reveal.quick{transition-duration:400ms}
+.js-reveal .fx-reveal.quick.pending:not(.in){transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  .fx-reveal{transition:none}
+  .fx-glitch::before,.fx-glitch,.fx-redact{animation:none!important}
+  .fx-plate>img:not(.sl){opacity:1!important;transition:none!important}
+  .fx-plate>.sl{animation:none!important;display:none}
+  .js-reveal .fx-reveal.pending:not(.in){opacity:1;filter:none;transform:none}
+}

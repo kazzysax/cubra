@@ -11,7 +11,7 @@ import { BalanceChip, ConnectDialog, NetworkBadge, WalletButton, WrongNetworkBan
 import { ProfileChip } from './Profile';
 
 const NAV: { to: string; label: string }[] = [
-  { to: '/', label: 'Markets' },
+  { to: '/markets', label: 'Markets' },
   { to: '/portfolio', label: 'Portfolio' },
   { to: '/money', label: 'Money' },
   { to: '/create', label: 'Create' },
@@ -33,7 +33,7 @@ function TabBar() {
   return (
     <>
       <nav className="tabbar" aria-label="Main">
-        <NavLink to="/" end>
+        <NavLink to="/markets" end>
           <Icon name="grid" />
           Markets
         </NavLink>
@@ -77,7 +77,8 @@ function Footer() {
       <div className="wrap">
         <span>
           Running on {MODE_LABEL[MODE]}. All tokens here are test money with no value.{' '}
-          Cubra is not affiliated with any market it imports questions from.
+          Cubra is not affiliated with any market it imports questions from.{' '}
+          Imported markets: data from Polymarket.
         </span>
         <span className="foot-links">
           <Link to="/verify">Verify the contracts</Link>
@@ -85,6 +86,10 @@ function Footer() {
           <Link to="/verify#who">Who can see what</Link>
           <span aria-hidden="true"> · </span>
           <Link to="/resolve">Resolution</Link>
+          <span aria-hidden="true"> · </span>
+          <Link to="/">About Cubra</Link>
+          <span aria-hidden="true"> · </span>
+          <Link to="/brand">Design</Link>
           {team && (
             <>
               <span aria-hidden="true"> · </span>
@@ -157,15 +162,15 @@ export function Shell({ children }: { children: ReactNode }) {
       <header className="top">
         <div className="wrap top-in">
           {onMarket && (
-            <Link className="iconbtn only-m back" to="/" aria-label="Back to markets">
+            <Link className="iconbtn only-m back" to="/markets" aria-label="Back to markets">
               <Icon name="left" />
             </Link>
           )}
           <Brand />
           <nav className="nav" aria-label="Main">
             {[...NAV, ...(team ? [{ to: '/team', label: 'Team tools' }] : [])].map((n) =>
-              n.to === '/' ? (
-                <Link key={n.to} to="/" aria-current={pathname === '/' || onMarket ? 'page' : undefined}>
+              n.to === '/markets' ? (
+                <Link key={n.to} to="/markets" aria-current={pathname === '/markets' || onMarket ? 'page' : undefined}>
                   {n.label}
                 </Link>
               ) : (

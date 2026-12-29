@@ -29,3 +29,7 @@ Built and e2e-tested locally, switched off everywhere (`VITE_PHASE2=off`), not i
 - cUSDC sent to the vault by plain transfer, and dust, cannot be recovered.
 - The oracle must watch the early-resolvable markets (services/markets/curated.md) and call `closeNow`.
 - A log-capable BSC testnet RPC for the full `verify:acl` scan.
+
+## Redesign merge (Dec 30)
+
+The Dec 25 redesign is merged onto the testnet build. Demo data stays removed: the landing preview lists markets that are on chain (`app/scripts/sync-live-markets.mjs` writes `app/src/site/liveMarkets.ts`; rerun it after creating markets). Source pictures (`public/markets/src-*`) were only used by the demo import and are removed. `services/markets/imported.json` is kept as an importer input; nothing from it is created on chain automatically.
