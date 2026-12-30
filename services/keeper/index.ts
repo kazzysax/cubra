@@ -97,7 +97,8 @@ async function main() {
   if (flag('--once')) {
     const r = await keeper.pass();
     log.info(`pass done: ${r.markets} market(s), ${r.actions.length} action(s), ${r.errors.length} error(s)`);
-    process.exit(r.errors.length ? 1 : 0);
+    process.exitCode = r.errors.length ? 1 : 0;
+    return; // not process.exit(): on Windows it can crash Node (libuv assertion) while sockets are closing
   }
 
   const interval = Number(opt('--interval') ?? net.pollSeconds) * 1000;

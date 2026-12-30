@@ -1,0 +1,47 @@
+# Runs the keeper (one pass), then the auto oracle (one run), against BSC testnet. See services/oracle/README.md.
+# GitHub runs `schedule` only from the DEFAULT branch: this does nothing until it is merged into main.
+name: oracle-keeper
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *' # every 15 minutes, off the busy top of the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time (both keys send transactions): a new run waits, it never cancels one mid-transaction.
+concurrency:
+  group: oracle-keeper
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services
+    env:
+      CUBRA_NETWORK: bscTestnet
+      # A repository VARIABLE (not secret): use a public RPC URL without an API key.
+      CUBRA_RPC_URL: ${{ vars.CUBRA_RPC_URL || 'https://bsc-testnet.bnbchain.org' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: services/package-lock.json
+      - id: install
+        run: npm ci
+      # Each key is visible to its own step only.
+      - name: keeper
+        env:
+          CUBRA_KEEPER_PRIVATE_KEY: ${{ secrets.CUBRA_KEEPER_PRIVATE_KEY }}
+        run: npm run keeper:once
+      - name: oracle
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          CUBRA_ORACLE_PRIVATE_KEY: ${{ secrets.CUBRA_ORACLE_PRIVATE_KEY }}
+        run: npm run oracle:once

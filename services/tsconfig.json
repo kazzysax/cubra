@@ -16,6 +16,7 @@
     "lib/**/*.ts",
     "markets/**/*.ts",
     "keeper/**/*.ts",
+    "oracle/**/*.ts",
     "dev/**/*.ts",
     "e2e/**/*.ts",
     "verify"
