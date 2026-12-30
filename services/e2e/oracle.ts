@@ -1,5 +1,5 @@
 // Auto oracle + keeper on a local node of its own, run the way the scheduled workflow runs them: separate
-// `keeper --once` and `oracle` processes, with a mock Polymarket API.   npm run e2e:oracle   (port 8791, or --port <n>)
+// `keeper --once` and `oracle` processes, with a mock source API.   npm run e2e:oracle   (port 8791, or --port <n>)
 // The keeper gets --max-tx 2, so settlement and claims have to carry over across many invocations.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';

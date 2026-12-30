@@ -1,5 +1,5 @@
 {
-  "about": "Hand-picked imported markets for Cubra (reviewed Dec 25, 2026 from Polymarket's public Gamma API, no key needed). `npm run markets:curate` checks each id against the local cache and writes curated.json and curated.md. Cubra closes betting BEFORE the moment that decides the outcome (pools are pari-mutuel: betting after the answer is known would be free money), so `close` is usually earlier than Polymarket's own end date. Edit this file, not curated.json.",
+  "about": "Older hand-picked list, used by `npm run markets:curate:predict`. Edit this file, not curated.json.",
   "reviewed": "2026-12-25",
   "markets": [
     {

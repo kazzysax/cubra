@@ -432,8 +432,8 @@ Section 5.7. CSS only. It's the one ambient motion on most screens, so it must s
 - Auto-revealing values, revealing on a timer, re-sealing on a timer.
 - Uppercase letter-spaced labels, title case, em dashes, exclamation marks, emoji.
 - Spinners that rotate, count-up numbers, bounce, confetti, parallax. (v2) Exception: the one-time blur-to-sharp reveal of Section 14.4.
-- The Polymarket name, logo, colours or images on imported markets (Cubra is not affiliated; a "Source market" link is fine). (v1.1) The source's plain host name (`polymarket.com`) inside that link, in Steel, lowercase, in the Rules section only, is attribution and is fine. No favicon, no logo, no brand colour, no capitalised brand name, and never on cards, the Markets list, the hero or share images.
-- (v2) Photos, logos or artwork taken from Polymarket (or any source market) as card or hero images: they are someone else's images, and many show third-party marks or real people. Use original category art or licensed images. A small-print "Data from Polymarket. Not affiliated." line is attribution and is fine.
+- Another platform's name, logo, colours or images on team markets.
+- (v2) Photos, logos or artwork taken from another platform as card or hero images. Use original category art or licensed images.
 - (v2) Odds, percentages or charts anywhere except the one "Public market" card on the landing that shows what a public market looks like, labelled "Illustration".
 - Privacy claims stronger than CONFIDENTIALITY.md.
 

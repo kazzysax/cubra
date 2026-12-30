@@ -333,7 +333,7 @@ function Timeline({ m, phase, why }: { m: Market; phase: Phase; why: VoidReason 
   );
 }
 
-/** Resolution text: "<what decides it>. Source: <url>" (imported), a bare URL, or free text (community). */
+/** Resolution text: "<what decides it>. Source: <url>", a bare URL, or free text. A link is shown on community markets only. */
 function splitResolution(raw: string): { text?: string; url?: string } {
   const s = raw.trim();
   if (/^https?:\/\/\S+$/i.test(s)) return { url: s };
@@ -342,17 +342,6 @@ function splitResolution(raw: string): { text?: string; url?: string } {
   return { text: s };
 }
 
-/** The site's plain name, lowercase: "https://polymarket.com/event/…" shows as polymarket.com (the full URL is the title). */
-const hostOf = (url: string) => {
-  try {
-    const h = new URL(url).hostname.toLowerCase();
-    if (/^[\d.]+$/.test(h) || !h.includes('.')) return h;
-    return h.split('.').slice(-2).join('.');
-  } catch {
-    return 'source';
-  }
-};
-
 function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: boolean) => void }) {
   const params = useParams();
   const p = params.data;
@@ -360,7 +349,7 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
   const minStake = p ? formatAmount(p.minStake).replace(/\.00$/, '') : '1';
   const community = m.kind === MarketKind.Community;
   const r = splitResolution(m.resolution);
-  const summary = r.text ?? 'Resolves by the source market’s result';
+  const summary = r.text ?? 'Resolves by the official result';
   return (
     <details className="panel acc" id="rules" open={open} onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>
@@ -371,7 +360,7 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
         <Icon name="chev" />
       </summary>
       <div className="body">
-        <p>{r.text ?? 'Resolves Yes if the source market resolves Yes, otherwise No.'}</p>
+        <p>{r.text ?? 'Resolves Yes if the official result is Yes, otherwise No.'}</p>
         <p>
           Needs {minBettors} or more bettors on each side, each with at least {minStake} cUSDC. If not, every claim pays back the exact stake, sealed.
           Stakes, pool sizes and bettors per side are never made public, not even whether the market reached its minimum.
@@ -387,20 +376,18 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
           </p>
         ) : (
           <p className="steel">
-            Imported from a public market. The Cubra oracle (a single team wallet) proposes the result
+            Added by the Cubra team. The Cubra oracle (a single team wallet) proposes the result
             {p ? `; anyone can challenge it within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}. The oracle
             decides challenges, so it has the final word, and it can close betting early if the answer is out. It can’t see any position.{' '}
             <Link className="link" to={`/resolve?id=${m.id}`}>Resolution</Link>
           </p>
         )}
-        {r.url && (
+        {community && r.url && (
           <p className="src">
-            {/* QUALITY_BAR 12 (v1.1): the plain host, lowercase, in Steel, inside the link so a screen reader hears where it goes. */}
             <a className="quiet-link" href={r.url} target="_blank" rel="noreferrer noopener" title={r.url}>
-              Source market<span className="steel"> · {hostOf(r.url)}</span>
+              Source
               <Icon name="ext" className="inl" />
             </a>
-            {hostOf(r.url) === 'polymarket.com' && <span className="steel"> Data from Polymarket. Not affiliated.</span>}
           </p>
         )}
       </div>

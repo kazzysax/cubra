@@ -1,4 +1,4 @@
-// Downloads a market picture once into markets/images/ (never into app/). Checks: https, Polymarket's upload host
+// Downloads a market picture once into markets/images/ (never into app/). Checks: https, the source's upload host
 // only, image content type (jpeg/png/webp), at most 2 MB. Identical URLs share one file (named by a hash of the URL).
 import { createHash } from 'node:crypto';
 import { mkdir, stat, writeFile } from 'node:fs/promises';

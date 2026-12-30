@@ -14,7 +14,6 @@
 > **Dec 23 (midday): Phase 2 is built behind `VITE_PHASE2`, off everywhere** (see "Phase 2"). With it off, nothing of
 > Phase 2 renders and the Phase 1 e2e passes unchanged.
 
-> **Dec 25: design v2 (docs/DESIGN_V2.md) and Polymarket imports:** a landing page at `/`, the app moved to
 > `/markets`, a design page at `/brand`, a static token page at `/token`, markets v3 cards. See "Design v2".
 
 **For the UI critic:** the SealingText snippet in CRITIQUE-01 (and `mocks/cubra.js`, if it carries the same code) needs
@@ -129,10 +128,8 @@ Markets, Verify, Design, Token, and the gold pill Launch app at the right end (t
 call to action is frost or ghost); hero "Predict in private." over the brand field, with a strip of three privacy
 images; Built with (text marks, "No endorsement implied"); public versus sealed (labelled Illustration; the honest
 line that a wallet's participation is public today); the "What you see / What the public sees" demo with a "Show my
-side" switch (labelled Demo); how it works in 4 steps with art; 3 market cards (curated Polymarket questions, frosted
 images, glitching Sealed chip); Verify it yourself with the three checks (#public, #acl, #binding); who can see what
 (CONFIDENTIALITY §3, Phase 1 rows only); 8 FAQ; closing CTA; footer card with links, a repository placeholder, the
-testnet and not-financial-advice lines, the Polymarket credit and the engraved eclipse. Copy comes from
 CONFIDENTIALITY §1, §3 and §4 only. No numbers are invented: the only figures are the labelled demo values.
 
 **Design page (`/brand`).** Logo (mark, lockups, wordmark, light lockup, app icon, one colour, clear space, minimum
@@ -144,7 +141,6 @@ pieces with downloads), motion timings with a live glitch and shimmer, voice, an
 and what a token won't do (both from CONFIDENTIALITY), Back to app, not financial advice. No supply, price, address,
 date or allocation.
 
-**Art (v3).** Line engravings drawn by `scripts/engrave/` (scenes, render, post) into `public/art/` and `public/markets/art-*`, each with a sealed twin. The landing hero is a snow globe whose glass edge is the vector mark. Imported markets show their Polymarket picture as a local copy (`public/markets/src-*`, 175 pictures, about 2.9 MB for both versions; the right to use them in public is not confirmed). `src/demo/imported.json` holds 353 easy markets (356 imported, 3 already in the hand-picked set). See `docs/DESIGN_V2.md`, v3.
 
 **Effects (`src/styles/fx.css`).** Frosted image that sharpens on hover or focus; scanline + RGB-split glitch, once per
 hover (700 ms); redaction bar shimmer (2.8 s); blur-to-sharp reveal on entering the viewport (`src/lib/reveal.ts`).
@@ -155,10 +151,8 @@ prefers-reduced-motion.
 or focus, with the Sealed chip (glitch) and a "Pool" redaction bar on it; cards reveal on entering the viewport. The
 v2 structure is unchanged: tabs, category row, Yes/No, no percentages, "Hide my side" on by default.
 
-**Polymarket imports (coordinator, Dec 25).** `scripts/sync-curated.mjs` turns `services/markets/curated.json` into
 `src/demo/curated.ts`. Demo: imported markets #0-#7 and #18-#21 are the 12 curated ones (their own close times while
 ahead, else a few days out); the sample markets in past states (#8-#11, #17) keep their ids and link to
-polymarket.com. The local seed reads `curated.json` (first four). Credit "Data from Polymarket. Not affiliated." on the
 market page (next to the source link), in the app footer and on the landing. Demo state version 8.
 
 **Phase 2 stays hidden.** No Phase 2 copy on the site pages. `check-phase2-off.mjs` also looks for "Phase 2" and
@@ -172,7 +166,6 @@ third-party request was made.
 
 ### Design v2, fix round 1 (review/ui/CRITIQUE-02.md), Dec 25
 
-- **B1:** Polymarket's images are gone: `public/markets/pm-*.webp`, `scripts/pm-images.py` and the image mapping are
   deleted. `imageSource` stays metadata in `curated.json` only. Every card uses Cubra's category art
   (`src/lib/marketArt.ts`, variant by a stable hash of the market id); MarketLogo falls back to the category icon.
 - **M1:** site art is sharp at rest with a partial frost pane (`.fx-art` + `.fx-pane`, backdrop blur 10 px, 1 px

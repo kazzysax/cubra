@@ -389,7 +389,6 @@ function Preview() {
             Open all markets
             <Icon name="right" />
           </Link>
-          <p className="s-note">Questions mirror public Polymarket markets. Data from Polymarket. Not affiliated.</p>
         </div>
       </div>
     </section>
@@ -522,7 +521,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'Who decides the outcome?',
-    'For imported markets, the Cubra oracle posts the source market’s result, which can be challenged before it is final. Community markets are proposed by their creator with a bond and can be challenged. That is a trust assumption, and we say so openly.',
+    'For team markets, the Cubra oracle posts the result, which can be challenged before it is final. Community markets are proposed by their creator with a bond and can be challenged. That is a trust assumption, and we say so openly.',
   ],
   [
     'What if a market has very few bettors?',

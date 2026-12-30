@@ -22,7 +22,7 @@ The core of Cubra.
 - **Pools that never open.** YES and NO pool sizes stay encrypted, even after the market resolves. Payouts are worked out on encrypted data, so nobody ever needs to see the pools: not other users, the market creator, the oracle or the Cubra team.
 - **Private payouts.** Your payout is computed on encrypted data. After you claim, only you can decrypt it.
 - **Confidential collateral.** Positions use a confidential token (cUSDC on testnet). Your balance is encrypted and only you can read it.
-- **Imported markets.** Hand-picked public questions across sports, niche topics and more, mirrored from Polymarket's public data, with positions in Cubra's own encrypted pools. Cubra is not affiliated with Polymarket.
+- **Team markets.** Questions across sports, niche topics and more, with positions in Cubra's own encrypted pools.
 - **Community markets.** Anyone can create a YES/NO market by posting a bond. The creator proposes the outcome, a challenge window follows, and on testnet the Cubra team decides challenged outcomes. Creators get no special view of stakes or pools.
 - **Small-market protection.** A market needs at least 3 bettors on each side, each with at least 1 cUSDC. If not, it is cancelled and everyone is refunded, with nothing revealed.
 - **Web app** with a "Who can see what" panel on every market.

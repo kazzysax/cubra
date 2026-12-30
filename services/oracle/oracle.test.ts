@@ -1,4 +1,4 @@
-// Unit tests: mocked Polymarket API and a fake chain. npm run test:oracle
+// Unit tests: mocked source API and a fake chain. npm run test:oracle
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodeFunctionData, type Address } from 'viem';

@@ -117,7 +117,7 @@ void describe('CubraMarkets', async function () {
         'OwnableUnauthorizedAccount',
       );
       const receipt = await c.wait(
-        c.markets.write.createImported(['Will X win?', 'Sports', close, 'https://polymarket.com/event/x']),
+        c.markets.write.createImported(['Will X win?', 'Sports', close, 'https://example.com/event/x']),
       );
       const ev = parseEventLogs({ abi: c.markets.abi, logs: receipt.logs, eventName: 'MarketCreated' });
       assert.deepEqual(ev[0].args, { id: 0n, kind: Kind.Imported, creator: getAddress(c.addr(c.admin)) });
@@ -127,7 +127,7 @@ void describe('CubraMarkets', async function () {
       assert.equal(m.state, State.Open);
       assert.equal(m.question, 'Will X win?');
       assert.equal(m.category, 'Sports');
-      assert.equal(m.resolution, 'https://polymarket.com/event/x');
+      assert.equal(m.resolution, 'https://example.com/event/x');
       assert.equal(getAddress(m.creator), getAddress(c.addr(c.admin)));
       assert.equal(m.closeTime, close);
       assert.ok(m.createdAt > 0n);

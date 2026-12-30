@@ -118,7 +118,7 @@ No value is ever made publicly decryptable. The full model, including what can s
 | Hardhat 3 (from Zama's `fhevm-hardhat-template`) and Hardhat Ignition | Build, test, and repeatable deployments (`CubraLocal`, `CubraBscTestnet`) |
 | viem | Contract calls in tests, services and the app |
 | Keeper ([services/keeper](services/keeper)) | Settles resolved markets, then claims for every bettor, found with the on-chain `bettorsOf` view, so it needs no event logs. It holds only a gas key, can decrypt nothing, and is safe to run twice |
-| Market importer ([services/markets](services/markets)) | Reads [Polymarket](https://polymarket.com)'s public Gamma API for a hand-picked list of imported markets (a Predict.fun reader is also there). We keep the question in our own words, the dates, and a link back |
+| Market tools ([services/markets](services/markets)) | Add the team's markets on chain and keep them topped up across daily, weekly, monthly and later closes |
 | `verify:acl` ([services/verify](services/verify)) | The public ACL audit |
 | React 19, Vite 8, wagmi 3, TanStack Query, React Router | The web app: Markets, Market, Portfolio, Money, Create, Resolution, Team tools and Verify pages |
 | Playwright | The scripted browser end-to-end run |
@@ -218,7 +218,7 @@ On BSC testnet, after the deploy: verified source on BscScan and Sourcify, addre
 
 - Zama: [fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template) (the contracts project started from it), `@fhevm/solidity`, the FHEVM Hardhat plugin, the Zama SDK and Zama Skills.
 - OpenZeppelin: Confidential Contracts (ERC-7984) and Contracts.
-- Polymarket: public market data used for imported markets. Cubra is not affiliated with Polymarket, Predict.fun, Zama or BNB Chain.
+- Cubra is not affiliated with Zama or BNB Chain.
 - Fonts: Figtree and Geist Mono, under the SIL Open Font License.
 
 ## License

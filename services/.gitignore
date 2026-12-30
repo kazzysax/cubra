@@ -1,7 +1,12 @@
 node_modules/
-# Raw Polymarket Gamma API responses (contain their descriptions and image URLs): local cache only
+# Raw the source Gamma API responses (contain their descriptions and image URLs): local cache only
 markets/.cache/
 # Local dev stack state (pids, logs, generated addresses)
 dev/.run/
 *.log
 markets/images/
+
+# Generated reports, kept local
+markets/imported.json
+markets/imported.md
+markets/curated.md

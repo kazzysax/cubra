@@ -87,7 +87,7 @@ export default function TeamPage() {
       )}
 
       {isOracle && (
-        <Panel title="Propose imported outcomes" sub="Oracle. After close; final after the challenge window, unless challenged.">
+        <Panel title="Propose team market outcomes" sub="Oracle. After close; final after the challenge window, unless challenged.">
           {importedAwaiting.length ? (
             importedAwaiting.map((m) => (
               <Row key={String(m.id)} m={m} sub={`Closed ${formatClose(m.closeTime)}`}>
@@ -256,8 +256,8 @@ function CreateImported() {
   return (
     <section className="panel tpanel">
       <header>
-        <h2 className="t-h">Import a market</h2>
-        <small>Admin. The question is copied from a public market; the oracle posts its result.</small>
+        <h2 className="t-h">Add a market</h2>
+        <small>Admin. A team market; the oracle posts its result.</small>
       </header>
       <form
         className="tp-b tform"
@@ -265,8 +265,8 @@ function CreateImported() {
           e.preventDefault();
           if (valid)
             void run.run((on) => actions.createImported(q.trim(), cat, closeTime, src.trim(), on), {
-              title: 'Importing a market',
-              success: 'Market imported',
+              title: 'Adding a market',
+              success: 'Market added',
               to: '/markets',
               toLabel: 'Browse markets',
             });
@@ -289,14 +289,14 @@ function CreateImported() {
           <input className="inp" type="datetime-local" value={close} onChange={(e) => setClose(e.target.value)} />
         </label>
         <label className="wide">
-          Source market (URL or reference)
-          <input className="inp" value={src} onChange={(e) => setSrc(e.target.value)} placeholder="https://…" />
+          What decides it
+          <input className="inp" value={src} onChange={(e) => setSrc(e.target.value)} placeholder="Official result of …" />
         </label>
         <div className="wide tf-a">
           <button type="submit" className="btn btn-gold sm" disabled={!valid || !ready || run.busy} aria-busy={run.busy || undefined}>
-            {run.busy ? busyLabel(run.stage) : 'Import market'}
+            {run.busy ? busyLabel(run.stage) : 'Add market'}
           </button>
-          {ok && <OkLine ok title="Market imported" />}
+          {ok && <OkLine ok title="Market added" />}
           {run.error && <p className="hint">{run.error}</p>}
         </div>
         {(run.busy || run.error) && (
@@ -306,7 +306,7 @@ function CreateImported() {
         )}
         <p className="wide hint">
           <Icon name="info" />
-          Imported markets carry no bond. The Cubra oracle, a single wallet, is trusted to post outcomes honestly; it can’t see any position.
+          Team markets carry no bond. The Cubra oracle, a single wallet, is trusted to post outcomes honestly; it can’t see any position.
         </p>
       </form>
     </section>

@@ -1,10 +1,10 @@
-// Lists Polymarket markets that could be imported, from the cache (`npm run markets:fetch`). No network access.
+// Lists candidate markets, from the cache (`npm run markets:fetch`). No network access.
 //
 //   npm run markets:candidates                 # all live Yes/No candidates in the demo window, by Cubra category
 //   npm run markets:candidates -- --cat Sports # one category
 //
 // A candidate is an open, plain Yes/No market whose end date is inside the window. The category is a guess from
-// Polymarket's tags; set the real one in selection.json. Reword each question in Cubra's words, set `close`
+// the source's tags; set the real one in selection.json. Reword each question in Cubra's words, set `close`
 // BEFORE the moment that decides the outcome, write `decidedBy`, then run `npm run markets:curate`.
 import { fileURLToPath } from 'node:url';
 import { isYesNo, readCache, WINDOW } from './fetch.ts';

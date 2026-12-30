@@ -53,7 +53,7 @@ export default function ResolvePage() {
       {markets.isError && <ErrorState error={markets.error} retry={() => void markets.refetch()} />}
       <p className="hint rs-note">
         <Icon name="info" />
-        {BONDS_PUBLIC} The creator (community) or the oracle (imported) proposes; anyone can challenge within the window; the oracle decides challenges and has the final word.
+        {BONDS_PUBLIC} The creator (community) or the oracle (team markets) proposes; anyone can challenge within the window; the oracle decides challenges and has the final word.
       </p>
       <BondCredit />
 
@@ -82,7 +82,7 @@ export default function ResolvePage() {
             !markets.isLoading && <p className="steel rs-empty">No community market is waiting for an outcome.</p>
           )}
 
-          <h2 className="t-h sect">Imported markets</h2>
+          <h2 className="t-h sect">Team markets</h2>
           {imported.length ? (
             <div className="rs-list">
               {imported.map((m) => (
@@ -90,7 +90,7 @@ export default function ResolvePage() {
               ))}
             </div>
           ) : (
-            !markets.isLoading && <p className="steel rs-empty">No imported market is waiting for the oracle.</p>
+            !markets.isLoading && <p className="steel rs-empty">No team market is waiting for the oracle.</p>
           )}
         </>
       )}
@@ -168,7 +168,7 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
               {mine && <span className="tag">You</span>}
             </>
           ) : (
-            'Imported, settles by oracle'
+            'Team market, settles by oracle'
           )}
           <i className="sep" /> Closed {formatClose(m.closeTime)}
         </p>

@@ -1,4 +1,4 @@
-// Reads Polymarket's public Gamma API and decides whether a source market has a final Yes/No result. Pure (no
+// Reads the public market-data API and decides whether a source market has a final Yes/No result. Pure (no
 // chain, no key), and it never guesses: anything that is not plainly final is a skip with a reason.
 //
 // Field meanings, checked against real markets on GET /markets/{id} (Dec 30, 2026):
@@ -71,5 +71,5 @@ export async function fetchGammaMarket(sourceId: string, base = GAMMA_API): Prom
       await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
     }
   }
-  throw new Error(`Polymarket API, market ${sourceId}: ${last instanceof Error ? last.message : String(last)}`);
+  throw new Error(`Source API, market ${sourceId}: ${last instanceof Error ? last.message : String(last)}`);
 }

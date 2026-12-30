@@ -16,7 +16,17 @@ import { isRetired } from '../lib/retired';
 
 type Sort = 'top' | 'soon' | 'new' | 'late';
 
-/** Cards per page: the import holds hundreds of markets, so the grid grows on request. */
+/** Time sections, by how soon betting closes. Each holds open markets only and excludes the ones before it. */
+const WHEN = [
+  ['all', 'Any time', Infinity],
+  ['day', 'Daily', 2 * 86_400],
+  ['week', 'Weekly', 7 * 86_400],
+  ['month', 'Monthly', 31 * 86_400],
+  ['later', 'Later', Infinity],
+] as const;
+const whenOf = (left: number) => (left <= WHEN[1][2] ? 'day' : left <= WHEN[2][2] ? 'week' : left <= WHEN[3][2] ? 'month' : 'later');
+
+/** Cards per page: the list can hold hundreds of markets, so the grid grows on request. */
 const PAGE = 24;
 
 /** The question without its numbers and dates: price bands and dates of one series share it. */
@@ -65,6 +75,7 @@ export function MarketsPage() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'community' ? 'community' : 'imported';
   const cat = params.get('cat') ?? 'All';
+  const when = WHEN.find(([k]) => k === params.get('when'))?.[0] ?? 'all';
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('top');
   const now = useNow();
@@ -105,6 +116,7 @@ export function MarketsPage() {
   const needle = q.trim().toLowerCase();
   const matching = ofKind
     .filter((m) => cat === 'All' || m.category === cat)
+    .filter((m) => when === 'all' || (isLive(m, now) && whenOf(m.closeTime - now) === when))
     .filter((m) => !needle || m.question.toLowerCase().includes(needle) || m.category.toLowerCase().includes(needle) || m.event?.toLowerCase().includes(needle))
     .sort((a, b) => {
       const la = isLive(a, now);
@@ -117,7 +129,7 @@ export function MarketsPage() {
 
   const list = sort === 'top' ? [...featured(matching.filter((m) => isLive(m, now))), ...matching.filter((m) => !isLive(m, now))] : matching;
   // How many cards are shown, for these filters only: any change of filter starts again at one page.
-  const view = `${tab}|${cat}|${sort}|${needle}`;
+  const view = `${tab}|${cat}|${when}|${sort}|${needle}`;
   const [more, setMore] = useState({ view, n: PAGE });
   const shown = more.view === view ? more.n : PAGE;
   const page = list.slice(0, shown);
@@ -165,7 +177,7 @@ export function MarketsPage() {
           <div className="srcseg" role="tablist" aria-label="Market source" onKeyDown={onTabKeys}>
             {(
               [
-                ['imported', 'Imported', 'globe', MarketKind.Imported],
+                ['imported', 'Cubra', 'globe', MarketKind.Imported],
                 ['community', 'Community', 'community', MarketKind.Community],
               ] as const
             ).map(([key, label, icon, k]) => (
@@ -234,6 +246,24 @@ export function MarketsPage() {
           ))}
         </div>
 
+        <div className="cattabs" role="tablist" aria-label="Closes" onKeyDown={onTabKeys}>
+          {WHEN.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              className="cattab"
+              aria-selected={when === k}
+              aria-controls="mk-grid"
+              tabIndex={when === k ? 0 : -1}
+              onClick={() => set('when', k === 'all' ? null : k)}
+            >
+              <Icon name="clock" />
+              {label}
+            </button>
+          ))}
+        </div>
+
         {!CONTRACTS_READY && <NotDeployed />}
         {markets.isError && <ErrorState error={markets.error} retry={() => void markets.refetch()} />}
 
@@ -270,7 +300,10 @@ export function MarketsPage() {
                   className="btn btn-ghost"
                   onClick={() => {
                     setQ('');
-                    set('cat', null);
+                    const next = new URLSearchParams(params);
+                    next.delete('cat');
+                    next.delete('when');
+                    setParams(next, { replace: true });
                   }}
                 >
                   {needle ? 'Clear search' : 'Clear filters'}
@@ -281,8 +314,8 @@ export function MarketsPage() {
             {ofKind.length === 0
               ? tab === 'community'
                 ? 'Anyone can ask a question. Creating one needs a bond, returned when the market resolves cleanly.'
-                : 'The team imports questions here. Check back soon.'
-              : 'Try another category or search.'}
+                : 'The team adds questions here. Check back soon.'
+              : 'Try another time, category or search.'}
           </Empty>
         )}
       </section>

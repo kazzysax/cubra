@@ -37,7 +37,7 @@
 3. **Always pair a privacy claim with its limit** when space allows. `[PENDING MODEL]`: the list of what is public comes from the updated CONFIDENTIALITY.md. Until then, don't publish any wallet-linkage claim, either way.
 4. **Banned words:** anonymous, fully private, invisible, untraceable, 100% private, unhackable, zero-knowledge (we use FHE, not ZK), "nobody can see anything".
 5. **No money framing:** no price talk, token talk, returns, "win big", odds hype or gambling language. Say "position", "stake", "forecast". Testnet tokens only, and say so. **Cubra has no token.**
-6. **Polymarket:** we're not affiliated. Name it only as a factual data source with the disclaimer. No logo, colours or screenshots of their site, never tag them, and never write "Polymarket on BNB" or "private Polymarket".
+6. **Other platforms:** we are not affiliated with any. No logo, colours or screenshots of their sites, and never tag them.
 7. **Tags:** @zama and @BNBCHAIN on the teaser, the reveal, the phase drops and the official thread. Use #ZamaDeveloperProgram on those same posts. Leave tags off the small WCSW posts so we don't spam.
 8. **Draft only.** The founder approves and posts. This plan contacts no one.
 
@@ -256,7 +256,7 @@ Each beat lists: **Goal · Channel · Asset from design · Depends on (build) ·
 
 ## 6. Asset request list for design (handoff)
 
-Delivery folder suggestion: `brand/launch-assets/<A#>-<slug>.<ext>`. Brand colours: the logo's white and gold on black; the palette is Midnight (blue-black grounds, frost text, gold for the one main action, ice blue only for sealed values; see `brand/BRAND.md` and `brand/cubra/index.html`). Every image needs alt text (drafted in POSTS.md). Never use third-party logos or UI (including Polymarket's). Show **testnet** clearly on every product screenshot.
+Delivery folder suggestion: `brand/launch-assets/<A#>-<slug>.<ext>`. Brand colours: the logo's white and gold on black; the palette is Midnight (blue-black grounds, frost text, gold for the one main action, ice blue only for sealed values; see `brand/BRAND.md` and `brand/cubra/index.html`). Every image needs alt text (drafted in POSTS.md). Never use third-party logos or UI. Show **testnet** clearly on every product screenshot.
 
 | ID | Asset | Format | Needed by | For beat |
 |---|---|---|---|---|
@@ -297,7 +297,7 @@ Delivery folder suggestion: `brand/launch-assets/<A#>-<slug>.<ext>`. Brand colou
 - [ ] **No `[PENDING MODEL]` text left**, and no wallet-linkage claim that isn't in the current CONFIDENTIALITY.md.
 - [ ] No claim that any named platform manipulates outcomes or sells user identities. The problem is framed as public ledgers in general.
 - [ ] No banned words. No price, token, returns or gambling framing. "Testnet" is visible.
-- [ ] Polymarket mentioned? Then the disclaimer is present, with no logo, no tag and no "private Polymarket".
+- [ ] Another platform mentioned? Then no logo, no tag and no claim of affiliation.
 - [ ] Each X post is under 280 characters. Links count as 23. Run `python3 launch/check_posts.py`.
 - [ ] Alt text added to every image.
 - [ ] Links work. Placeholders like `{SITE}` and `{N}` are replaced.

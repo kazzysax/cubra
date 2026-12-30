@@ -1,4 +1,4 @@
-// Pages through ALL open Polymarket markets on the public Gamma API (no key) into a local cache.
+// Pages through ALL open markets on the public market-data API (no key) into a local cache.
 //
 //   npm run markets:fetch-all                 # resumes from the cached cursor; stops when the API has no more
 //   npm run markets:fetch-all -- --restart    # start over
@@ -8,7 +8,7 @@
 // (offset paging stops at 20000: "use /markets/keyset for deeper pagination"; the page size is capped at 100).
 // Each market is stored reduced (only the fields the filter reads) as one line of
 // markets/.cache/polymarket-all/markets.jsonl (git-ignored). Gap between requests: 400 ms; 429s are waited out.
-// Cubra is not affiliated with Polymarket. Behind the sandbox proxy set NODE_USE_ENV_PROXY=1.
+// Behind the sandbox proxy set NODE_USE_ENV_PROXY=1.
 import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -26,7 +26,7 @@ Testnet only 🧵 #ZamaDeveloperProgram
 6/8 Fewer than 3 bettors of 1+ cUSDC on either side? Everyone gets their exact stake back, sealed. Only bettors learn which happened, when they claim.
 ```
 ```x
-7/8 Trust: outcomes can be challenged for 24h, but the oracle decides challenges and has the final word. It can't read any stake. Imported questions come from Polymarket (not affiliated). Not audited.
+7/8 Trust: outcomes can be challenged for 24h, but the oracle decides challenges and has the final word. It can't read any stake. Not audited.
 ```
 ```x
 8/8 Try it on BSC testnet: {SITE}
@@ -47,7 +47,7 @@ We built Cubra for the BNB Chain Privacy Hackathon: Yes/No markets where how muc
 **Tagline:** `Private prediction markets on BNB Chain. Your stake stays encrypted.`
 
 ```text
-Cubra is a Yes/No prediction market for BSC testnet. Stakes, balances and payouts are encrypted with Zama FHE, and pool sizes are never decrypted. Your side is hidden unless you show it. Public: that your wallet bet, shield/unshield amounts, questions and outcomes. A winner can derive the pool ratio from their own payout, and small markets can leak stakes. Markets short of 3 bettors per side refund every stake, sealed. Outcomes have a 24 h challenge window; the oracle decides challenges and has the final word. Imported questions from Polymarket (not affiliated) and community markets. Not audited; test tokens only.
+Cubra is a Yes/No prediction market for BSC testnet. Stakes, balances and payouts are encrypted with Zama FHE, and pool sizes are never decrypted. Your side is hidden unless you show it. Public: that your wallet bet, shield/unshield amounts, questions and outcomes. A winner can derive the pool ratio from their own payout, and small markets can leak stakes. Markets short of 3 bettors per side refund every stake, sealed. Outcomes have a 24 h challenge window; the oracle decides challenges and has the final word. Team and community markets. Not audited; test tokens only.
 ```
 
 ## Never write

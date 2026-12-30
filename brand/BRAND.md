@@ -180,7 +180,7 @@ Confident, calm, privacy-first. We sound like a careful engineer explaining some
 | Only you can see your bet. | Anonymous, untraceable betting |
 | Your side and size are encrypted in your browser before they reach the chain. | Military-grade or unhackable encryption |
 | Pool totals stay sealed until the market resolves. | Nobody can ever see anything |
-| The oracle posts outcomes. It can't read positions. | "Polymarket, but private" (implies affiliation) |
+| The oracle posts outcomes. It can't read positions. | "[Another market], but private" (implies affiliation) |
 | Predict in private. | To the moon / 100× / don't miss out |
 
 Taglines to test: **Predict in private.** · **The forecast is public. Your position isn't.** · **Only you can see your bet.**

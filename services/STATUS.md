@@ -9,7 +9,6 @@
 > Before that (11:40): **Phase 2 services built**: relayer, profile keys, keeper round closing, verify:acl rounds.
 > Earlier: **wired to the H-02 contracts** (exports of Dec 23 07:50): the minimum
 > rule is sealed, nothing is ever public, every market is resolved and settled, and unmet markets refund through
-> the claims. Imported markets come from **Polymarket's public Gamma API** again (Dec 25; Predict.fun was the source Dec 23 to 25), 12 markets, see "Imported markets".
 > Checked on the local node against those exports: typecheck, check:abi, e2e 116/116, verify:acl VERIFIED.
 > Testnet: config ready, nothing deployed or run there (no contracts on chain 97 yet, no keys).
 
@@ -41,7 +40,6 @@ Everything closed at once: `npm run dev:warp -- 2d && npm run dev:resolve -- --a
 bets need an outcome too; a community market past its creator's deadline is decided by the oracle with
 `resolveOverdue`). Full reference: [`README.md`](README.md).
 
-What the seeded chain looks like (Dec 23 list, since replaced by the 12-market Polymarket list of Dec 25; markets #0–#3 were the 4 Predict.fun testnet A-League markets;
 #0 closes 20 min after start, #1–#3 23 hours later, as in real life), #4–#6 community (creator #8; close in
 2 h, 26 h, 3 days). #0–#4 have 6 demo bets each (3 per side, hidden except one public, so the minimum is met).
 The ids move with the length of the imported list: `npm run dev:warp -- --list` shows them. Bettors #2–#7: 1,000
@@ -138,13 +136,11 @@ What the e2e shows that the brief asked for:
 
 | Piece | Command | Checked (Dec 23, local node, H-02 contracts) |
 |---|---|---|
-| Local stack | `npm run dev:stack [-- --detach]` | Node, deploy (vault bound by the Ignition module's `bindMarkets`), 9 accounts funded, **imported (list of the day; Dec 23 run: 4 from the Predict.fun testnet, now 12 from Polymarket) + 3 community markets, 30 demo bets on #0–#4**, keeper, app 200 on 5173; `dev:stop` left the ports free, no lock or record. (Dec 22: two stacks on 8545 and 8547 side by side, `dev:stop --all` stopped both) |
 | Demo drive | `dev:warp`, `dev:resolve` | 2-day warp closed 6 markets; `dev:resolve -- --all-closed yes` resolved #0–#3 (oracle) and #4–#5 (creator deadline passed: oracle `resolveOverdue`, #5 has no bets); within seconds the keeper settled all 6 and made 30 `claimFor` (6 per market with bets) |
 | E2E lifecycle | `npm run e2e` | **116/116 checks pass**: on a node of its own on 8547 (26 s, cold start included) and on the running dev:stack node with its keeper racing (14 s, state restored afterwards). See below |
 | ACL check | `npm run verify:acl` | **VERIFIED, 138 OK, 0 FAIL** across the 7 stack markets after the drive: 597 ACL grants by our contracts scanned (410 to our contracts, 151 to the account the transaction acted for, the rest "minimum met" bits each to the contract or the claiming account); **0 AllowedForDecryption events**; each settled market's minimum bit held by the contract and its claimers only. Negative tests: a claimer sharing the bit with another account → INFO (their choice); a claimer making it public → FAILED, exit 1 (with logs: 2 FAIL; without logs, through a proxy refusing `eth_getLogs`: still caught, 1 FAIL + 1 PARTIAL) |
 | Keeper | `npm run keeper`, `keeper:once` | Settlement of every resolved market, claimFor for every position of settled and voided markets, community finalize, timeout voids; no relayer or SDK any more; priorities and per-pass limits (e2e group "keeper budget"); views only (e2e group "no-logs keeper"; `keeper:once` through the no-logs proxy: 0 errors); same-key lock; stops within 5 s of a signal |
 | ABI drift | `npm run check:abi` | All 102 fragments in `lib/abi.ts` match `contracts/exports/abi` (exports of Dec 23 07:50; `minimumMetHandle`, `resolveOverdue` in, the minimum-check functions and events out) |
-| Importer | `markets:fetch`, `markets:candidates`, `markets:curate`, `markets:create` | Polymarket Gamma API (no key), Dec 25: 20 cached `/events` pages, candidates lists the open Yes/No markets in the window by category; curate keeps the 12 picked (all 8 categories) and downloads their images to `markets/images/` |
 | Typecheck | `npm run typecheck` | clean |
 
 What the e2e proves, in short: deposits through one `confidentialTransferAndCall`; hidden and public bets; a bet
@@ -230,38 +226,6 @@ always the standard fresh-node ones, and nothing anyone else deployed is on the 
 never deployed to or rolled back without `--reuse`. If 8545 is taken, `npm run dev:stack -- --port 8547` (and the
 same `--port` on dev:warp, dev:resolve, dev:stop, e2e, verify:acl, keeper) runs everything on another port;
 deploys go there through `CUBRA_LOCAL_RPC_URL`.
-
-## Imported markets (Polymarket)
-
-Source: Polymarket's public Gamma API (`markets/fetch.ts`), no API key. Changed back from Predict.fun on Dec 25
-by the founder's decision (Predict.fun was the source between Dec 23 and Dec 25; its importer, `predict.ts`, was
-removed). Markets run on Cubra's own contracts; the importer reads only questions, categories, close times and
-resolution info. Cubra is not affiliated with Polymarket.
-
-**Today's list (Dec 25):** 12 Yes/No markets in `markets/curated.md`: Crypto 1, Politics 2, Sports 2, Economy 2,
-Culture 1, Science 1, Tech 2, Weather 1. Close times run from Dec 27 to Jan 27, all in the future and before
-the moment that decides each outcome; ⚠ marks the ones that can be decided on any day. Each market stores `sourceApi`
-(`https://gamma-api.polymarket.com/markets/<id>`, keyless), where the result can be read (`closed`, `outcomePrices`,
-`umaResolutionStatus`): the natural input for an automatic resolver. Images: `imageSource` (URL, data only) and
-`imageFile` (downloaded once to `markets/images/`); `image` is unset, and the app only loads `app/public/markets/`.
-
-## All open Polymarket markets (Dec 25)
-
-`markets:fetch-all` read **84,631 open markets** (847 pages of 100 via `/markets/keyset`; offset paging would have stopped
-at 20,000). `markets:import-all` (Dec 25, second version) now selects **up to 50 easy markets per category**, 356 in all, in
-`markets/imported.json`: Crypto 50, Politics 50, Sports 50, Economy 50, Culture 50, Tech 50, Weather 50, **Science 6** (only
-SpaceX launch counts qualify; never padded). Families: snapshot 82, event-award 50, event-election 50, game 50, weather 47,
-monthend 26, monthavg 23, leaderboard 11, event-release 8, futureperiod 8, period 1. Every market has `context` (event title);
-355 of 356 have `imageFile` (175 unique pictures, 25 MB, `markets/images/`, git-ignored); 1 has none (Warsaw temperature, picture
-over the 2 MB cap). Audit: full rule text read for every family, then all 356 titles with close times read one by one; no
-market found whose answer could be known at its close. Weak spots, not errors: Sports is 48 soccer + 2 NFL (almost every NFL
-and NBA market is a multi-outcome or spread/prop market, which the filter rejects); Culture is Oscars, Grammys, Steam Awards
-and Sanremo; Politics includes 4 legs of the 2028 US presidential election and 2 Nov 2027 mayoral races (close more than 6
-months out). Not verified: real kick-off delays against the 30-minute pre-start close; that event dates stated in the rules
-do not move (elections, award nights, Fed meetings, releases); that Polymarket's no-result clauses (cancelled games resolve
-50-50 or to the last price, not Yes/No) fit the Cubra oracle (flagged in each game's `risk`); the polymarket.com link for
-multi-leg events; the category guess from tags; an early "No" on precipitation brackets once the month-to-date total passes
-a bracket (the close at month start stays safe). The list is a snapshot: rerun both commands to refresh.
 
 ## Known gaps
 

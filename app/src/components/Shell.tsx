@@ -76,9 +76,7 @@ function Footer() {
     <footer className="foot">
       <div className="wrap">
         <span>
-          Running on {MODE_LABEL[MODE]}. All tokens here are test money with no value.{' '}
-          Cubra is not affiliated with any market it imports questions from.{' '}
-          Imported markets: data from Polymarket.
+          Running on {MODE_LABEL[MODE]}. All tokens here are test money with no value.
         </span>
         <span className="foot-links">
           <Link to="/verify">Verify the contracts</Link>

@@ -19,7 +19,9 @@ import type { CuratedMarket } from './curate.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 
 export async function loadCurated(): Promise<CuratedMarket[]> {
-  return JSON.parse(await readFile(join(here, 'curated.json'), 'utf8')).markets;
+  const hand = JSON.parse(await readFile(join(here, 'curated.json'), 'utf8')).markets;
+  const more = await readFile(join(here, 'curated-topup.json'), 'utf8').then((t) => JSON.parse(t).markets, () => []);
+  return [...hand, ...more];
 }
 
 export interface CreateResult {

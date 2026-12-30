@@ -141,7 +141,7 @@ function SiteFooter() {
         </div>
         <div className="s-foot-legal">
           <p>Running on BNB Chain testnet in a private beta. Test tokens only. Nothing here is financial advice.</p>
-          <p>Imported markets: data from Polymarket. Not affiliated. Built with tools from Zama, BNB Chain and OpenZeppelin; not affiliated with them either.</p>
+          <p>Built with tools from Zama, BNB Chain and OpenZeppelin; not affiliated with them.</p>
         </div>
       </div>
     </footer>

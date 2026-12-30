@@ -34,7 +34,7 @@ async function main() {
     markets: addrs.markets,
     sender: { publicClient, walletClient: walletClientFor(net, account), account },
     log,
-    sources: (await loadCurated()) as unknown as SourceEntry[], // the Polymarket curation's fields
+    sources: (await loadCurated()) as unknown as SourceEntry[], // the curation's fields
     fetchMarket: (id) => fetchGammaMarket(id, api),
     dryRun,
   });

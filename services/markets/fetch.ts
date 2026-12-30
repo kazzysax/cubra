@@ -1,14 +1,14 @@
-// Fetches candidate Yes/No markets from Polymarket's public Gamma API (no API key) into a local cache.
+// Fetches candidate Yes/No markets (public market-data API, no key) into a local cache.
 //
 // Usage:  npm run markets:fetch            (uses the cache when present)
 //         npm run markets:fetch -- --refresh
 //
 // Gentle by design: a handful of requests (one page per query, 1.5 s apart), each cached under
-// markets/.cache/polymarket/ (git-ignored: raw responses include Polymarket's own descriptions and image URLs,
+// markets/.cache/polymarket/ (git-ignored: raw responses include the source's own descriptions and image URLs,
 // which we never copy). Then `npm run markets:curate` builds curated.json from the cache and markets/selection.json.
 // Behind the sandbox proxy, run with NODE_USE_ENV_PROXY=1 (and NODE_EXTRA_CA_CERTS) so Node's fetch uses it.
 //
-// Cubra is not affiliated with Polymarket. We read only public market metadata (question, dates, ids, status).
+// We read only public market metadata (question, dates, ids, status).
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

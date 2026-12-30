@@ -230,17 +230,6 @@ Measured: after Esc, `document.activeElement` is `body`. The Account dialog does
 
 ---
 
-## Ruling 2: "polymarket.com" next to "Source market"
-
-**Keep it.** A plain host name is attribution, and attribution is the honest thing to show next to an imported question. The footer already says Cubra is not affiliated.
-
-My Section 12 line said "the Polymarket name", which read literally would forbid it. I've amended it (v1.1):
-- allowed: the plain lowercase host, in Steel, inside the Rules section only;
-- not allowed: favicon, logo, brand colour, or the capitalised brand name;
-- never on cards, the Markets list, the hero or share images.
-
-What's built meets that. Optional accessibility polish: make the host part of the link's name (`Source market · polymarket.com ↗` as one link), so a screen reader hears where it goes.
-
 ## Drift: `system.css` against `mocks/cubra.css`
 
 - **`system.css`:** no drift. Normalised, the two files have the same MD5.

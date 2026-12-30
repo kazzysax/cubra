@@ -39,12 +39,12 @@ export interface OracleResult {
 }
 
 /**
- * The curated entry for an on-chain market: its question AND its sourceRef (which names the source URL) must both
- * match exactly, and the URL must end in the entry's sourceId. Anything else is no mapping.
+ * The curated entry for an on-chain market: its question AND its sourceRef must both match exactly. Where the
+ * sourceRef carries a URL (older markets), it must also end in the entry's sourceId. Anything else is no mapping.
  */
 export function findSource(m: { question: string; resolution: string }, sources: SourceEntry[]): SourceEntry | undefined {
   const hits = sources.filter(
-    (s) => /^\d+$/.test(s.sourceId) && s.question === m.question && s.sourceRef === m.resolution && s.sourceRef.endsWith(`https://gamma-api.polymarket.com/markets/${s.sourceId}`),
+    (s) => /^\d+$/.test(s.sourceId) && s.question === m.question && s.sourceRef === m.resolution && (!/https?:\/\//.test(s.sourceRef) || s.sourceRef.endsWith(`/markets/${s.sourceId}`)),
   );
   return hits.length === 1 ? hits[0] : undefined;
 }

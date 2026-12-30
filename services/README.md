@@ -31,7 +31,7 @@ It runs, in order:
    `contracts/exports/deployments.31337.json` (the stack warns if not), which is what the app reads.
 3. **Money**: USDCMock minted, shielded to cUSDC through the SDK, and deposited into the vault with one
    `confidentialTransferAndCall` (accounts below).
-4. **Markets**: the curated imported markets (`markets/curated.json`, from Polymarket; 12 markets, see
+4. **Markets**: the curated imported markets (`markets/curated.json`, see
    [Market importer](#market-importer)): the earliest close moves to 20 min after start and the
    others keep their real spacing, compressed so the last closes within 14 days. Then 3 community markets, and
    30 private demo bets on the first four imported markets and the first community market (3 bettors per side,
@@ -259,75 +259,18 @@ refuse to start, because they would clash on nonces. A stop signal ends the keep
 Keys: locally Hardhat #9. Elsewhere `CUBRA_KEEPER_KEY_FILE` (a file **outside the repo** holding one `0x…`
 key; the file path is checked) or `CUBRA_KEEPER_PRIVATE_KEY`. Keys are never logged. The keeper needs gas only.
 
-## Market importer
-
-Imported markets mirror public [Polymarket](https://polymarket.com) markets, read from its public Gamma API
-(`https://gamma-api.polymarket.com`, **no API key**). Markets themselves run on Cubra's own contracts; the importer
-only reads questions, categories, close times and resolution info. Cubra is not affiliated with Polymarket.
-(It was Predict.fun between Dec 23 and Dec 25; that importer is gone.)
+## Team markets
 
 ```bash
-npm run markets:fetch                     # Gamma API → markets/.cache/polymarket/ (raw responses, git-ignored)
-npm run markets:candidates [-- --cat X]   # open Yes/No markets ending in the window, by guessed category (from the cache)
-npm run markets:curate [-- --images]      # markets/selection.json + cache → curated.json + curated.md
-npm run markets:create                    # create them on the local node (admin #0); skips existing ones
-npm run markets:create -- --network bscTestnet --dry-run
+npm run markets:curate                              # build curated.json from selection-polymarket.json
+npm run markets:create -- --network bscTestnet --yes   # send curated markets on chain (admin)
+npm run markets:topup -- --network bscTestnet          # list what would be added, and balances (sends nothing)
+CUBRA_ADMIN_KEY_FILE=<file outside the repo> npm run markets:topup -- --network bscTestnet --yes
 ```
 
-Behind the sandbox proxy, add `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
-
-**Requests.** `markets:fetch` makes 20 requests, 1.5 s apart: `GET /events` with `active=true&closed=false`, the demo
-window as `end_date_min`/`end_date_max`, top 400 by 24 h volume plus topic tags (crypto, politics, science, tech,
-economy, ai, space, weather, movies, music, soccer, nba, nfl, tennis, f1). Each response is cached; reused unless `--refresh`.
-
-**Curation.** `markets/selection.json` is the hand-picked list: Polymarket market id, Cubra category, the question
-in Cubra's words, the close time and what decides it. `markets:curate` keeps a market only if it is a plain
-Yes/No market (outcomes exactly `["Yes","No"]`), still open on Polymarket, and Cubra's close is in the future, inside the
-demo window and no later than Polymarket's end date. Close times are set **before** the event that decides the
-outcome (sealed pari-mutuel pools); markets that can be decided on any day are flagged ⚠ in `curated.md`. Each
-market's resolution text is `"<what decides it>. Source: <polymarket.com link>"`. `curated.json` also keeps
-`sourceApi` (`https://gamma-api.polymarket.com/markets/<id>`, where the result can be read without a key). No
-descriptions or prices are copied.
-
-**Output shape** (per market in `curated.json`): `source: "polymarket"`, `polymarketId`, `eventSlug`, `question`,
-`category`, `closeTime`, `closeTimeIso`, `decidedBy`, `risk?`, `sourceUrl`, `sourceApi`, `sourceEndDate`,
-`sourceRef`, plus `imageSource?`, `imageFile?`. `markets:create`, the local stack and the keeper use only
-`question`, `category`, `closeTime` and `sourceRef`, as before.
-
-**Images.** The app loads only local images from `app/public/markets/`, never a third-party URL. The importer
-records Polymarket's image URL as `imageSource` (data only). `markets:curate -- --images` downloads each one once
-(https, Polymarket's upload host only, images up to 2 MB) into `services/markets/images/` and records `imageFile`.
-`image` is deliberately left unset: copying a file into `app/public/markets/` and setting `image` is for the app side.
-
-**Today's list** (Dec 25): 12 markets, one to two per category across Crypto, Politics, Sports, Economy, Culture,
-Science, Tech and Weather; see `curated.md`. To refresh: `markets:fetch -- --refresh`, `markets:candidates`, edit
-`selection.json`, `markets:curate`.
-
-**All open markets (automatic, "easy" ones only).** Separate from the small hand-picked on-chain set above:
-
-```bash
-npm run markets:fetch-all     # every open market, paged via GET /markets/keyset (100 a page, ~850 pages, ~8 min) → markets/.cache/polymarket-all/ (git-ignored, resumable)
-npm run markets:import-all    # the filter → markets/imported.json + imported.md (counts, the rule, every rejection reason)
-npm run markets:import-all -- --sample 40 --seed 7   # print random accepted markets with their rule text, to audit by eye
-```
-
-`imported.json` has the same fields as `curated.json` (plus `context` = event title, `risk` on game markets, `imageSource`
-and `imageFile`); `curated.json` stays the on-chain set and `markets:create` still reads only that. The filter
-(`markets/import-all.ts`, the rule is also written into `imported.md`) keeps **up to 50 easy markets in each of the 8
-categories** and never pads: the real count is printed (Dec 25: Crypto, Politics, Sports, Economy, Culture, Tech, Weather
-50 each, Science 6). Families (each with a derived close that is before the moment that decides the answer): scheduled games,
-"value on <date>" snapshots with a named source, city temperatures on a date, month-end stock closes, Ornn monthly averages,
-LMArena "best at the end of <month>", global-temperature / precipitation / SpaceX counts for a period that has not started,
-and dated events (elections, awards, GDP releases, Fed meetings). Anything decidable on any day, "by <date>", season-long,
-with "consensus of credible reporting" as the primary source, about deaths, violence or private people, or whose close cannot
-be derived is rejected with a recorded reason. At most 2 legs per event. Pictures: the market image (else the event image) is
-downloaded once per unique URL into `markets/images/` (git-ignored; Polymarket's S3 host only, jpeg/png/webp, 2 MB cap,
-4 at a time); `npm run markets:import-all -- --no-images` skips them, `--list` prints every chosen market, `--rules <family> 3`
-prints full rule texts. Offset paging stops at 20,000 on the API (`offset too large, use /markets/keyset`); keyset paging has
-no such limit. Questions stay in Polymarket's wording.
-
-Creating on a real network needs `--yes`, an admin key (`CUBRA_ADMIN_KEY_FILE`, outside the repo) and the
-coordinator's go-ahead.
+`markets:topup` fills the board up to 100 open team markets, spread over daily, weekly, monthly and later closes. It takes
+about 8 minutes to read the candidates. It writes `markets/curated-topup.json`: commit and push that file, because the oracle
+reads it to resolve those markets. Daily markets close within two days, so run it again to refill them.
 
 ## Configuration
 
@@ -342,7 +285,7 @@ coordinator's go-ahead.
 | `CUBRA_LOGS_RPC_URL` | verify:acl | RPC for `eth_getLogs` only (the public BSC testnet RPC refuses them) |
 | `CUBRA_FROM_BLOCK` | verify:acl | first block to read events from (the deployment block); or `--from-block` |
 | `CUBRA_LOG_LEVEL` | all | `debug`, `info` (default), `warn`, `error` |
-| `NODE_USE_ENV_PROXY=1` | testnet RPC, Polymarket Gamma API | let Node's fetch use the sandbox proxy (with `NODE_EXTRA_CA_CERTS`) |
+| `NODE_USE_ENV_PROXY=1` | testnet RPC, market-data API | let Node's fetch use the sandbox proxy (with `NODE_EXTRA_CA_CERTS`) |
 
 Addresses come from one file: locally `dev/.run/<port>/deployments.31337.json`, then
 `contracts/exports/deployments.31337.json`; on testnet `contracts/exports/deployments.97.json` (not there yet).

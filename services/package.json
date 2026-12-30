@@ -32,7 +32,9 @@
     "markets:candidates": "tsx markets/candidates.ts",
     "markets:curate": "tsx markets/polymarket.ts",
     "markets:curate:predict": "tsx markets/curate.ts",
-    "markets:create": "tsx markets/create.ts"
+    "markets:create": "tsx markets/create.ts",
+    "markets:topup": "tsx markets/fetch-all.ts --restart && tsx markets/topup.ts",
+    "test:pick": "tsx --test markets/pick.test.ts"
   },
   "dependencies": {
     "@zama-fhe/sdk": "4.0.0-alpha.20",

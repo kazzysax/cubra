@@ -20,14 +20,14 @@
 
 **The weak spot is the imagery, which is the founder's first ask.**
 - Every art piece is shown through 12 px of blur plus frost, so the landing's "privacy imagery" reads as grey smudges. Sharp, the art is good (`critique-02/art-sharp.png`); as shown, it looks like images that failed to load.
-- The market images are Polymarket's photos and logos.
+- The market images are third-party photos and logos.
 - One art piece is the matrix-rain cliché the bar bans.
 
 Fix the imagery and v2 reaches the Gloam level.
 
 ## Top issues (do these first)
 
-1. **B1.** Replace the Polymarket photos on cards and the landing with original category art.
+1. **B1.** Replace the third-party photos on cards and the landing with original category art.
 2. **M1.** Show the art sharp at rest. Use frost as a partial pane, not a full 12 px blur. Show it fully sharp on the Design page.
 3. **M2 and M4.** Give every section a meaningful visual, and break up the left-aligned, half-empty layout:
    - recaption or drop the hero strip;
@@ -42,14 +42,13 @@ Fix the imagery and v2 reaches the Gloam level.
 
 ## Blocker
 
-### B1. Market images are Polymarket's photos and logos (landing markets section, /markets)
-- **Source:** `scripts/pm-images.py` crops "the curated Polymarket images" into `public/markets/pm-*.webp`. 8 of 13 cards and all 3 landing cards use them.
+### B1. Market images are third-party photos and logos (landing markets section, /markets)
+- **Source:** `scripts/pm-images.py` crops "the curated third-party images" into `public/markets/pm-*.webp`. 8 of 13 cards and all 3 landing cards use them.
 - **What they show:** a film poster (The Hunger Games), NFL and College Football Playoff marks, the Bitcoin logo, and a photo of a real person (on the Fed card).
-- **Rule broken:** QUALITY_BAR Section 12 ("The Polymarket name, logo, colours or images on imported markets"). These are also someone else's images, with no licence to republish.
+- **Rule broken:** QUALITY_BAR Section 12 (no third-party names, logos or images). These are also someone else's images, with no licence to republish.
 - **Look:** in the grid, bright saturated photos sit next to near-black art cards, so the page has two image systems.
 - **Fix:**
   - Use the 27 original pieces already in `public/markets/art-<category>-<n>.svg` for every card. Pick by category plus a stable hash of the market id, so neighbours differ.
-  - Keep the small-print "Data from Polymarket. Not affiliated." line; it is attribution.
   - If the founder wants photos, use licensed ones (for example, from an image library with a commercial licence) and record the licence per file.
   - Delete `pm-*.webp` from `public/` so they don't ship.
 
@@ -178,7 +177,7 @@ I rebuilt from the current `app/` (demo and testnet builds in my scratchpad, pre
 
 | Item | Status | What I saw |
 |---|---|---|
-| B1 Polymarket images | **Fixed** | No `pm-*` files in `public/markets/` or in the build. Every card uses Cubra category art. The small-print attribution stays. |
+| B1 third-party images | **Fixed** | No `pm-*` files in `public/markets/` or in the build. Every card uses Cubra category art. The small-print attribution stays. |
 | M1 Art unreadable at rest | **Fixed** | Site art is sharp with a partial frost pane. The Design page shows every piece sharp. Cards blur 3 px at rest and are sharp on touch once in view (checked: `blur(0px)` with `hover: none`). |
 | M2 Hero strip | **Fixed** | Fact captions ("Your stake: Sealed in your browser"), 200 px tall, a snap scroller at 400 px. |
 | M3 Built with | **Fixed** | Plain names, no letter boxes; the label sits on its own line at 400 px. |

@@ -14,7 +14,7 @@
 - **v0.14 change:** `FHE.fromExternal` no longer gives the caller transient access. Grant access explicitly (`FHE.allowThis`, `FHE.allow`, `FHE.allowTransient`) wherever a handle is stored or passed on.
 - **Public decryption:** `FHE.makePubliclyDecryptable(h)` → SDK public decryption returns cleartexts + proof → `FHE.checkSignatures(handles, abiEncodedCleartexts, decryptionProof)`. No replay protection: record that a handle was finalized.
 - **The public BNB testnet RPC refuses `eth_getLogs` at any range.** Nothing may depend on logs: the contracts expose views for every list (see the interfaces). A Goldsky subgraph comes later, when the founder opens the account.
-- **Network from this workspace:** BSC testnet RPC, Zama testnet relayer, public Sepolia RPC (the SDK checks Zama's key there), solc downloads, npm, GitHub, Polymarket's public Gamma API, Goldsky docs. Node's built-in `fetch` needs `NODE_USE_ENV_PROXY=1`.
+- **Network from this workspace:** BSC testnet RPC, Zama testnet relayer, public Sepolia RPC (the SDK checks Zama's key there), solc downloads, npm, GitHub, a public market-data API, Goldsky docs. Node's built-in `fetch` needs `NODE_USE_ENV_PROXY=1`.
 
 ### Pinned stack (do not upgrade without the coordinator)
 
@@ -88,7 +88,7 @@ As in the architecture doc, section 6: profiles keyed from a wallet signature; `
 ## 4. Services (backend agent)
 
 - `services/keeper`: Node 22 + TypeScript, viem + `@zama-fhe/sdk/node`. Loop: resolved markets → `settleStep` until Settled → `claimFor` every bettor (listed with `bettorsOf`); timed-out markets → `finalize`. No public decryption. Reads state from views only. Works against the local node and BSC testnet (config by chain id). Idempotent; safe to run twice.
-- `services/markets`: importer from Polymarket's public Gamma API (no key; it was Predict.fun between Dec 23 and Dec 25, changed back by the founder): pick a varied, hand-reviewable list (sports, politics, crypto, culture, science, niche) of open YES/NO markets closing within the demo window; write `curated.json` (question, category, close time, source URL). Then a script that creates them as imported markets. Cubra is not affiliated with Polymarket; never use its logo or branding. Be gentle with the API (few requests, cached).
+- `services/markets`: market tools: pick a varied, hand-reviewable list (sports, politics, crypto, culture, science, niche) of open YES/NO markets closing within the demo window; write `curated.json` (question, category, close time, source URL). Then a script that creates them as imported markets. Be gentle with the API (few requests, cached).
 - `services/dev`: one command for the full local stack: Hardhat node → deploy (contracts' Ignition modules) → local USDC + cUSDC mocks → mint test funds to the Hardhat accounts → seed markets → keeper → app dev server. Document it in `services/README.md`.
 - `services/e2e`: a script that runs a full market lifecycle on the local node through the SDK (cleartext transport): 6 bettors, hidden and public bets, resolve, settle, claims, and each bettor decrypting only their own payout. Plus a market below the minimum, refunded through claims. Prints a pass/fail table.
 

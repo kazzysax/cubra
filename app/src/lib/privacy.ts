@@ -107,7 +107,7 @@ export const walletCountNote = (n: number) =>
 
 /** CONFIDENTIALITY §4, trust assumption. */
 export const ORACLE_TRUST =
-  'The Cubra oracle proposes imported outcomes, can close betting early and has the final word on every challenge. An unchallenged wrong outcome also becomes final. It can’t see any stake, but you trust it to report outcomes honestly.';
+  'The Cubra oracle proposes the outcomes of team markets, can close betting early and has the final word on every challenge. An unchallenged wrong outcome also becomes final. It can’t see any stake, but you trust it to report outcomes honestly.';
 
 /** CONFIDENTIALITY §1, user decryption. */
 export const USER_DECRYPTION =

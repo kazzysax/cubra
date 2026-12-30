@@ -1,5 +1,5 @@
 {
-  "about": "Hand-picked imported markets, from Polymarket (ids are Gamma API market ids). Cubra closes betting before the source ends; `early` marks questions that can be decided before the close (oracle calls closeNow). Edit this file, not curated.json.",
+  "about": "Hand-picked team markets. Cubra closes betting before the deciding moment; `early` marks questions that can be decided before the close (oracle calls closeNow). Edit this file, not curated.json.",
   "markets": [
     {
       "id": "6322991",

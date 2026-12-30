@@ -1,6 +1,6 @@
 # Auto oracle
 
-Resolves imported markets from their Polymarket source. One run, then exit.
+Resolves team markets from their published final result. One run, then exit.
 
 ```bash
 npm run oracle -- --network bscTestnet --dry-run   # read only, no key
@@ -28,7 +28,7 @@ unchanged. Anything else is skipped and logged. Do not drop curated entries whos
   warns in the 7 days before a void.
 - **Early decisions.** `closeNow` waits for the source's *final* resolution, hours or more after the real event.
   Bets placed in between are on a known result. For ⚠ markets a person should still close early by hand.
-- **One source.** It trusts Polymarket's result; the challenge window is the check on it.
+- **One source.** It trusts one published result; the challenge window is the check on it.
 
 ## Scheduled run (`.github/workflows/oracle-keeper.yml`)
 
