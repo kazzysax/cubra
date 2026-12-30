@@ -8,11 +8,12 @@ import './site.css';
 import { StepEdge } from './Plate';
 import { art, brandFile } from './files';
 
-/* Site pages (/, /brand, /token). Light on purpose: nothing here imports wallet, chain or Zama code. */
+/* Site pages (/, /brand, /token, /docs). Light on purpose: nothing here imports wallet, chain or Zama code. */
 
 const LINKS: { to: string; label: string }[] = [
   { to: '/#how', label: 'How it works' },
   { to: '/markets', label: 'Markets' },
+  { to: '/docs', label: 'Docs' },
   { to: '/verify', label: 'Verify' },
   { to: '/brand', label: 'Design' },
   { to: '/token', label: 'Token' },
@@ -128,6 +129,7 @@ function SiteFooter() {
             <div>
               <h2>Cubra</h2>
               <Link to="/#how">How it works</Link>
+              <Link to="/docs">Docs</Link>
               <Link to="/#faq">Questions</Link>
               <Link to="/brand">Design</Link>
               <Link to="/token">Token</Link>
