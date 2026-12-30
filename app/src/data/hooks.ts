@@ -354,7 +354,7 @@ const NAMED: Record<string, string> = {
   CubraNoPosition: 'This wallet has no position in this market.',
   CubraNotCreator: 'Only the market’s creator can do this. Nothing was taken.',
   CubraNotOracle: 'Only the oracle can do this. Nothing was taken.',
-  OwnableUnauthorizedAccount: 'Only the team multisig can do this. Nothing was taken.',
+  OwnableUnauthorizedAccount: 'Only the Cubra admin or oracle wallet can do this. Nothing was taken.',
   CubraCreatorCannotChallenge: 'A creator can’t challenge their own outcome.',
   CubraNoBondCredit: 'There is no bond to withdraw. Nothing was taken.',
   // Phase 2 rounds (vault v3)

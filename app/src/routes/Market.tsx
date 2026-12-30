@@ -380,14 +380,14 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
           <p className="steel">
             Community market by <span className="mono">{shortAddress(m.creator)}</span>. The creator proposes the outcome
             {p ? ` within ${duration(p.creatorDeadline)} of close` : ''}. Anyone can challenge it
-            {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the team multisig decides challenges, and
+            {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the Cubra oracle decides challenges, and
             the side it agrees with gets both bonds. If a challenge is never decided, the market can be cancelled with
             refunds (no sooner than {p ? duration(p.resolutionTimeout) : '30 days'} after close) and each bond goes back. Bonds are public and are
             withdrawn from the Resolution page. <Link className="link" to={`/resolve?id=${m.id}`}>Resolution</Link>
           </p>
         ) : (
           <p className="steel">
-            Imported from a public market. The Cubra oracle (the team multisig) proposes the result
+            Imported from a public market. The Cubra oracle (a single team wallet) proposes the result
             {p ? `; anyone can challenge it within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}. The oracle
             decides challenges, so it has the final word, and it can close betting early if the answer is out. It can’t see any position.{' '}
             <Link className="link" to={`/resolve?id=${m.id}`}>Resolution</Link>
@@ -605,7 +605,7 @@ function StatusCard({ m, phase, now, why }: { m: Market; phase: Phase; now: numb
         ? `No outcome came within ${pr ? duration(pr.resolutionTimeout) : '30 days'} of close. ${refundsNote}`
         : community
           ? `The creator proposes the outcome${d?.proposeBy ? ` by ${formatClose(d.proposeBy)}` : ''}.`
-          : 'The Cubra oracle (the team multisig) posts the result. It can’t see any position.';
+          : 'The Cubra oracle (a single team wallet) posts the result. It can’t see any position.';
       if (community) link = { to: `/resolve?id=${m.id}`, label: 'Open resolution' };
       break;
     case 'proposed':
@@ -633,7 +633,7 @@ function StatusCard({ m, phase, now, why }: { m: Market; phase: Phase; now: numb
       title = 'Challenged';
       line = timedOut
         ? `The challenge wasn’t decided in time. ${refundsNote} Each bond goes back to whoever posted it.`
-        : `The team multisig decides the outcome. The loser of the dispute loses its bond.${d?.voidableAfter ? ` If it isn’t decided by ${formatClose(d.voidableAfter)}, the market can be cancelled with refunds and each bond goes back to whoever posted it.` : ''}`;
+        : `The Cubra oracle decides the outcome. The loser of the dispute loses its bond.${d?.voidableAfter ? ` If it isn’t decided by ${formatClose(d.voidableAfter)}, the market can be cancelled with refunds and each bond goes back to whoever posted it.` : ''}`;
       link = { to: `/resolve?id=${m.id}`, label: 'Open resolution' };
       break;
     case 'resolved':

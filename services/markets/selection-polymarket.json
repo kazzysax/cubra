@@ -10,6 +10,7 @@
     },
     {
       "id": "3145011",
+      "resolveBy": "2027-03-16T00:00:00Z",
       "category": "Culture",
       "question": "Will The Odyssey win Best Picture at the 99th Academy Awards?",
       "close": "2027-03-13T00:00:00Z",
@@ -26,6 +27,7 @@
     },
     {
       "id": "2243324",
+      "resolveBy": "2027-06-23T00:00:00Z",
       "category": "Sports",
       "question": "Will the San Antonio Spurs win the 2027 NBA Finals?",
       "close": "2027-04-16T00:00:00Z",
@@ -34,6 +36,7 @@
     },
     {
       "id": "679018",
+      "resolveBy": "2027-04-27T00:00:00Z",
       "category": "Politics",
       "question": "Will Marine Le Pen win the 2027 French presidential election?",
       "close": "2027-04-09T00:00:00Z",
@@ -42,6 +45,8 @@
     },
     {
       "id": "2127309",
+      "resolveBy": "2027-11-22T00:00:00Z",
+      "latestClose": "2027-10-23T00:00:00Z",
       "category": "Politics",
       "question": "Will Javier Milei win the 2027 Argentina presidential election?",
       "close": "2027-10-22T00:00:00Z",

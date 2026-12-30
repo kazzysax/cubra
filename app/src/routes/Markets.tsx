@@ -12,6 +12,7 @@ import { CATEGORIES } from '../lib/categories';
 import { useNow } from '../lib/time';
 import { useReveal } from '../lib/reveal';
 import { artVariants } from '../lib/marketArt';
+import { isRetired } from '../lib/retired';
 
 type Sort = 'top' | 'soon' | 'new' | 'late';
 
@@ -97,7 +98,7 @@ export function MarketsPage() {
   };
 
   const kind = tab === 'community' ? MarketKind.Community : MarketKind.Imported;
-  const all = markets.data ?? [];
+  const all = (markets.data ?? []).filter((m) => !isRetired(m));
   const count = (k: MarketKind) => (markets.isSuccess ? all.filter((m) => m.kind === k).length : undefined);
   const ofKind = all.filter((m) => m.kind === kind);
   const cats = [...CATEGORIES, ...new Set(ofKind.map((m) => m.category).filter((c) => !(CATEGORIES as readonly string[]).includes(c)))];

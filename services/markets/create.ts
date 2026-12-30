@@ -4,6 +4,7 @@
 //   npm run markets:create -- --dry-run                   # print, send nothing
 //   npm run markets:create -- --network bscTestnet --yes  # testnet: needs CUBRA_ADMIN_KEY_FILE and --yes
 //
+// `--replace 2,3` treats those on-chain ids as absent, to recreate a wrongly dated market (closeNow it first).
 // Idempotent: a market whose question already exists on the contract is skipped, so a rerun only adds
 // what is missing. Markets that would close within --min-lead-hours (default 2) are skipped too.
 import { readFile } from 'node:fs/promises';
@@ -27,12 +28,12 @@ export interface CreateResult {
 }
 
 /** Questions already on the contract (any kind), so reruns don't duplicate. */
-export async function existingQuestions(s: Sender, markets: Address): Promise<Set<string>> {
+export async function existingQuestions(s: Sender, markets: Address, replace: bigint[] = []): Promise<Set<string>> {
   const count = (await s.publicClient.readContract({ address: markets, abi: marketsAbi, functionName: 'marketCount' })) as bigint;
   const qs = new Set<string>();
   for (let off = 0n; off < count; off += 50n) {
     const views = (await s.publicClient.readContract({ address: markets, abi: marketsAbi, functionName: 'getMarkets', args: [off, 50n] })) as any[];
-    for (const v of views) qs.add(`${Number(v.kind)}|${v.question}`);
+    for (const v of views) if (!replace.includes(v.id)) qs.add(`${Number(v.kind)}|${v.question}`);
   }
   return qs;
 }
@@ -45,11 +46,11 @@ export async function createImportedMarkets(
   s: Sender,
   markets: Address,
   list: CuratedMarket[],
-  opts: { closeTimeFor?: (m: CuratedMarket, i: number) => bigint; minLeadSeconds?: bigint; dryRun?: boolean; log?: ReturnType<typeof makeLogger> } = {},
+  opts: { closeTimeFor?: (m: CuratedMarket, i: number) => bigint; minLeadSeconds?: bigint; dryRun?: boolean; replace?: bigint[]; log?: ReturnType<typeof makeLogger> } = {},
 ): Promise<CreateResult> {
   const log = opts.log ?? makeLogger('markets');
   const res: CreateResult = { created: [], skipped: [] };
-  const have = await existingQuestions(s, markets);
+  const have = await existingQuestions(s, markets, opts.replace);
   const now = await chainNow(s.publicClient);
   for (const [i, m] of list.entries()) {
     const closeTime = opts.closeTimeFor ? opts.closeTimeFor(m, i) : BigInt(m.closeTime);
@@ -100,7 +101,9 @@ async function main() {
   const minLeadSeconds = BigInt(Math.round(Number(leadIdx >= 0 ? argv[leadIdx + 1] : 2) * 3600));
   log.info(`network ${net.name}, markets ${addrs.markets}, admin ${account.address}${dryRun ? ' (dry run)' : ''}`);
   const list = await loadCurated();
-  const r = await createImportedMarkets(sender, addrs.markets, list, { minLeadSeconds, dryRun, log });
+  const repIdx = argv.indexOf('--replace');
+  const replace = repIdx >= 0 ? argv[repIdx + 1].split(',').map(BigInt) : [];
+  const r = await createImportedMarkets(sender, addrs.markets, list, { minLeadSeconds, dryRun, replace, log });
   log.info(`${r.created.length} created, ${r.skipped.length} skipped`);
   for (const s of r.skipped) log.info(`  skipped: ${s.question}: ${s.why}`);
 }

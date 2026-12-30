@@ -51,6 +51,8 @@ jobs:
           cache-dependency-path: services/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run test:markets
+      - run: npm run test:oracle
 
   app:
     runs-on: ubuntu-latest

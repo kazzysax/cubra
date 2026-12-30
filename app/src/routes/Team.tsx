@@ -1,5 +1,5 @@
 /**
- * Team tools: for the team multisig (admin) and the oracle. Plain and dense. Nothing here can read a stake,
+ * Team tools: for the admin and oracle wallets. Plain and dense. Nothing here can read a stake,
  * a side, a pool or a payout: every action is a public call on public state.
  */
 import { useState, type ReactNode } from 'react';
@@ -110,7 +110,7 @@ export default function TeamPage() {
       )}
 
       {(isAdmin || isOracle) && (
-        <Panel title="Decide challenges and overdue outcomes" sub="Team multisig. The loser of a dispute loses its bond.">
+        <Panel title="Decide challenges and overdue outcomes" sub="Cubra oracle. The loser of a dispute loses its bond.">
           {challenged.length + communityAwaiting.length ? (
             <>
               {challenged.map((m) => (
@@ -306,7 +306,7 @@ function CreateImported() {
         )}
         <p className="wide hint">
           <Icon name="info" />
-          Imported markets carry no bond. The team multisig is trusted to post outcomes honestly; it can’t see any position.
+          Imported markets carry no bond. The Cubra oracle, a single wallet, is trusted to post outcomes honestly; it can’t see any position.
         </p>
       </form>
     </section>

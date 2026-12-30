@@ -131,8 +131,8 @@ No value is ever made publicly decryptable. The full model, including what can s
 | Role | Can | Cannot |
 |---|---|---|
 | Vault | Hold everyone's encrypted balance | Be re-pointed: it is bound once to the markets contract, and then has no owner |
-| Admin (team multisig) | Create imported markets, change the oracle address, lower the settlement step size. Ownership handover is two-step | Read or move any balance, stake or pool |
-| Oracle (team multisig) | Propose imported outcomes; close betting early; decide every challenge (final word). It may bet, which sealed pools hide | Decrypt anything, move funds, or make an imported outcome final before the challenge window ends |
+| Admin (a single wallet) | Create imported markets, change the oracle address, lower the settlement step size. Ownership handover is two-step | Read or move any balance, stake or pool |
+| Oracle (a single wallet) | Propose imported outcomes; close betting early; decide every challenge (final word). It may bet, which sealed pools hide | Decrypt anything, move funds, or make an imported outcome final before the challenge window ends |
 | Keeper (anyone) | Run settlement steps and claims, which it can only advance, never forge | Decrypt anything, or redirect a payout |
 | Zama | Operates the coprocessors and KMS; can upgrade its protocol contracts | Decrypt without the ACL allowing it (threshold KMS) |
 

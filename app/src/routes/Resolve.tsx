@@ -1,6 +1,6 @@
 /**
  * Resolution: every market waiting for an outcome, with what each party can do now. Bonds are public USDC.
- * Creators propose community outcomes; anyone can challenge within the window; the team multisig decides challenges
+ * Creators propose community outcomes; anyone can challenge within the window; the Cubra oracle decides challenges
  * and posts imported outcomes (Team tools).
  */
 import type { ReactNode } from 'react';
@@ -16,6 +16,7 @@ import { CONTRACTS_READY, ON_CHAIN } from '../config/mode';
 import { useActions } from '../data/actionsContext';
 import { phaseOf, useDeadlines, useMarkets, useMe, useParams, useRun, type Phase } from '../data/hooks';
 import { MarketKind, type Market } from '../data/types';
+import { isRetired } from '../lib/retired';
 import { duration, formatAmount, formatClose, shortAddress } from '../lib/format';
 import { BONDS_PUBLIC } from '../lib/privacy';
 import { busyLabel, TX_STEPS } from '../lib/stages';
@@ -34,6 +35,7 @@ export default function ResolvePage() {
   const [sp] = useSearchParams();
   const focus = sp.get('id');
   const list = (markets.data ?? [])
+    .filter((m) => !isRetired(m) || String(m.id) === focus)
     .filter((m) => ACTIVE.includes(phaseOf(m, now)) || (focus !== null && String(m.id) === focus))
     .sort((a, b) => (String(a.id) === focus ? -1 : String(b.id) === focus ? 1 : a.closeTime - b.closeTime));
   const community = list.filter((m) => m.kind === MarketKind.Community);
@@ -126,13 +128,13 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
     if (community) {
       const overdue = d?.proposeBy && now > d.proposeBy;
       line = overdue
-        ? `The creator missed the deadline (${formatClose(d.proposeBy)}). The team multisig can post the outcome.`
+        ? `The creator missed the deadline (${formatClose(d.proposeBy)}). The Cubra oracle can post the outcome.`
         : `Waiting for the creator to propose${d?.proposeBy ? `, ${countdown(d.proposeBy, now)} left` : ''}.`;
       if (mine && !overdue) {
         acts.push({ label: 'Propose Yes', f: (on) => actions.proposeOutcome(m.id, true, on) });
         acts.push({ label: 'Propose No', f: (on) => actions.proposeOutcome(m.id, false, on) });
       }
-    } else line = 'Waiting for the oracle (the team multisig) to propose the result.';
+    } else line = 'Waiting for the Cubra oracle to propose the result.';
   } else if (phase === 'proposed') {
     const open = d?.challengeUntil ? now < d.challengeUntil : true;
     line = (
@@ -145,7 +147,7 @@ function ResolveRow({ m, now, focus }: { m: Market; now: number; focus: boolean 
       acts.push({ label: `Challenge for ${formatAmount(p.challengeBond)} USDC`, f: (on) => actions.challenge(m.id, on), bond: true });
     if (!open) acts.push({ label: 'Finalize the outcome', f: (on) => actions.finalize(m.id, on) });
   } else if (phase === 'challenged') {
-    line = `Challenged. The team multisig decides; the side that loses the dispute loses its bond.${
+    line = `Challenged. The Cubra oracle decides; the side that loses the dispute loses its bond.${
       d?.voidableAfter ? ` Not decided by ${formatClose(d.voidableAfter)}: the market can be cancelled with refunds, and each bond goes back to whoever posted it.` : ''
     }`;
   } else {

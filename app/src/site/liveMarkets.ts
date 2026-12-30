@@ -13,51 +13,45 @@ export const LIVE_MARKETS: { id: string; question: string; category: string; clo
     "closeTime": 1804896000
   },
   {
-    "id": "2",
-    "question": "Will Arsenal win the 2026-27 Premier League?",
-    "category": "Sports",
-    "closeTime": 1806451200
-  },
-  {
-    "id": "3",
-    "question": "Will the San Antonio Spurs win the 2027 NBA Finals?",
-    "category": "Sports",
-    "closeTime": 1807833600
-  },
-  {
     "id": "4",
     "question": "Will Marine Le Pen win the 2027 French presidential election?",
     "category": "Politics",
     "closeTime": 1807228800
   },
   {
-    "id": "5",
-    "question": "Will Javier Milei win the 2027 Argentina presidential election?",
-    "category": "Politics",
-    "closeTime": 1824163200
+    "id": "10",
+    "question": "Will Arsenal win the 2026-27 Premier League?",
+    "category": "Sports",
+    "closeTime": 1809734340
   },
   {
-    "id": "6",
+    "id": "11",
+    "question": "Will the San Antonio Spurs win the 2027 NBA Finals?",
+    "category": "Sports",
+    "closeTime": 1811721600
+  },
+  {
+    "id": "12",
     "question": "Will a wallet attributed to Satoshi Nakamoto send or swap bitcoin by June 30, 2027?",
     "category": "Crypto",
-    "closeTime": 1806451200
+    "closeTime": 1812427140
   },
   {
-    "id": "7",
+    "id": "13",
     "question": "Will Bitcoin hit $100,000 by September 30, 2027?",
     "category": "Crypto",
-    "closeTime": 1806451200
+    "closeTime": 1820376000
   },
   {
-    "id": "8",
+    "id": "14",
     "question": "Will a Tesla and SpaceX merger be officially announced by June 30, 2027?",
     "category": "Tech",
-    "closeTime": 1806451200
+    "closeTime": 1812427140
   },
   {
-    "id": "9",
+    "id": "15",
     "question": "Will OpenAI IPO by June 30, 2027?",
     "category": "Tech",
-    "closeTime": 1806451200
+    "closeTime": 1812427140
   }
 ];

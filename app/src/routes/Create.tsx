@@ -208,9 +208,9 @@ export default function CreatePage() {
               </div>
               <p>
                 You propose the outcome{p ? ` within ${duration(p.creatorDeadline)} of close` : ''}. Anyone can challenge it
-                {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the team multisig decides
+                {p ? ` within ${duration(p.challengeWindow)} by posting ${formatAmount(p.challengeBond)} USDC` : ''}; the Cubra oracle decides
                 challenges, and the side it agrees with gets both bonds. If a challenge is still undecided {p ? duration(p.resolutionTimeout) : '30 days'} after
-                close, the market can be cancelled with refunds and each bond goes back. Miss your deadline, and the team multisig can post the outcome and
+                close, the market can be cancelled with refunds and each bond goes back. Miss your deadline, and the Cubra oracle can post the outcome and
                 keep your bond. {BONDS_PUBLIC}
               </p>
             </div>

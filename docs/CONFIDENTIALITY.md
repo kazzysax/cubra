@@ -25,7 +25,7 @@
 | **Bettor (you)** | Holds cUSDC, deposits into Cubra, bets, claims, withdraws. From Phase 2, also has a separate Cubra profile (§5) |
 | **Public** | Anyone reading the chain, including other bettors and block explorers |
 | **Market creator** | Creates a community market, proposes its outcome, posts a bond |
-| **Oracle (Cubra team multisig)** | Proposes outcomes of imported markets, can close betting early, decides challenged outcomes. Holds no decryption rights |
+| **Oracle (a single Cubra team wallet)** | Proposes outcomes of imported markets, can close betting early, decides challenged outcomes. Holds no decryption rights |
 | **Keeper** | Runs the settlement steps (§3). Anyone can be the keeper. Holds no decryption rights |
 | **Cubra team** | Runs the app, the oracle service, the keeper and the indexer (and in Phase 2 the relayer). Holds no decryption rights |
 | **Zama KMS** | Threshold network that performs authorized decryptions only |

@@ -24,6 +24,7 @@
     "oracle": "tsx oracle/index.ts",
     "oracle:once": "tsx oracle/index.ts",
     "test:oracle": "tsx --test oracle/oracle.test.ts",
+    "test:markets": "tsx --test markets/dates.test.ts",
     "e2e:oracle": "tsx e2e/oracle.ts",
     "markets:fetch": "tsx markets/fetch.ts",
     "markets:fetch-all": "tsx markets/fetch-all.ts",

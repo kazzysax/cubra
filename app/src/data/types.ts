@@ -51,7 +51,7 @@ export interface Position {
 
 export interface Params {
   oracle: Address;
-  /** The markets contract's owner (team multisig): creates imported markets, decides challenges. */
+  /** The markets contract's owner (one wallet): creates imported markets, can replace the oracle. */
   admin: Address;
   bondToken: Address;
   creatorBond: bigint;
