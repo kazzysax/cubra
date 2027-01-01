@@ -26,5 +26,4 @@ jobs:
       - run: npm run compile
       - name: public decryption API
         run: |
-          grep -rhoE "(public|decryptPublic)[A-Za-z0-9]*\(" node_modules/@fhevm/hardhat-plugin-v3/dist/src/types.d.ts node_modules/@fhevm/hardhat-plugin-v3/dist/src/*.d.ts | sort | uniq -c || true
-          grep -rn -i "publicdecrypt\|decryptpublic" node_modules/@fhevm/hardhat-plugin-v3/dist/src --include=*.d.ts | head -40 || true
+          grep -rn "decryptPublicUint64WithSignatures\|publicDecrypt\|decryptPublicValues" node_modules/@fhevm --include=*.d.ts | grep -v "/node_modules/.*/node_modules/" | cut -c1-260 | head -60 || true
