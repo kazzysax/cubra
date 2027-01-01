@@ -1,0 +1,30 @@
+# Temporary: checks the amm branch while it is being built. Removed before the branch is handed over.
+name: amm-check
+on:
+  push:
+    branches: [amm]
+permissions:
+  contents: read
+concurrency:
+  group: amm-check
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - run: npm ci
+      - run: npm run compile
+      - name: public decryption API
+        run: |
+          grep -rhoE "(public|decryptPublic)[A-Za-z0-9]*\(" node_modules/@fhevm/hardhat-plugin-v3/dist/src/types.d.ts node_modules/@fhevm/hardhat-plugin-v3/dist/src/*.d.ts | sort | uniq -c || true
+          grep -rn -i "publicdecrypt\|decryptpublic" node_modules/@fhevm/hardhat-plugin-v3/dist/src --include=*.d.ts | head -40 || true

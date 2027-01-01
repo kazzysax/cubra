@@ -14,7 +14,10 @@ export default buildModule('CubraLocal', (m) => {
   const challengeBond = m.getParameter('challengeBond', 10_000_000n);
   const challengeWindow = m.getParameter('challengeWindow', 86_400n); // 24 h
   const creatorDeadline = m.getParameter('creatorDeadline', 172_800n); // 48 h
-  const feeBps = m.getParameter('feeBps', 0);
+  // The market maker (docs/CONFIDENTIALITY.md): batches of 5 minutes, 2,000 shares of depth, 1,000 USDC per market.
+  const batchWindow = m.getParameter('batchWindow', 300n);
+  const marketDepth = m.getParameter('marketDepth', 2_000_000_000n);
+  const marketLiquidity = m.getParameter('marketLiquidity', 1_000_000_000n);
 
   const usdc = m.contract('USDCMock');
   const cusdc = m.contract('CUSDCMock', [usdc]);
@@ -32,7 +35,9 @@ export default buildModule('CubraLocal', (m) => {
       challengeBond,
       challengeWindow,
       creatorDeadline,
-      feeBps,
+      batchWindow,
+      marketDepth,
+      marketLiquidity,
     },
   ]);
   m.call(vault, 'bindMarkets', [markets]);

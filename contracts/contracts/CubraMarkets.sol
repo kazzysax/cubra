@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint32, euint64, euint128, externalEbool, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint64, externalEbool, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
@@ -9,77 +9,43 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
+import {CubraPricing} from "./CubraPricing.sol";
 import {ICubraMarkets} from "./interfaces/ICubraMarkets.sol";
 import {ICubraVault} from "./interfaces/ICubraVault.sol";
 
-/// @title Cubra markets (Phase 1)
-/// @notice One contract, many YES/NO markets with sealed pools. Stakes, pools, counters, the "minimum met" bit and
-/// the payout multiplier stay encrypted for good: nothing about a market's bets is ever made public.
-/// @dev Privacy rules (docs/CONFIDENTIALITY.md §7), enforced here:
-/// 1. every stored handle gets FHE.allowThis; a bettor gets FHE.allow only on their own stakes and payouts, and,
-///    from their claim on, on their market's "minimum met" bit (so their own app can say "refunded: the minimum
-///    wasn't met"); pools, counters, "counted" flags, the division state and the multiplier are allowed to nobody
-///    else;
-/// 2. no if/require/revert on an encrypted value (FHE.select only): a bet the vault can't cover bets 0, and a
-///    market that misses the minimum refunds every position through the same claim as a payout;
-/// 3. events carry no amounts; a side appears only in BetWithSide, when the bettor chose to show it;
-/// 4. no handle is ever made publicly decryptable (no makePubliclyDecryptable, no public decryption to verify);
-/// 5. the admin (owner), oracle and keeper hold no ACL right on any handle.
-///
-/// Minimum rule (at least MIN_BETTORS per side, each with at least MIN_STAKE): `met` is an encrypted ebool,
-/// computed from the encrypted qualifying-bettor counters at the settlement setup step and kept sealed. Every
-/// market goes through resolution and settlement whether or not it was met; each claim then pays
-/// select(met, winnings, stakeYes + stakeNo), and a fee is taken only when met.
-///
-/// Oracle and challenges: an outcome is never final at once. The oracle (imported) or the creator (community)
-/// proposes it, anyone may challenge within challengeWindow() by posting challengeBond(), and the oracle decides
-/// challenges. TRUST: the oracle still has the final word on a challenged market, and an unchallenged wrong
-/// outcome becomes final. The window makes a wrong outcome public before any money moves, so the admin can
-/// replace a faulty oracle (setOracle) before the challenge is decided. The oracle may also close betting early
-/// (closeNow), and it may itself bet, which sealed pools hide.
-///
-/// Liveness: every state has a public way forward or out. After closeTime a market waits for its outcome at once
-/// (no transaction needed). AwaitingOutcome voids RESOLUTION_TIMEOUT after closeTime (Challenged too, but never
-/// sooner than DECISION_TIMEOUT after its challenge window ended), Resolved and
-/// Settling void SETTLEMENT_TIMEOUT after the outcome (finalize, anyone), and every bettor then gets an exact
-/// refund. These voids are public because they are about the outcome, not the bets. Anyone may claim for anyone
-/// (claimFor): payouts always go to the position's own vault balance.
-///
-/// Settlement: q = floor((poolYes + poolNo - fee) * 2^20 / D) by restoring long division on euint128, one
-/// quotient bit per step, resumable across settleStep calls, with D = select(met, poolWinning, 1), so the
-/// division is always defined. When met, the winning pool is at least 3 * MIN_STAKE >= 2^21 and the total pool
-/// is below 2^64 (it is cUSDC), so q < 2^63: 63 bits are always enough. Each winner gets
-/// floor(stake * q / 2^20) <= their share, so payouts never exceed the pool; dust stays in the vault. When not
-/// met, q is meaningless and never used: every claim refunds the exact stake.
+/// The part of the confidential USDC wrapper the market maker uses to back a market.
+interface ICubraWrapper {
+    function underlying() external view returns (address);
+    function wrap(address to, uint256 amount) external;
+}
+
+/// @title Cubra markets
+/// @notice Many YES/NO markets, each with its own market maker. See ICubraMarkets for the batch rules.
+/// @dev Privacy (docs/CONFIDENTIALITY.md):
+/// - an order's amount and (unless shown) side are encrypted; a position is readable by its account only;
+/// - the only values ever made publicly decryptable are a closed batch's two noisy totals, and what a bettor
+///   chooses to reveal about their own position;
+/// - nothing reverts or branches on an encrypted value (FHE.select only);
+/// - the admin, oracle and keeper hold no ACL right on any handle.
+/// Solvency: each funded market is backed by marketLiquidity() cUSDC wrapped into the vault. When a batch is
+/// priced, the contract checks on encrypted data that what it would owe on either side is at most what it has
+/// collected plus that liquidity; if not, the whole batch is refunded (inside each position, revealing nothing).
 contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    // ---------------------------------------------------------------- constants
-
-    uint32 public constant MIN_BETTORS = 3;
-    uint64 public constant MIN_STAKE = 1_000_000; // 1 cUSDC (6 decimals)
-    uint8 public constant FRACTION_BITS = 20;
-    uint32 public constant QUOTIENT_BITS = 63;
-    uint32 public constant SETTLE_TOTAL = QUOTIENT_BITS + 1; // 1 setup step + 63 division steps
+    uint32 public constant BATCH_MIN_BETTORS = 3;
+    uint64 public constant MAX_ORDER = 500_000_000; // 500 cUSDC per order; a bigger one orders 0
+    /// The market maker's noise on each side of a batch is a random number of shares below this (a power of two).
+    uint64 public constant NOISE_SHARES = 1 << 26; // about 67 shares
+    uint16 public constant MIN_PRICE = CubraPricing.MIN_PRICE;
+    uint16 public constant MAX_PRICE = CubraPricing.MAX_PRICE;
     uint64 public constant RESOLUTION_TIMEOUT = 30 days;
-    /// A resolved market not Settled this long after its outcome can be voided by anyone (refunds).
-    uint64 public constant SETTLEMENT_TIMEOUT = 30 days;
-    /// The oracle always has at least this long after a challenge window ends before the market can be voided.
     uint64 public constant DECISION_TIMEOUT = 7 days;
-    /// Longest a market may stay open for betting (stakes are locked until it resolves or voids).
     uint64 public constant MAX_MARKET_DURATION = 365 days;
-    /// Initial settleStep size (HCU_REPORT.md). The admin may only lower it, never below 1.
-    uint32 public constant DEFAULT_SETTLE_STEPS_PER_TX = 13;
-    /// Division steps the settlement setup (the sealed minimum check, then the divisor select) counts for in the
-    /// first call's budget. It is about one step deep; counting two keeps that call at ~76% of the depth limit
-    /// instead of ~82% (HCU_REPORT.md), and settlement still takes 5 calls.
-    uint32 private constant SETUP_DEPTH_STEPS = 2;
-    uint16 public constant MAX_FEE_BPS = 1_000; // 10% of winnings, never of stakes
+    uint64 private constant SCALE = 10_000;
     uint256 private constant MAX_QUESTION_BYTES = 512;
     uint256 private constant MAX_CATEGORY_BYTES = 64;
     uint256 private constant MAX_RESOLUTION_BYTES = 2_048;
-
-    // ---------------------------------------------------------------- errors
 
     error CubraUnknownMarket(uint256 id);
     error CubraWrongState(uint256 id, MarketState state);
@@ -91,55 +57,85 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     error CubraCreatorCannotChallenge();
     error CubraDeadlinePassed(uint256 id);
     error CubraTooEarly(uint256 id);
+    error CubraStillPricing(uint256 id);
+    error CubraBatchNotReady(uint256 id);
+    error CubraNoOrder(uint256 id, address account);
+    error CubraNoLiquidity();
     error CubraNoPosition(uint256 id, address account);
     error CubraAlreadyClaimed(uint256 id, address account);
-    error CubraZeroSteps();
+    error CubraNothingToReveal();
     error CubraInvalidParameter();
     error CubraRenounceDisabled();
     error CubraNoBondCredit(address account);
 
-    // ---------------------------------------------------------------- storage
-
     struct Market {
         MarketKind kind;
         MarketState state;
-        bool outcome; // proposed outcome while Proposed/Challenged, final from Resolved on
+        bool outcome;
+        bool funded; // liquidity wrapped into the vault (at the first order)
+        uint16 price;
+        uint32 pricing; // index + 1 of the batch waiting for its proof, or 0
         address creator;
         address challenger;
         uint64 createdAt;
         uint64 closeTime;
         uint64 proposedAt;
-        uint64 resolvedAt; // when the outcome became final (Resolved)
-        uint64 createdBlock; // no bets in the creation block (deterministic same-block handles, L-02)
-        uint32 settleDone;
+        uint64 createdBlock;
         string question;
         string category;
         string resolution;
     }
 
-    /// Encrypted market state. Readable by nobody but this contract (`minimumMet`: also each claiming account).
-    struct Sealed {
-        euint64 poolYes;
-        euint64 poolNo;
-        euint32 qualYes;
-        euint32 qualNo;
-        ebool minimumMet; // set at the settlement setup step
-        euint128 divisor; // select(minimumMet, poolWinning, 1)
-        euint128 remainder;
-        euint128 quotient; // the multiplier q
-        euint64 fee; // fee taken at settlement setup (only when feeBps > 0; an encrypted 0 when not met)
+    struct Batch {
+        uint64 openedAt;
+        uint64 closedAt;
+        uint32 bettors;
+        BatchState state;
+        uint16 openPrice;
+        uint16 fillPrice;
+        uint16 newPrice;
+        euint64 yes; // real totals: nobody may decrypt
+        euint64 no;
+        euint64 publicYes; // real total plus the market maker's noise
+        euint64 publicNo;
+        ebool filled; // false: the market maker could not back this batch
+    }
+
+    /// The market maker's book for one market. Nobody may decrypt it.
+    struct Book {
+        euint64 owedYes; // shares owed if YES
+        euint64 owedNo;
+        euint64 collected; // cUSDC from filled orders
     }
 
     struct Position {
-        euint64 stakeYes; // only the bettor may decrypt
-        euint64 stakeNo; // only the bettor may decrypt
-        ebool countedYes; // counted in qualYes already (nobody may decrypt)
-        ebool countedNo;
-        euint64 payout; // only the bettor may decrypt
+        uint32 pending;
         bool entered;
         bool claimed;
         bool publicYes;
         bool publicNo;
+        euint64 pendingYes;
+        euint64 pendingNo;
+        euint64 sharesYes;
+        euint64 sharesNo;
+        euint64 stakeYes;
+        euint64 stakeNo;
+        euint64 refund;
+        euint64 payout;
+    }
+
+    struct Params {
+        ICubraVault vault;
+        IERC20 bondToken; // plain USDC: bonds, and the underlying of the vault's cUSDC
+        address oracle;
+        address admin;
+        uint256 creatorBond;
+        uint256 challengeBond;
+        uint64 challengeWindow;
+        uint64 creatorDeadline;
+        uint64 batchWindow;
+        uint64 marketDepth; // shares (6 decimals) that move a price from 0 to 1
+        uint64 marketLiquidity; // USDC (6 decimals) behind one market
     }
 
     ICubraVault private immutable _vault;
@@ -148,35 +144,21 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     uint256 private immutable _challengeBond;
     uint64 private immutable _challengeWindow;
     uint64 private immutable _creatorDeadline;
-    uint16 private immutable _feeBps;
+    uint64 private immutable _batchWindow;
+    uint64 private immutable _depth;
+    uint64 private immutable _liquidity;
 
     address private _oracle;
-    uint32 internal _stepsPerTx = DEFAULT_SETTLE_STEPS_PER_TX;
+    uint256 private _freeLiquidity;
     Market[] private _markets;
-    mapping(uint256 id => Sealed) private _sealed;
+    mapping(uint256 id => Batch[]) private _batches;
+    mapping(uint256 id => mapping(uint256 index => address[])) private _members;
+    mapping(uint256 id => Book) private _books;
     mapping(uint256 id => mapping(address account => Position)) private _positions;
+    mapping(uint256 id => mapping(address account => Reveal)) private _reveals;
     mapping(address account => uint256[]) private _marketsOf;
-    /// Every address that bet in a market, once each, in first-bet order (plain storage: the same public
-    /// information as the Bet/BetWithSide events, so keepers can list positions where eth_getLogs is refused).
     mapping(uint256 id => address[]) private _bettors;
-    /// Fees taken from winnings (only when feeBps > 0), summed per market at settlement. Readable by nobody; Phase 1
-    /// has no sweep on purpose (see HCU_REPORT.md, Notes).
-    euint64 internal _feesAccrued;
-    /// Bonds (and forfeited bonds) each account may withdraw. Credited instead of pushed, so a bond token that
-    /// refuses a recipient can never block a market's resolution.
     mapping(address account => uint256) private _bondCredit;
-
-    struct Params {
-        ICubraVault vault;
-        IERC20 bondToken;
-        address oracle;
-        address admin;
-        uint256 creatorBond;
-        uint256 challengeBond;
-        uint64 challengeWindow;
-        uint64 creatorDeadline;
-        uint16 feeBps;
-    }
 
     constructor(Params memory p) Ownable(p.admin) {
         if (
@@ -185,7 +167,9 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
             p.oracle == address(0) ||
             p.challengeWindow == 0 ||
             p.creatorDeadline == 0 ||
-            p.feeBps > MAX_FEE_BPS
+            p.marketDepth == 0 ||
+            p.marketLiquidity == 0 ||
+            ICubraWrapper(p.vault.token()).underlying() != address(p.bondToken)
         ) revert CubraInvalidParameter();
         _vault = p.vault;
         _bondToken = p.bondToken;
@@ -194,7 +178,9 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         _challengeBond = p.challengeBond;
         _challengeWindow = p.challengeWindow;
         _creatorDeadline = p.creatorDeadline;
-        _feeBps = p.feeBps;
+        _batchWindow = p.batchWindow;
+        _depth = p.marketDepth;
+        _liquidity = p.marketLiquidity;
         emit OracleChanged(p.oracle);
     }
 
@@ -203,16 +189,18 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         _;
     }
 
-    // ================================================================ creating markets
+    // ================================================================ creating markets and liquidity
 
     /// @inheritdoc ICubraMarkets
     function createImported(
         string calldata question,
         string calldata category,
         uint64 closeTime,
-        string calldata sourceRef
+        string calldata sourceRef,
+        uint16 openPrice
     ) external onlyOwner returns (uint256 id) {
-        id = _create(MarketKind.Imported, question, category, closeTime, sourceRef);
+        if (openPrice < MIN_PRICE || openPrice > MAX_PRICE) revert CubraInvalidParameter();
+        id = _create(MarketKind.Imported, question, category, closeTime, sourceRef, openPrice);
     }
 
     /// @inheritdoc ICubraMarkets
@@ -222,16 +210,20 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         uint64 closeTime,
         string calldata criteria
     ) external nonReentrant returns (uint256 id) {
-        id = _create(MarketKind.Community, question, category, closeTime, criteria);
-        if (_creatorBond > 0) _bondToken.safeTransferFrom(msg.sender, address(this), _creatorBond);
+        id = _create(MarketKind.Community, question, category, closeTime, criteria, SCALE_HALF);
+        // The creator backs their own market, so a creator who decides the outcome can only take their own money.
+        _bondToken.safeTransferFrom(msg.sender, address(this), _creatorBond + _liquidity);
     }
+
+    uint16 private constant SCALE_HALF = 5_000;
 
     function _create(
         MarketKind kind,
         string calldata question,
         string calldata category,
         uint64 closeTime,
-        string calldata resolution
+        string calldata resolution,
+        uint16 openPrice
     ) private returns (uint256 id) {
         if (
             closeTime <= block.timestamp ||
@@ -246,6 +238,7 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         Market storage m = _markets.push();
         m.kind = kind;
         m.state = MarketState.Open;
+        m.price = openPrice;
         m.creator = msg.sender;
         m.createdAt = uint64(block.timestamp);
         m.createdBlock = uint64(block.number);
@@ -254,17 +247,30 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         m.category = category;
         m.resolution = resolution;
 
-        // Start every sealed value at an encrypted 0 that only this contract can use.
-        Sealed storage s = _sealed[id];
-        s.poolYes = _keep(FHE.asEuint64(0));
-        s.poolNo = _keep(FHE.asEuint64(0));
-        s.qualYes = _keep(FHE.asEuint32(0));
-        s.qualNo = _keep(FHE.asEuint32(0));
-
         emit MarketCreated(id, kind, msg.sender);
     }
 
-    // ================================================================ betting
+    /// @inheritdoc ICubraMarkets
+    function addLiquidity(uint256 amount) external nonReentrant {
+        _freeLiquidity += amount;
+        _bondToken.safeTransferFrom(msg.sender, address(this), amount);
+        emit LiquidityAdded(msg.sender, amount);
+    }
+
+    /// Wraps a market's liquidity into the vault, once, at its first order.
+    function _fund(Market storage m) private {
+        if (m.funded) return;
+        if (m.kind == MarketKind.Imported) {
+            if (_freeLiquidity < _liquidity) revert CubraNoLiquidity();
+            _freeLiquidity -= _liquidity;
+        }
+        m.funded = true;
+        address token = _vault.token();
+        _bondToken.forceApprove(token, _liquidity);
+        ICubraWrapper(token).wrap(address(_vault), _liquidity);
+    }
+
+    // ================================================================ orders
 
     /// @inheritdoc ICubraMarkets
     function betHidden(
@@ -275,91 +281,268 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     ) external nonReentrant {
         _requireBettingOpen(id);
         ebool yes = FHE.fromExternal(isYes, inputProof);
-        euint64 amt = _debit(FHE.fromExternal(amount, inputProof));
-
-        // The encrypted amount goes to one pool and an encrypted 0 to the other: both pool handles change.
-        euint64 zero = FHE.asEuint64(0);
-        euint64 toYes = FHE.select(yes, amt, zero);
-        euint64 toNo = FHE.select(yes, zero, amt);
-
-        Sealed storage s = _sealed[id];
-        Position storage p = _enter(id);
-        s.poolYes = _keep(FHE.add(s.poolYes, toYes));
-        s.poolNo = _keep(FHE.add(s.poolNo, toNo));
-        (p.stakeYes, p.countedYes, s.qualYes) = _addStake(p.stakeYes, p.countedYes, s.qualYes, toYes);
-        (p.stakeNo, p.countedNo, s.qualNo) = _addStake(p.stakeNo, p.countedNo, s.qualNo, toNo);
-
+        euint64 amt = _take(FHE.fromExternal(amount, inputProof));
+        euint64 toYes = FHE.select(yes, amt, FHE.asEuint64(0));
+        _order(id, toYes, FHE.sub(amt, toYes));
         emit Bet(id, msg.sender);
     }
 
     /// @inheritdoc ICubraMarkets
     function betPublic(uint256 id, bool isYes, externalEuint64 amount, bytes calldata inputProof) external nonReentrant {
         _requireBettingOpen(id);
-        euint64 amt = _debit(FHE.fromExternal(amount, inputProof));
-
-        Sealed storage s = _sealed[id];
-        Position storage p = _enter(id);
-        if (isYes) {
-            s.poolYes = _keep(FHE.add(s.poolYes, amt));
-            (p.stakeYes, p.countedYes, s.qualYes) = _addStake(p.stakeYes, p.countedYes, s.qualYes, amt);
-            p.publicYes = true;
-        } else {
-            s.poolNo = _keep(FHE.add(s.poolNo, amt));
-            (p.stakeNo, p.countedNo, s.qualNo) = _addStake(p.stakeNo, p.countedNo, s.qualNo, amt);
-            p.publicNo = true;
-        }
-
+        euint64 amt = _take(FHE.fromExternal(amount, inputProof));
+        euint64 zero = FHE.asEuint64(0);
+        _order(id, isYes ? amt : zero, isYes ? zero : amt);
+        if (isYes) _positions[id][msg.sender].publicYes = true;
+        else _positions[id][msg.sender].publicNo = true;
         emit BetWithSide(id, msg.sender, isYes);
     }
 
     function _requireBettingOpen(uint256 id) private view {
         Market storage m = _market(id);
         if (m.state != MarketState.Open || block.timestamp >= m.closeTime) revert CubraBettingClosed(id);
-        // FHE handles are derived per block: in the creation block the pools' initial encrypted 0 and a first
-        // bettor's fresh stake 0 are the same handle, so the pool would equal (and be ACL-allowed like) that
-        // bettor's stake. Betting starts the block after creation.
         if (block.number <= m.createdBlock) revert CubraTooEarly(id);
     }
 
-    /// @dev Moves select(balance >= requested, requested, 0) out of the caller's vault balance.
-    function _debit(euint64 requested) private returns (euint64) {
-        FHE.allowTransient(requested, address(_vault));
-        return _vault.debit(msg.sender, requested);
+    /// Moves the order out of the caller's vault balance: 0 if it is over MAX_ORDER or the balance is too small.
+    function _take(euint64 requested) private returns (euint64) {
+        euint64 capped = FHE.select(FHE.le(requested, MAX_ORDER), requested, FHE.asEuint64(0));
+        FHE.allowTransient(capped, address(_vault));
+        return _vault.debit(msg.sender, capped);
     }
 
-    function _enter(uint256 id) private returns (Position storage p) {
-        p = _positions[id][msg.sender];
+    function _order(uint256 id, euint64 toYes, euint64 toNo) private {
+        _fund(_markets[id]);
+        Position storage p = _positions[id][msg.sender];
         if (!p.entered) {
             p.entered = true;
             _marketsOf[msg.sender].push(id);
             _bettors[id].push(msg.sender);
         }
+        _fold(id, msg.sender, p);
+
+        uint256 n = _batches[id].length;
+        if (n == 0 || _batches[id][n - 1].state != BatchState.Collecting) {
+            _batches[id].push();
+            ++n;
+        }
+        Batch storage b = _batches[id][n - 1];
+        // An order still waiting in an earlier batch (being priced right now) has to be priced first.
+        if (p.pending != 0 && p.pending != n) revert CubraStillPricing(id);
+        if (p.pending == 0) {
+            p.pending = uint32(n);
+            if (b.bettors == 0) b.openedAt = uint64(block.timestamp);
+            b.bettors += 1;
+            _members[id][n - 1].push(msg.sender);
+        }
+        p.pendingYes = _keepFor(FHE.add(p.pendingYes, toYes), msg.sender);
+        p.pendingNo = _keepFor(FHE.add(p.pendingNo, toNo), msg.sender);
+        b.yes = _keep(FHE.add(b.yes, toYes));
+        b.no = _keep(FHE.add(b.no, toNo));
     }
 
-    /// @dev stake += delta; a bettor is counted on a side once, the first time their stake there reaches MIN_STAKE:
-    /// newly = NOT counted AND stake >= MIN_STAKE; qual += newly; counted = counted OR newly.
-    function _addStake(
-        euint64 stake,
-        ebool counted,
-        euint32 qual,
-        euint64 delta
-    ) private returns (euint64 newStake, ebool newCounted, euint32 newQual) {
-        newStake = FHE.add(stake, delta);
-        ebool newly = FHE.and(FHE.not(counted), FHE.ge(newStake, MIN_STAKE));
-        newQual = _keep(FHE.add(qual, FHE.asEuint32(newly)));
-        newCounted = FHE.or(counted, newly);
-        FHE.allowThis(newCounted);
-        _keepFor(newStake, msg.sender);
+    /// @inheritdoc ICubraMarkets
+    function cancelOrder(uint256 id) external nonReentrant {
+        Market storage m = _market(id);
+        Position storage p = _positions[id][msg.sender];
+        if (p.pending == 0) revert CubraNoOrder(id, msg.sender);
+        Batch storage b = _batches[id][p.pending - 1];
+        if (b.state == BatchState.Collecting) {
+            // After the close, a batch that has enough bettors will be priced: its orders stay in.
+            if (block.timestamp >= m.closeTime && b.bettors >= BATCH_MIN_BETTORS) revert CubraBettingClosed(id);
+            b.yes = _keep(FHE.sub(b.yes, p.pendingYes));
+            b.no = _keep(FHE.sub(b.no, p.pendingNo));
+            b.bettors -= 1;
+        } else if (b.state != BatchState.Refunded) {
+            revert CubraStillPricing(id);
+        }
+        euint64 back = FHE.add(p.pendingYes, p.pendingNo);
+        _clearPending(p);
+        FHE.allowTransient(back, address(_vault));
+        _vault.credit(msg.sender, back);
+        emit OrderCancelled(id, msg.sender);
+    }
+
+    function _clearPending(Position storage p) private {
+        p.pending = 0;
+        p.pendingYes = euint64.wrap(0);
+        p.pendingNo = euint64.wrap(0);
+    }
+
+    /// Books a priced or refunded order into the position. Leaves one that is still waiting.
+    function _fold(uint256 id, address account, Position storage p) private {
+        if (p.pending == 0) return;
+        Batch storage b = _batches[id][p.pending - 1];
+        if (b.state == BatchState.Priced) {
+            _book(account, p, b.filled, b.fillPrice);
+        } else if (b.state == BatchState.Refunded) {
+            p.refund = _keepFor(FHE.add(p.refund, FHE.add(p.pendingYes, p.pendingNo)), account);
+        } else {
+            return;
+        }
+        _clearPending(p);
+    }
+
+    function _book(address account, Position storage p, ebool filled, uint16 price) private {
+        euint64 zero = FHE.asEuint64(0);
+        euint64 yes = FHE.select(filled, p.pendingYes, zero);
+        euint64 no = FHE.select(filled, p.pendingNo, zero);
+        p.sharesYes = _keepFor(FHE.add(p.sharesYes, _shares(yes, price)), account);
+        p.sharesNo = _keepFor(FHE.add(p.sharesNo, _shares(no, SCALE - price)), account);
+        p.stakeYes = _keepFor(FHE.add(p.stakeYes, yes), account);
+        p.stakeNo = _keepFor(FHE.add(p.stakeNo, no), account);
+        euint64 back = FHE.select(filled, zero, FHE.add(p.pendingYes, p.pendingNo));
+        p.refund = _keepFor(FHE.add(p.refund, back), account);
+    }
+
+    /// floor(amount / price): orders are at most MAX_ORDER each, so amount * SCALE fits 64 bits.
+    function _shares(euint64 amount, uint64 price) private returns (euint64) {
+        return FHE.div(FHE.mul(amount, SCALE), price);
+    }
+
+    // ================================================================ batches
+
+    /// @inheritdoc ICubraMarkets
+    function closeBatch(uint256 id) external nonReentrant {
+        Market storage m = _market(id);
+        MarketState state = _stateOf(m);
+        if (state != MarketState.Open && state != MarketState.AwaitingOutcome) revert CubraWrongState(id, state);
+        if (m.pricing != 0) revert CubraStillPricing(id);
+        uint256 n = _batches[id].length;
+        if (n == 0) revert CubraBatchNotReady(id);
+        Batch storage b = _batches[id][n - 1];
+        if (
+            b.state != BatchState.Collecting ||
+            b.bettors < BATCH_MIN_BETTORS ||
+            (block.timestamp < b.openedAt + _batchWindow && block.timestamp < m.closeTime)
+        ) revert CubraBatchNotReady(id);
+
+        b.state = BatchState.Pricing;
+        b.closedAt = uint64(block.timestamp);
+        b.openPrice = m.price;
+        m.pricing = uint32(n);
+        b.publicYes = _noisy(b.yes, m.price);
+        b.publicNo = _noisy(b.no, SCALE - m.price);
+        emit BatchClosed(id, n - 1, euint64.unwrap(b.publicYes), euint64.unwrap(b.publicNo));
+    }
+
+    /// The real total plus a random number of the market maker's own shares, priced, made publicly decryptable.
+    function _noisy(euint64 total, uint64 price) private returns (euint64 out) {
+        euint64 noise = FHE.div(FHE.mul(FHE.randEuint64(NOISE_SHARES), price), SCALE);
+        out = _keep(FHE.add(total, noise));
+        FHE.makePubliclyDecryptable(out);
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function priceBatch(
+        uint256 id,
+        uint64 totalYes,
+        uint64 totalNo,
+        bytes calldata decryptionProof
+    ) external nonReentrant {
+        Market storage m = _market(id);
+        if (m.pricing == 0) revert CubraBatchNotReady(id);
+        uint256 index = m.pricing - 1;
+        Batch storage b = _batches[id][index];
+        _checkTotals(b, totalYes, totalNo, decryptionProof);
+
+        (uint16 fill, uint16 next) = CubraPricing.clear(b.openPrice, totalYes, totalNo, _depth);
+        b.fillPrice = fill;
+        b.newPrice = next;
+        b.state = BatchState.Priced;
+        m.price = next;
+        m.pricing = 0;
+        _back(_books[id], b, fill);
+        emit BatchPriced(id, index, totalYes, totalNo, fill, next);
+    }
+
+    function _checkTotals(Batch storage b, uint64 totalYes, uint64 totalNo, bytes calldata proof) private {
+        bytes32[] memory handles = new bytes32[](2);
+        handles[0] = euint64.unwrap(b.publicYes);
+        handles[1] = euint64.unwrap(b.publicNo);
+        FHE.checkSignatures(handles, abi.encode(totalYes, totalNo), proof);
+    }
+
+    /// Takes the batch into the market maker's book only if what it would then owe on either side is covered.
+    function _back(Book storage k, Batch storage b, uint16 fill) private {
+        euint64 owedYes = FHE.add(k.owedYes, _shares(b.yes, fill));
+        euint64 owedNo = FHE.add(k.owedNo, _shares(b.no, SCALE - fill));
+        euint64 collected = FHE.add(k.collected, FHE.add(b.yes, b.no));
+        euint64 cover = FHE.add(collected, _liquidity);
+        ebool ok = FHE.and(FHE.le(owedYes, cover), FHE.le(owedNo, cover));
+        k.owedYes = _keep(FHE.select(ok, owedYes, k.owedYes));
+        k.owedNo = _keep(FHE.select(ok, owedNo, k.owedNo));
+        k.collected = _keep(FHE.select(ok, collected, k.collected));
+        FHE.allowThis(ok);
+        b.filled = ok;
+    }
+
+    /// An order batch that can no longer be priced goes back to its bettors.
+    function _dropBatches(uint256 id, Market storage m) private {
+        if (m.pricing != 0) {
+            _refund(id, m.pricing - 1);
+            m.pricing = 0;
+        }
+        _dropCollecting(id);
+    }
+
+    function _dropCollecting(uint256 id) private {
+        uint256 n = _batches[id].length;
+        if (n != 0 && _batches[id][n - 1].state == BatchState.Collecting) _refund(id, n - 1);
+    }
+
+    function _refund(uint256 id, uint256 index) private {
+        _batches[id][index].state = BatchState.Refunded;
+        emit BatchRefunded(id, index);
+    }
+
+    // ================================================================ reveal
+
+    /// @inheritdoc ICubraMarkets
+    function reveal(uint256 id, bool side, bool amount) external nonReentrant {
+        if (!side && !amount) revert CubraNothingToReveal();
+        Position storage p = _positions[id][msg.sender];
+        if (!p.entered) revert CubraNoPosition(id, msg.sender);
+        _fold(id, msg.sender, p);
+        euint64 yes = FHE.add(p.stakeYes, p.pendingYes);
+        euint64 no = FHE.add(p.stakeNo, p.pendingNo);
+        Reveal storage r = _reveals[id][msg.sender];
+        r.side = side;
+        r.amount = amount;
+        if (side && amount) {
+            r.yes = _publish(yes);
+            r.no = _publish(no);
+        } else if (amount) {
+            r.yes = _publish(FHE.add(yes, no));
+            r.no = bytes32(0);
+        } else {
+            r.yes = _publishBool(FHE.gt(yes, 0));
+            r.no = _publishBool(FHE.gt(no, 0));
+        }
+        emit Revealed(id, msg.sender, side, amount);
+    }
+
+    function _publish(euint64 v) private returns (bytes32) {
+        FHE.makePubliclyDecryptable(_keep(v));
+        return euint64.unwrap(v);
+    }
+
+    function _publishBool(ebool v) private returns (bytes32) {
+        FHE.allowThis(v);
+        FHE.makePubliclyDecryptable(v);
+        return ebool.unwrap(v);
     }
 
     // ================================================================ resolution
 
     /// @inheritdoc ICubraMarkets
+    /// @dev The answer is out, so orders not yet closed for pricing go back.
     function closeNow(uint256 id) external onlyOracle {
         Market storage m = _market(id);
         MarketState state = _stateOf(m);
         if (state != MarketState.Open) revert CubraWrongState(id, state);
         m.closeTime = uint64(block.timestamp);
+        _dropCollecting(id);
         emit ClosedEarly(id);
     }
 
@@ -397,8 +580,6 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     }
 
     /// @inheritdoc ICubraMarkets
-    /// @dev Community: the side the oracle agrees with is credited both bonds. Imported (no creator bond): a
-    /// successful challenger gets their bond back, a failed one forfeits it to the admin (treasury).
     function decideChallenge(uint256 id, bool outcome) external onlyOracle nonReentrant {
         Market storage m = _market(id);
         if (m.state != MarketState.Challenged) revert CubraWrongState(id, _stateOf(m));
@@ -421,24 +602,18 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
             if (m.kind == MarketKind.Community) _credit(m.creator, _creatorBond);
         } else if (state == MarketState.AwaitingOutcome || state == MarketState.Challenged) {
             if (block.timestamp < _voidableAfter(m, state)) revert CubraTooEarly(id);
-            _void(id, m);
-            // Nobody decided, so nobody lost: every bond goes back to whoever posted it.
+            m.state = MarketState.Voided;
+            _dropBatches(id, m);
+            _releaseUnused(m);
             if (m.kind == MarketKind.Community) _credit(m.creator, _creatorBond);
             if (state == MarketState.Challenged) _credit(m.challenger, _challengeBond);
-        } else if (state == MarketState.Resolved || state == MarketState.Settling) {
-            // Settlement never finished (an HCU or KMS change, nobody running the steps): refunds for everyone.
-            // Bonds were already paid out at resolution.
-            if (block.timestamp < m.resolvedAt + SETTLEMENT_TIMEOUT) revert CubraTooEarly(id);
-            Sealed storage s = _sealed[id];
-            if (FHE.isInitialized(s.fee)) _feesAccrued = _keep(FHE.sub(_feesAccrued, s.fee));
-            _void(id, m);
+            emit MarketVoided(id);
         } else {
             revert CubraWrongState(id, state);
         }
     }
 
     /// @inheritdoc ICubraMarkets
-    /// @dev The creator missed the deadline: their bond is forfeited to the admin (treasury).
     function resolveOverdue(uint256 id, bool outcome) external onlyOracle nonReentrant {
         Market storage m = _awaiting(id, MarketKind.Community);
         if (block.timestamp < m.closeTime + _creatorDeadline) revert CubraTooEarly(id);
@@ -463,8 +638,6 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         if (state != MarketState.AwaitingOutcome) revert CubraWrongState(id, state);
     }
 
-    /// @dev The stored state, except that an Open market is AwaitingOutcome from closeTime on (no transaction
-    /// needed). AwaitingOutcome itself is never stored.
     function _stateOf(Market storage m) private view returns (MarketState) {
         MarketState state = m.state;
         if (state == MarketState.Open && block.timestamp >= m.closeTime) return MarketState.AwaitingOutcome;
@@ -474,14 +647,14 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     function _resolve(uint256 id, Market storage m, bool outcome) private {
         m.state = MarketState.Resolved;
         m.outcome = outcome;
-        m.resolvedAt = uint64(block.timestamp);
+        _dropBatches(id, m);
+        _releaseUnused(m);
         emit Resolved(id, outcome);
     }
 
-    /// @dev Voided: everyone may claim a refund. Bonds are settled by the caller (they depend on the path).
-    function _void(uint256 id, Market storage m) private {
-        m.state = MarketState.Voided;
-        emit MarketVoided(id);
+    /// A community market nobody ordered on gives its creator the liquidity back.
+    function _releaseUnused(Market storage m) private {
+        if (!m.funded && m.kind == MarketKind.Community) _credit(m.creator, _liquidity);
     }
 
     function _credit(address to, uint256 amount) private {
@@ -490,94 +663,12 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         emit BondCredited(to);
     }
 
-    /// @dev AwaitingOutcome or Challenged only.
     function _voidableAfter(Market storage m, MarketState state) private view returns (uint64 t) {
         t = m.closeTime + RESOLUTION_TIMEOUT;
         if (state == MarketState.Challenged) {
             uint64 decideBy = m.proposedAt + _challengeWindow + DECISION_TIMEOUT;
             if (decideBy > t) t = decideBy;
         }
-    }
-
-    // ================================================================ settlement
-
-    /// @inheritdoc ICubraMarkets
-    /// @dev Step 0 sets up the division: met = qualYes >= 3 AND qualNo >= 3 (sealed), divisor
-    /// D = select(met, poolWinning, 1), remainder R = (total - fee) << 20, q = 0, where total = poolYes + poolNo and
-    /// fee = select(met, floor((total - poolWinning) * feeBps / 10000), 0) (the fee on all winnings; 0 when
-    /// feeBps = 0 or not met). Step s (1..63) computes quotient bit i = 63 - s: t = D << i; fits = R >= t;
-    /// R = fits ? R - t : R; q = (q << 1) | fits. All on euint128; D << 62 < 2^126, R < 2^84.
-    /// The setup counts as SETUP_DEPTH_STEPS division steps in the first call's budget. With a fee, the setup
-    /// step runs alone in its call (its scalar mul and div are deep).
-    function settleStep(uint256 id, uint32 maxSteps) external {
-        Market storage m = _market(id);
-        if (m.state != MarketState.Resolved && m.state != MarketState.Settling) revert CubraWrongState(id, _stateOf(m));
-        if (maxSteps == 0) revert CubraZeroSteps();
-        uint32 budget = maxSteps < _settleStepsPerTx() ? maxSteps : _settleStepsPerTx();
-
-        Sealed storage s = _sealed[id];
-        uint32 done = m.settleDone;
-        euint128 divisor;
-        euint128 rem;
-        euint128 q;
-        if (done == 0) {
-            // The minimum rule, sealed: only this contract may use `met` (each claimer is allowed it at claim).
-            ebool met = FHE.and(FHE.ge(s.qualYes, MIN_BETTORS), FHE.ge(s.qualNo, MIN_BETTORS));
-            FHE.allowThis(met);
-            s.minimumMet = met;
-            euint128 yes = FHE.asEuint128(s.poolYes);
-            euint128 no = FHE.asEuint128(s.poolNo);
-            euint128 winning = m.outcome ? yes : no;
-            // Not met: q is never used (every claim refunds), and dividing by 1 keeps the division defined even
-            // for an empty winning pool. Met: the winning pool is at least 3 cUSDC.
-            divisor = FHE.select(met, winning, FHE.asEuint128(1));
-            euint128 total = FHE.add(yes, no);
-            if (_feeBps > 0) {
-                // total >= poolWinning, and fee <= (total - poolWinning) / 10: total - fee >= D when met, so
-                // q >= 2^20 (no winner gets less than their stake back). No fee when the minimum is not met.
-                euint128 fee = FHE.div(FHE.mul(FHE.sub(total, winning), uint128(_feeBps)), 10_000);
-                fee = FHE.select(met, fee, FHE.asEuint128(0));
-                total = FHE.sub(total, fee);
-                euint64 fee64 = _keep(FHE.asEuint64(fee));
-                s.fee = fee64; // reversed if the market is voided before it settles
-                _feesAccrued = _keep(FHE.add(_feesAccrued, fee64));
-                budget = 1;
-            }
-            rem = FHE.shl(total, FRACTION_BITS);
-            q = FHE.asEuint128(0);
-            s.divisor = _keep(divisor);
-            m.state = MarketState.Settling;
-            done = 1;
-            budget = budget > SETUP_DEPTH_STEPS ? budget - SETUP_DEPTH_STEPS : 0;
-        } else {
-            divisor = s.divisor;
-            rem = s.remainder;
-            q = s.quotient;
-        }
-
-        while (budget > 0 && done < SETTLE_TOTAL) {
-            // forge-lint: disable-next-line(unsafe-typecast) -- SETTLE_TOTAL - 1 - done is in 0..62
-            uint8 bit = uint8(SETTLE_TOTAL - 1 - done);
-            euint128 shifted = FHE.shl(divisor, bit);
-            ebool fits = FHE.ge(rem, shifted);
-            rem = FHE.select(fits, FHE.sub(rem, shifted), rem);
-            q = FHE.or(FHE.shl(q, 1), FHE.asEuint128(fits));
-            ++done;
-            --budget;
-        }
-
-        s.remainder = _keep(rem);
-        s.quotient = _keep(q);
-        m.settleDone = done;
-        if (done == SETTLE_TOTAL) m.state = MarketState.Settled;
-        emit SettleProgress(id, done, SETTLE_TOTAL);
-    }
-
-    /// @dev Steps per settleStep call. Measured in HCU_REPORT.md: each division step adds ~317k HCU of depth, so
-    /// 13 steps stay >= 15% under the 5,000,000 depth limit (and far under 20,000,000 per tx). The admin may lower
-    /// it (setSettleStepsPerTx) if Zama's limits or prices change.
-    function _settleStepsPerTx() private view returns (uint32) {
-        return _stepsPerTx;
     }
 
     // ================================================================ claims
@@ -591,8 +682,6 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     }
 
     /// @inheritdoc ICubraMarkets
-    /// @dev Already claimed: does nothing (no revert), so the keeper can claim for every position without racing
-    /// the bettors' own claims.
     function claimFor(uint256 id, address account) external nonReentrant {
         Position storage p = _positions[id][account];
         if (!p.entered) revert CubraNoPosition(id, account);
@@ -600,60 +689,21 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
         _claim(id, account, p);
     }
 
-    /// @dev Credits `account`'s own vault balance, whoever calls. Settled: the same operations for every position,
-    /// winner, loser or refund (minimum not met): payout = select(met, winnings, stakeYes + stakeNo), and the
-    /// account (only the account) is allowed `met`, so its own app can tell a refund from a loss.
+    /// Resolved: winning shares plus refunds. Voided: everything staked plus refunds. Same operations for winners
+    /// and losers, credited to the account's own vault balance whoever calls.
     function _claim(uint256 id, address account, Position storage p) private {
         Market storage m = _market(id);
-        euint64 payout;
-        if (m.state == MarketState.Settled) {
-            Sealed storage s = _sealed[id];
-            euint64 won = _winnings(s.quotient, m.outcome ? p.stakeYes : p.stakeNo);
-            payout = FHE.select(s.minimumMet, won, FHE.add(p.stakeYes, p.stakeNo));
-            FHE.allow(s.minimumMet, account);
-        } else if (m.state == MarketState.Voided) {
-            payout = FHE.add(p.stakeYes, p.stakeNo);
-        } else {
-            revert CubraWrongState(id, _stateOf(m));
-        }
-
+        if (m.state != MarketState.Resolved && m.state != MarketState.Voided) revert CubraWrongState(id, _stateOf(m));
+        _fold(id, account, p);
+        euint64 won = m.state == MarketState.Resolved
+            ? (m.outcome ? p.sharesYes : p.sharesNo)
+            : FHE.add(p.stakeYes, p.stakeNo);
+        euint64 payout = FHE.add(won, p.refund);
         p.claimed = true;
         p.payout = _keepFor(payout, account);
         FHE.allowTransient(payout, address(_vault));
         _vault.credit(account, payout);
-
         emit Claimed(id, account);
-    }
-
-    /// @dev floor(stake * q / 2^20). A loser's winning-side stake is an encrypted 0, so they run the same operations
-    /// and get an encrypted 0. Met: stake * q <= poolWinning * q <= total * 2^20 < 2^84. Not met (q unused, below
-    /// 2^63): stake * q < 2^127. No overflow on euint128 either way.
-    /// A fee (if any) is already inside q, so claims cost the same with or without one.
-    function _winnings(euint128 q, euint64 stake) private returns (euint64) {
-        return FHE.asEuint64(FHE.shr(FHE.mul(FHE.asEuint128(stake), q), FRACTION_BITS));
-    }
-
-    // ================================================================ admin
-
-    /// @inheritdoc ICubraMarkets
-    function setOracle(address newOracle) external onlyOwner {
-        if (newOracle == address(0)) revert CubraInvalidParameter();
-        _oracle = newOracle;
-        emit OracleChanged(newOracle);
-    }
-
-    /// @inheritdoc ICubraMarkets
-    /// @dev Only ever lower (a smaller step only slows settlement: anyone can still finish it), never below 1.
-    function setSettleStepsPerTx(uint32 steps) external onlyOwner {
-        if (steps == 0 || steps > _stepsPerTx) revert CubraInvalidParameter();
-        _stepsPerTx = steps;
-        emit SettleStepsPerTxChanged(steps);
-    }
-
-    /// @dev Disabled: without an owner, forfeited bonds would have no recipient and the oracle could never be
-    /// replaced.
-    function renounceOwnership() public pure override {
-        revert CubraRenounceDisabled();
     }
 
     // ================================================================ views
@@ -669,19 +719,50 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     }
 
     /// @inheritdoc ICubraMarkets
-    function getMarket(uint256 id) external view returns (MarketView memory) {
-        return _view(id, _market(id));
+    function getMarket(uint256 id) public view returns (MarketView memory v) {
+        Market storage m = _market(id);
+        v.id = id;
+        v.kind = m.kind;
+        v.state = _stateOf(m);
+        v.question = m.question;
+        v.category = m.category;
+        v.resolution = m.resolution;
+        v.creator = m.creator;
+        v.createdAt = m.createdAt;
+        v.closeTime = m.closeTime;
+        v.proposedAt = m.proposedAt;
+        v.outcome = m.outcome;
+        v.price = m.price;
+        v.batches = uint32(_batches[id].length);
+        v.pricing = m.pricing != 0;
     }
 
     /// @inheritdoc ICubraMarkets
-    function getMarkets(uint256 offset, uint256 limit) external view returns (MarketView[] memory list) {
-        uint256 count = _markets.length;
-        if (offset >= count) return new MarketView[](0);
-        uint256 end = limit > count - offset ? count : offset + limit;
-        list = new MarketView[](end - offset);
-        for (uint256 id = offset; id < end; ++id) {
-            list[id - offset] = _view(id, _markets[id]);
-        }
+    function getMarkets(uint256 offset, uint256 limit) external view returns (MarketView[] memory page) {
+        uint256 n = _pageSize(_markets.length, offset, limit);
+        page = new MarketView[](n);
+        for (uint256 i = 0; i < n; ++i) page[i] = getMarket(offset + i);
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function getBatch(uint256 id, uint256 index) external view returns (BatchView memory v) {
+        _market(id);
+        if (index >= _batches[id].length) return v;
+        Batch storage b = _batches[id][index];
+        v.openedAt = b.openedAt;
+        v.closedAt = b.closedAt;
+        v.bettors = b.bettors;
+        v.state = b.state;
+        v.openPrice = b.openPrice;
+        v.fillPrice = b.fillPrice;
+        v.newPrice = b.newPrice;
+        v.totalYes = euint64.unwrap(b.publicYes);
+        v.totalNo = euint64.unwrap(b.publicNo);
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function batchMembers(uint256 id, uint256 index) external view returns (address[] memory) {
+        return _members[id][index];
     }
 
     /// @inheritdoc ICubraMarkets
@@ -696,25 +777,34 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     }
 
     /// @inheritdoc ICubraMarkets
-    function bettorsOf(uint256 id, uint256 offset, uint256 limit) external view returns (address[] memory list) {
+    function bettorsOf(uint256 id, uint256 offset, uint256 limit) external view returns (address[] memory page) {
         _market(id);
         address[] storage all = _bettors[id];
-        uint256 count = all.length;
-        if (offset >= count) return new address[](0);
-        uint256 end = limit > count - offset ? count : offset + limit;
-        list = new address[](end - offset);
-        for (uint256 i = offset; i < end; ++i) {
-            list[i - offset] = all[i];
-        }
+        uint256 n = _pageSize(all.length, offset, limit);
+        page = new address[](n);
+        for (uint256 i = 0; i < n; ++i) page[i] = all[offset + i];
+    }
+
+    function _pageSize(uint256 total, uint256 offset, uint256 limit) private pure returns (uint256) {
+        if (offset >= total) return 0;
+        uint256 left = total - offset;
+        return limit < left ? limit : left;
     }
 
     /// @inheritdoc ICubraMarkets
-    function positionOf(
-        uint256 id,
-        address account
-    ) external view returns (euint64 stakeYes, euint64 stakeNo, bool claimed, bool publicYes, bool publicNo) {
+    function positionOf(uint256 id, address account) external view returns (PositionView memory v) {
         Position storage p = _positions[id][account];
-        return (p.stakeYes, p.stakeNo, p.claimed, p.publicYes, p.publicNo);
+        v.pendingBatch = p.pending;
+        v.pendingYes = p.pendingYes;
+        v.pendingNo = p.pendingNo;
+        v.sharesYes = p.sharesYes;
+        v.sharesNo = p.sharesNo;
+        v.stakeYes = p.stakeYes;
+        v.stakeNo = p.stakeNo;
+        v.refund = p.refund;
+        v.claimed = p.claimed;
+        v.publicYes = p.publicYes;
+        v.publicNo = p.publicNo;
     }
 
     /// @inheritdoc ICubraMarkets
@@ -723,134 +813,109 @@ contract CubraMarkets is ICubraMarkets, ZamaBscConfig, Ownable2Step, ReentrancyG
     }
 
     /// @inheritdoc ICubraMarkets
-    function minimumMetHandle(uint256 id) external view returns (ebool) {
-        _market(id);
-        return _sealed[id].minimumMet;
+    function revealOf(uint256 id, address account) external view returns (Reveal memory) {
+        return _reveals[id][account];
     }
 
     /// @inheritdoc ICubraMarkets
-    function deadlines(
-        uint256 id
-    ) external view returns (uint64 proposeBy, uint64 challengeUntil, uint64 voidableAfter) {
+    function sealedHandles(uint256 id)
+        external
+        view
+        returns (euint64 batchYes, euint64 batchNo, euint64 owedYes, euint64 owedNo, euint64 collected)
+    {
+        _market(id);
+        uint256 n = _batches[id].length;
+        if (n != 0) {
+            batchYes = _batches[id][n - 1].yes;
+            batchNo = _batches[id][n - 1].no;
+        }
+        Book storage k = _books[id];
+        return (batchYes, batchNo, k.owedYes, k.owedNo, k.collected);
+    }
+
+    /// @inheritdoc ICubraMarkets
+    function deadlines(uint256 id)
+        external
+        view
+        returns (uint64 proposeBy, uint64 challengeUntil, uint64 voidableAfter)
+    {
         Market storage m = _market(id);
+        MarketState state = _stateOf(m);
         if (m.kind == MarketKind.Community) proposeBy = m.closeTime + _creatorDeadline;
         if (m.proposedAt != 0) challengeUntil = m.proposedAt + _challengeWindow;
-        MarketState state = _stateOf(m);
         if (state == MarketState.AwaitingOutcome || state == MarketState.Challenged) {
             voidableAfter = _voidableAfter(m, state);
-        } else if (state == MarketState.Resolved || state == MarketState.Settling) {
-            voidableAfter = m.resolvedAt + SETTLEMENT_TIMEOUT;
         }
     }
 
-    /// @inheritdoc ICubraMarkets
-    function sealedHandles(
-        uint256 id
-    ) external view returns (euint64 poolYes, euint64 poolNo, euint32 qualYes, euint32 qualNo, euint128 multiplier) {
-        _market(id);
-        Sealed storage s = _sealed[id];
-        return (s.poolYes, s.poolNo, s.qualYes, s.qualNo, s.quotient);
-    }
-
-    /// @inheritdoc ICubraMarkets
     function oracle() external view returns (address) {
         return _oracle;
     }
 
-    /// @inheritdoc ICubraMarkets
     function bondToken() external view returns (address) {
         return address(_bondToken);
     }
 
-    /// @inheritdoc ICubraMarkets
     function creatorBond() external view returns (uint256) {
         return _creatorBond;
     }
 
-    /// @inheritdoc ICubraMarkets
     function challengeBond() external view returns (uint256) {
         return _challengeBond;
     }
 
-    /// @inheritdoc ICubraMarkets
     function challengeWindow() external view returns (uint64) {
         return _challengeWindow;
     }
 
-    /// @inheritdoc ICubraMarkets
-    function bondCreditOf(address account) external view returns (uint256) {
-        return _bondCredit[account];
-    }
-
-    /// @inheritdoc ICubraMarkets
     function creatorDeadline() external view returns (uint64) {
         return _creatorDeadline;
     }
 
-    /// @inheritdoc ICubraMarkets
-    function feeBps() external view returns (uint16) {
-        return _feeBps;
-    }
-
-    /// @inheritdoc ICubraMarkets
-    function minBettors() external pure returns (uint32) {
-        return MIN_BETTORS;
-    }
-
-    /// @inheritdoc ICubraMarkets
-    function minStake() external pure returns (uint64) {
-        return MIN_STAKE;
-    }
-
-    /// @inheritdoc ICubraMarkets
-    function settleStepsPerTx() external view returns (uint32) {
-        return _settleStepsPerTx();
-    }
-
-    /// @inheritdoc ICubraMarkets
     function resolutionTimeout() external pure returns (uint64) {
         return RESOLUTION_TIMEOUT;
     }
 
-    /// @inheritdoc ICubraMarkets
-    function settlementTimeout() external pure returns (uint64) {
-        return SETTLEMENT_TIMEOUT;
+    function batchWindow() external view returns (uint64) {
+        return _batchWindow;
     }
 
-    // ================================================================ internal helpers
+    function marketDepth() external view returns (uint64) {
+        return _depth;
+    }
+
+    function marketLiquidity() external view returns (uint64) {
+        return _liquidity;
+    }
+
+    function freeLiquidity() external view returns (uint256) {
+        return _freeLiquidity;
+    }
+
+    function bondCreditOf(address account) external view returns (uint256) {
+        return _bondCredit[account];
+    }
+
+    // ================================================================ admin
+
+    function setOracle(address newOracle) external onlyOwner {
+        if (newOracle == address(0)) revert CubraInvalidParameter();
+        _oracle = newOracle;
+        emit OracleChanged(newOracle);
+    }
+
+    function renounceOwnership() public pure override {
+        revert CubraRenounceDisabled();
+    }
+
+    // ================================================================ internal
 
     function _market(uint256 id) private view returns (Market storage) {
         if (id >= _markets.length) revert CubraUnknownMarket(id);
         return _markets[id];
     }
 
-    function _view(uint256 id, Market storage m) private view returns (MarketView memory v) {
-        v.id = id;
-        v.kind = m.kind;
-        v.state = _stateOf(m);
-        v.question = m.question;
-        v.category = m.category;
-        v.resolution = m.resolution;
-        v.creator = m.creator;
-        v.createdAt = m.createdAt;
-        v.closeTime = m.closeTime;
-        v.proposedAt = m.proposedAt;
-        v.outcome = m.outcome;
-        v.settleDone = m.settleDone;
-        v.settleTotal = SETTLE_TOTAL;
-    }
-
     function _keep(euint64 v) private returns (euint64) {
-        FHE.allowThis(v);
-        return v;
-    }
-
-    function _keep(euint32 v) private returns (euint32) {
-        FHE.allowThis(v);
-        return v;
-    }
-
-    function _keep(euint128 v) private returns (euint128) {
         FHE.allowThis(v);
         return v;
     }

@@ -21,14 +21,29 @@ export default buildModule('CubraBscTestnet', (m) => {
   const challengeBond = m.getParameter('challengeBond', 10_000_000n);
   const challengeWindow = m.getParameter('challengeWindow', 86_400n); // 24 h
   const creatorDeadline = m.getParameter('creatorDeadline', 172_800n); // 48 h
-  const feeBps = m.getParameter('feeBps', 0);
+  // The market maker (docs/CONFIDENTIALITY.md): batches of 5 minutes, 2,000 shares of depth, 1,000 USDC per market.
+  const batchWindow = m.getParameter('batchWindow', 300n);
+  const marketDepth = m.getParameter('marketDepth', 2_000_000_000n);
+  const marketLiquidity = m.getParameter('marketLiquidity', 1_000_000_000n);
 
   const minRoundSize = m.getParameter('minRoundSize', 3n); // Phase 2 rounds (founder may change)
   const roundWindow = m.getParameter('roundWindow', 3_600n); // 1 h
   const stuckTimeout = m.getParameter('stuckTimeout', 86_400n); // 24 h: unclosed rounds can be taken back
   const vault = m.contract('CubraVault', [cusdc, deployer, minRoundSize, roundWindow, stuckTimeout]);
   const markets = m.contract('CubraMarkets', [
-    { vault, bondToken: usdc, oracle, admin, creatorBond, challengeBond, challengeWindow, creatorDeadline, feeBps },
+    {
+      vault,
+      bondToken: usdc,
+      oracle,
+      admin,
+      creatorBond,
+      challengeBond,
+      challengeWindow,
+      creatorDeadline,
+      batchWindow,
+      marketDepth,
+      marketLiquidity,
+    },
   ]);
   m.call(vault, 'bindMarkets', [markets]);
 
