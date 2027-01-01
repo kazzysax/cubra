@@ -17,6 +17,8 @@ import { join, relative } from 'node:path';
 import { LOCAL_ROLES, REPO_DIR, runDirFor, SERVICES_DIR, CONTRACTS_DIR, checkDeployed, getNetwork, loadAddresses, localAccount, publicClientFor, walletClientFor } from '../lib/network.ts';
 import { chainNow, reason } from '../lib/tx.ts';
 import { createImportedMarkets, loadCurated } from '../markets/create.ts';
+import { erc20Abi, marketsAbi } from '../lib/abi.ts';
+import { send, type Sender } from '../lib/tx.ts';
 import { deployLocal, NODE_PORT, portOf, fmtUsdc, fundAccount, localCloseTimes, localLog, rpcChainId, seedBets, seedCommunity, startNode, stopGroup, usdc, isOurStackNode, pidOnPort } from './local.ts';
 
 const argv = process.argv.slice(2);
@@ -100,10 +102,16 @@ async function main() {
     let seeded: { imported: number; community: number; bets: number; betIds: bigint[] } = { imported: 0, community: 0, bets: 0, betIds: [] };
     if (!flag('--no-seed')) {
       const admin = localAccount(LOCAL_ROLES.admin);
+      // Liquidity behind team markets: 1,000 USDC each for the ones that get orders.
+      const s: Sender = { publicClient, walletClient: walletClientFor(net, admin), account: admin };
+      await send(s, { address: addrs.USDC, abi: erc20Abi, functionName: 'mint', args: [admin.address, usdc(20_000)] });
+      await send(s, { address: addrs.USDC, abi: erc20Abi, functionName: 'approve', args: [addrs.markets, usdc(20_000)] });
+      await send(s, { address: addrs.markets, abi: marketsAbi, functionName: 'addLiquidity', args: [usdc(20_000)] });
       const curated = await loadCurated();
       const closes = localCloseTimes(curated, await chainNow(publicClient));
       const r = await createImportedMarkets({ publicClient, walletClient: walletClientFor(net, admin), account: admin }, addrs.markets, curated, {
         closeTimeFor: (_m, i) => closes[i],
+        even: true,
         log: localLog('markets'),
       });
       const c = await seedCommunity(net, publicClient, addrs, localAccount(LOCAL_ROLES.creator), localLog('markets'));

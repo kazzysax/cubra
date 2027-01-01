@@ -36,3 +36,43 @@ jobs:
           echo BEGIN_EXPORTS
           tar czf - exports | base64 -w 200
           echo END_EXPORTS
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: services/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - if: ${{ always() }}
+        run: npm run test:markets
+      - if: ${{ always() }}
+        run: npm run test:oracle
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: |
+          node scripts/gen-abi.mjs
+          echo BEGIN_ABI
+          base64 -w 200 src/lib/abi.ts
+          echo END_ABI
+      - run: npm run check
+      - run: npm run build:testnet

@@ -235,11 +235,7 @@ void describe('CubraMarkets', async function () {
     await c.fund(a, 10n * ONE);
     const team = await c.createImported();
     await c.networkHelpers.mine();
-    await c.viem.assertions.revertWithCustomError(
-      c.betHidden(a, team.id, true, ONE),
-      c.markets,
-      'CubraNoLiquidity',
-    );
+    await c.viem.assertions.revertWithCustomError(c.betHidden(a, team.id, true, ONE), c.markets, 'CubraNoLiquidity');
     const mine = await c.createCommunity();
     await c.close(mine.id);
     await c.wait(c.markets.write.proposeOutcome([mine.id, true], { account: c.creator.account }));

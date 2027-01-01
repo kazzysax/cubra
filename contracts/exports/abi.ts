@@ -4,6381 +4,7107 @@
 /** Vault implementation (full ABI with errors). */
 export const CubraVaultAbi = [
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "contract IERC7984",
-        "name": "token_",
-        "type": "address"
+        internalType: 'contract IERC7984',
+        name: 'token_',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "admin",
-        "type": "address"
+        internalType: 'address',
+        name: 'admin',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "minRoundSize_",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'minRoundSize_',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "roundWindow_",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundWindow_',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "stuckTimeout_",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'stuckTimeout_',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "constructor"
+    stateMutability: 'nonpayable',
+    type: 'constructor',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "markets",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'markets',
+        type: 'address',
+      },
     ],
-    "name": "CubraVaultAlreadyBound",
-    "type": "error"
+    name: 'CubraVaultAlreadyBound',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "CubraVaultAlreadyInRound",
-    "type": "error"
+    name: 'CubraVaultAlreadyInRound',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
     ],
-    "name": "CubraVaultAlreadyPaid",
-    "type": "error"
+    name: 'CubraVaultAlreadyPaid',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "CubraVaultBadRoundParams",
-    "type": "error"
+    inputs: [],
+    name: 'CubraVaultBadRoundParams',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "slots",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "max",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'max',
+        type: 'uint256',
+      },
     ],
-    "name": "CubraVaultBatchTooLarge",
-    "type": "error"
+    name: 'CubraVaultBatchTooLarge',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "caller",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'caller',
+        type: 'address',
+      },
     ],
-    "name": "CubraVaultHandleNotAllowed",
-    "type": "error"
+    name: 'CubraVaultHandleNotAllowed',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "CubraVaultNoSlot",
-    "type": "error"
+    name: 'CubraVaultNoSlot',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "CubraVaultNotStuck",
-    "type": "error"
+    name: 'CubraVaultNotStuck',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "caller",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'caller',
+        type: 'address',
+      },
     ],
-    "name": "CubraVaultOnlyMarket",
-    "type": "error"
+    name: 'CubraVaultOnlyMarket',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "caller",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'caller',
+        type: 'address',
+      },
     ],
-    "name": "CubraVaultOnlyToken",
-    "type": "error"
+    name: 'CubraVaultOnlyToken',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "CubraVaultRenounceByBinding",
-    "type": "error"
+    inputs: [],
+    name: 'CubraVaultRenounceByBinding',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "CubraVaultRoundNotClosable",
-    "type": "error"
+    inputs: [],
+    name: 'CubraVaultRoundNotClosable',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "CubraVaultRoundNotClosed",
-    "type": "error"
+    name: 'CubraVaultRoundNotClosed',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "markets",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'markets',
+        type: 'address',
+      },
     ],
-    "name": "CubraVaultWrongMarkets",
-    "type": "error"
+    name: 'CubraVaultWrongMarkets',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "CubraVaultZeroAddress",
-    "type": "error"
+    inputs: [],
+    name: 'CubraVaultZeroAddress',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'owner',
+        type: 'address',
+      },
     ],
-    "name": "OwnableInvalidOwner",
-    "type": "error"
+    name: 'OwnableInvalidOwner',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "OwnableUnauthorizedAccount",
-    "type": "error"
+    name: 'OwnableUnauthorizedAccount',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "ReentrancyGuardReentrantCall",
-    "type": "error"
+    inputs: [],
+    name: 'ReentrancyGuardReentrantCall',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bytes32",
-        "name": "handle",
-        "type": "bytes32"
+        internalType: 'bytes32',
+        name: 'handle',
+        type: 'bytes32',
       },
       {
-        "internalType": "address",
-        "name": "sender",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'sender',
+        type: 'address',
+      },
     ],
-    "name": "SenderNotAllowedToUseHandle",
-    "type": "error"
+    name: 'SenderNotAllowedToUseHandle',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "ZamaProtocolUnsupported",
-    "type": "error"
+    inputs: [],
+    name: 'ZamaProtocolUnsupported',
+    type: 'error',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "wallet",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'wallet',
+        type: 'address',
+      },
     ],
-    "name": "DepositRefunded",
-    "type": "event"
+    name: 'DepositRefunded',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
     ],
-    "name": "DepositRoundClaimed",
-    "type": "event"
+    name: 'DepositRoundClaimed',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "slots",
-        "type": "uint256"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
     ],
-    "name": "DepositRoundClosed",
-    "type": "event"
+    name: 'DepositRoundClosed',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "Deposited",
-    "type": "event"
+    name: 'Deposited',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "wallet",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'wallet',
+        type: 'address',
+      },
     ],
-    "name": "DepositedToRound",
-    "type": "event"
+    name: 'DepositedToRound',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "markets",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'markets',
+        type: 'address',
+      },
     ],
-    "name": "MarketsBound",
-    "type": "event"
+    name: 'MarketsBound',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "previousOwner",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'previousOwner',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "newOwner",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'newOwner',
+        type: 'address',
+      },
     ],
-    "name": "OwnershipTransferStarted",
-    "type": "event"
+    name: 'OwnershipTransferStarted',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "previousOwner",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'previousOwner',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "newOwner",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'newOwner',
+        type: 'address',
+      },
     ],
-    "name": "OwnershipTransferred",
-    "type": "event"
+    name: 'OwnershipTransferred',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
-      }
+        indexed: false,
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
     ],
-    "name": "PaidOut",
-    "type": "event"
+    name: 'PaidOut',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
     ],
-    "name": "WithdrawalCancelled",
-    "type": "event"
+    name: 'WithdrawalCancelled',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
-      }
+        indexed: false,
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
     ],
-    "name": "WithdrawalRequested",
-    "type": "event"
+    name: 'WithdrawalRequested',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "slots",
-        "type": "uint256"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
     ],
-    "name": "WithdrawalRoundClosed",
-    "type": "event"
+    name: 'WithdrawalRoundClosed',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "Withdrew",
-    "type": "event"
+    name: 'Withdrew',
+    type: 'event',
   },
   {
-    "inputs": [],
-    "name": "acceptOwnership",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    inputs: [],
+    name: 'acceptOwnership',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "balanceOf",
-    "outputs": [
+    name: 'balanceOf',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "markets_",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'markets_',
+        type: 'address',
+      },
     ],
-    "name": "bindMarkets",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'bindMarkets',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "cancelWithdrawal",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'cancelWithdrawal',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "claimDepositRound",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'claimDepositRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256[]",
-        "name": "roundIds",
-        "type": "uint256[]"
-      }
+        internalType: 'uint256[]',
+        name: 'roundIds',
+        type: 'uint256[]',
+      },
     ],
-    "name": "claimDepositRounds",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'claimDepositRounds',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "closeDepositRound",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    inputs: [],
+    name: 'closeDepositRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
     ],
-    "name": "closeWithdrawalRound",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'closeWithdrawalRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "confidentialProtocolId",
-    "outputs": [
+    inputs: [],
+    name: 'confidentialProtocolId',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "credit",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'credit',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "currentDepositRound",
-    "outputs": [
+    inputs: [],
+    name: 'currentDepositRound',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "open",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'open',
+        type: 'bool',
       },
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
     ],
-    "name": "currentWithdrawalRound",
-    "outputs": [
+    name: 'currentWithdrawalRound',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "open",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'open',
+        type: 'bool',
       },
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "debit",
-    "outputs": [
+    name: 'debit',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "depositRound",
-    "outputs": [
+    name: 'depositRound',
+    outputs: [
       {
-        "components": [
+        components: [
           {
-            "internalType": "uint32",
-            "name": "slots",
-            "type": "uint32"
+            internalType: 'uint32',
+            name: 'slots',
+            type: 'uint32',
           },
           {
-            "internalType": "uint64",
-            "name": "openedAt",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "bool",
-            "name": "closed",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'closed',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "closable",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'closable',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "refundable",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'refundable',
+            type: 'bool',
           },
           {
-            "internalType": "uint32",
-            "name": "liveSlots",
-            "type": "uint32"
-          }
+            internalType: 'uint32',
+            name: 'liveSlots',
+            type: 'uint32',
+          },
         ],
-        "internalType": "struct ICubraVaultRounds.DepositRoundInfo",
-        "name": "info",
-        "type": "tuple"
-      }
+        internalType: 'struct ICubraVaultRounds.DepositRoundInfo',
+        name: 'info',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "depositRoundCount",
-    "outputs": [
+    inputs: [],
+    name: 'depositRoundCount',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "index",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
     ],
-    "name": "depositSlotHandles",
-    "outputs": [
+    name: 'depositSlotHandles',
+    outputs: [
       {
-        "internalType": "eaddress",
-        "name": "",
-        "type": "bytes32"
+        internalType: 'eaddress',
+        name: '',
+        type: 'bytes32',
       },
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "wallet",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'wallet',
+        type: 'address',
+      },
     ],
-    "name": "depositSlotOf",
-    "outputs": [
+    name: 'depositSlotOf',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "hasSlot",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'hasSlot',
+        type: 'bool',
       },
       {
-        "internalType": "bool",
-        "name": "refunded",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'refunded',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
     ],
-    "name": "hasBeenPaidOut",
-    "outputs": [
+    name: 'hasBeenPaidOut',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
     ],
-    "name": "hasClaimedDepositRound",
-    "outputs": [
+    name: 'hasClaimedDepositRound',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "market",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'market',
+        type: 'address',
+      },
     ],
-    "name": "isMarket",
-    "outputs": [
+    name: 'isMarket',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "markets",
-    "outputs": [
+    inputs: [],
+    name: 'markets',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "maxRoundSize",
-    "outputs": [
+    inputs: [],
+    name: 'maxRoundSize',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "minRoundSize",
-    "outputs": [
+    inputs: [],
+    name: 'minRoundSize',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
+        internalType: 'address',
+        name: '',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'data',
+        type: 'bytes',
+      },
     ],
-    "name": "onConfidentialTransferReceived",
-    "outputs": [
+    name: 'onConfidentialTransferReceived',
+    outputs: [
       {
-        "internalType": "ebool",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'ebool',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "owner",
-    "outputs": [
+    inputs: [],
+    name: 'owner',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
     ],
-    "name": "payOut",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'payOut',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "pendingOwner",
-    "outputs": [
+    inputs: [],
+    name: 'pendingOwner',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "refundDeposit",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'refundDeposit',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "renounceOwnership",
-    "outputs": [],
-    "stateMutability": "pure",
-    "type": "function"
+    inputs: [],
+    name: 'renounceOwnership',
+    outputs: [],
+    stateMutability: 'pure',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "externalEuint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "externalEaddress",
-        "name": "destination",
-        "type": "bytes32"
+        internalType: 'externalEaddress',
+        name: 'destination',
+        type: 'bytes32',
       },
       {
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "requestWithdrawal",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'requestWithdrawal',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "roundWindow",
-    "outputs": [
+    inputs: [],
+    name: 'roundWindow',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "stuckTimeout",
-    "outputs": [
+    inputs: [],
+    name: 'stuckTimeout',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "token",
-    "outputs": [
+    inputs: [],
+    name: 'token',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "newOwner",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'newOwner',
+        type: 'address',
+      },
     ],
-    "name": "transferOwnership",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'transferOwnership',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
     ],
-    "name": "unwrapRequestOf",
-    "outputs": [
+    name: 'unwrapRequestOf',
+    outputs: [
       {
-        "internalType": "bytes32",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'bytes32',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "externalEuint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "withdraw",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'withdraw',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "withdrawalRound",
-    "outputs": [
+    name: 'withdrawalRound',
+    outputs: [
       {
-        "components": [
+        components: [
           {
-            "internalType": "uint32",
-            "name": "slots",
-            "type": "uint32"
+            internalType: 'uint32',
+            name: 'slots',
+            type: 'uint32',
           },
           {
-            "internalType": "uint64",
-            "name": "openedAt",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "bool",
-            "name": "closed",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'closed',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "closable",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'closable',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "toUSDC",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'toUSDC',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "refundable",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'refundable',
+            type: 'bool',
           },
           {
-            "internalType": "uint32",
-            "name": "liveSlots",
-            "type": "uint32"
-          }
+            internalType: 'uint32',
+            name: 'liveSlots',
+            type: 'uint32',
+          },
         ],
-        "internalType": "struct ICubraVaultRounds.WithdrawalRoundInfo",
-        "name": "info",
-        "type": "tuple"
-      }
+        internalType: 'struct ICubraVaultRounds.WithdrawalRoundInfo',
+        name: 'info',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "withdrawalRoundCount",
-    "outputs": [
+    inputs: [],
+    name: 'withdrawalRoundCount',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "index",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
     ],
-    "name": "withdrawalSlotHandles",
-    "outputs": [
+    name: 'withdrawalSlotHandles',
+    outputs: [
       {
-        "internalType": "eaddress",
-        "name": "",
-        "type": "bytes32"
+        internalType: 'eaddress',
+        name: '',
+        type: 'bytes32',
       },
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
     ],
-    "name": "withdrawalSlotOf",
-    "outputs": [
+    name: 'withdrawalSlotOf',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "hasSlot",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'hasSlot',
+        type: 'bool',
       },
       {
-        "internalType": "bool",
-        "name": "cancelled",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'cancelled',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
-  }
+    stateMutability: 'view',
+    type: 'function',
+  },
 ] as const;
 
 /** Markets implementation (full ABI with errors). */
 export const CubraMarketsAbi = [
   {
-    "inputs": [
+    inputs: [
       {
-        "components": [
+        components: [
           {
-            "internalType": "contract ICubraVault",
-            "name": "vault",
-            "type": "address"
+            internalType: 'contract ICubraVault',
+            name: 'vault',
+            type: 'address',
           },
           {
-            "internalType": "contract IERC20",
-            "name": "bondToken",
-            "type": "address"
+            internalType: 'contract IERC20',
+            name: 'bondToken',
+            type: 'address',
           },
           {
-            "internalType": "address",
-            "name": "oracle",
-            "type": "address"
+            internalType: 'address',
+            name: 'oracle',
+            type: 'address',
           },
           {
-            "internalType": "address",
-            "name": "admin",
-            "type": "address"
+            internalType: 'address',
+            name: 'admin',
+            type: 'address',
           },
           {
-            "internalType": "uint256",
-            "name": "creatorBond",
-            "type": "uint256"
+            internalType: 'uint256',
+            name: 'creatorBond',
+            type: 'uint256',
           },
           {
-            "internalType": "uint256",
-            "name": "challengeBond",
-            "type": "uint256"
+            internalType: 'uint256',
+            name: 'challengeBond',
+            type: 'uint256',
           },
           {
-            "internalType": "uint64",
-            "name": "challengeWindow",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'challengeWindow',
+            type: 'uint64',
           },
           {
-            "internalType": "uint64",
-            "name": "creatorDeadline",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'creatorDeadline',
+            type: 'uint64',
           },
           {
-            "internalType": "uint16",
-            "name": "feeBps",
-            "type": "uint16"
-          }
+            internalType: 'uint64',
+            name: 'batchWindow',
+            type: 'uint64',
+          },
+          {
+            internalType: 'uint64',
+            name: 'marketDepth',
+            type: 'uint64',
+          },
+          {
+            internalType: 'uint64',
+            name: 'marketLiquidity',
+            type: 'uint64',
+          },
         ],
-        "internalType": "struct CubraMarkets.Params",
-        "name": "p",
-        "type": "tuple"
-      }
+        internalType: 'struct CubraMarkets.Params',
+        name: 'p',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "constructor"
+    stateMutability: 'nonpayable',
+    type: 'constructor',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "CubraAlreadyClaimed",
-    "type": "error"
+    name: 'CubraAlreadyClaimed',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "name": "CubraBettingClosed",
-    "type": "error"
+    name: 'CubraBatchNotReady',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "name": "CubraBettingStillOpen",
-    "type": "error"
+    name: 'CubraBettingClosed',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "CubraCreatorCannotChallenge",
-    "type": "error"
-  },
-  {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "name": "CubraDeadlinePassed",
-    "type": "error"
+    name: 'CubraBettingStillOpen',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "CubraInvalidParameter",
-    "type": "error"
+    inputs: [],
+    name: 'CubraCreatorCannotChallenge',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "name": "CubraNoBondCredit",
-    "type": "error"
+    name: 'CubraDeadlinePassed',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [],
+    name: 'CubraInvalidParameter',
+    type: 'error',
+  },
+  {
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'CubraNoBondCredit',
+    type: 'error',
+  },
+  {
+    inputs: [],
+    name: 'CubraNoLiquidity',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "CubraNoPosition",
-    "type": "error"
+    name: 'CubraNoOrder',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "caller",
-        "type": "address"
-      }
-    ],
-    "name": "CubraNotCreator",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "caller",
-        "type": "address"
-      }
-    ],
-    "name": "CubraNotOracle",
-    "type": "error"
-  },
-  {
-    "inputs": [],
-    "name": "CubraRenounceDisabled",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "CubraTooEarly",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "CubraUnknownMarket",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "CubraWrongKind",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "enum ICubraMarkets.MarketState",
-        "name": "state",
-        "type": "uint8"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "CubraWrongState",
-    "type": "error"
+    name: 'CubraNoPosition',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "CubraZeroSteps",
-    "type": "error"
-  },
-  {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'caller',
+        type: 'address',
+      },
     ],
-    "name": "OwnableInvalidOwner",
-    "type": "error"
+    name: 'CubraNotCreator',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'caller',
+        type: 'address',
+      },
     ],
-    "name": "OwnableUnauthorizedAccount",
-    "type": "error"
+    name: 'CubraNotOracle',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "ReentrancyGuardReentrantCall",
-    "type": "error"
+    inputs: [],
+    name: 'CubraNothingToReveal',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [],
+    name: 'CubraRenounceDisabled',
+    type: 'error',
+  },
+  {
+    inputs: [
       {
-        "internalType": "address",
-        "name": "token",
-        "type": "address"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "name": "SafeERC20FailedOperation",
-    "type": "error"
+    name: 'CubraStillPricing',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bytes32",
-        "name": "handle",
-        "type": "bytes32"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'CubraTooEarly',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'CubraUnknownMarket',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'CubraWrongKind',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "sender",
-        "type": "address"
-      }
+        internalType: 'enum ICubraMarkets.MarketState',
+        name: 'state',
+        type: 'uint8',
+      },
     ],
-    "name": "SenderNotAllowedToUseHandle",
-    "type": "error"
+    name: 'CubraWrongState',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "ZamaProtocolUnsupported",
-    "type": "error"
+    inputs: [],
+    name: 'InvalidKMSSignatures',
+    type: 'error',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'address',
+        name: 'owner',
+        type: 'address',
+      },
+    ],
+    name: 'OwnableInvalidOwner',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'OwnableUnauthorizedAccount',
+    type: 'error',
+  },
+  {
+    inputs: [],
+    name: 'ReentrancyGuardReentrantCall',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'token',
+        type: 'address',
+      },
+    ],
+    name: 'SafeERC20FailedOperation',
+    type: 'error',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'bytes32',
+        name: 'handle',
+        type: 'bytes32',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'sender',
+        type: 'address',
+      },
     ],
-    "name": "Bet",
-    "type": "event"
+    name: 'SenderNotAllowedToUseHandle',
+    type: 'error',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    inputs: [],
+    name: 'ZamaProtocolUnsupported',
+    type: 'error',
+  },
+  {
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
+        indexed: false,
+        internalType: 'uint256',
+        name: 'batch',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "isYes",
-        "type": "bool"
-      }
-    ],
-    "name": "BetWithSide",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "BondCredited",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "BondWithdrawn",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: false,
+        internalType: 'bytes32',
+        name: 'totalYes',
+        type: 'bytes32',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "challenger",
-        "type": "address"
-      }
+        indexed: false,
+        internalType: 'bytes32',
+        name: 'totalNo',
+        type: 'bytes32',
+      },
     ],
-    "name": "Challenged",
-    "type": "event"
+    name: 'BatchClosed',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "Claimed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "ClosedEarly",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: false,
+        internalType: 'uint256',
+        name: 'batch',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "enum ICubraMarkets.MarketKind",
-        "name": "kind",
-        "type": "uint8"
+        indexed: false,
+        internalType: 'uint64',
+        name: 'totalYes',
+        type: 'uint64',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "creator",
-        "type": "address"
-      }
-    ],
-    "name": "MarketCreated",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "MarketVoided",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "oracle",
-        "type": "address"
-      }
-    ],
-    "name": "OracleChanged",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: false,
+        internalType: 'uint64',
+        name: 'totalNo',
+        type: 'uint64',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
-    ],
-    "name": "OutcomeProposed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "previousOwner",
-        "type": "address"
+        indexed: false,
+        internalType: 'uint16',
+        name: 'fillPrice',
+        type: 'uint16',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "newOwner",
-        "type": "address"
-      }
+        indexed: false,
+        internalType: 'uint16',
+        name: 'newPrice',
+        type: 'uint16',
+      },
     ],
-    "name": "OwnershipTransferStarted",
-    "type": "event"
+    name: 'BatchPriced',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "previousOwner",
-        "type": "address"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "newOwner",
-        "type": "address"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'batch',
+        type: 'uint256',
+      },
     ],
-    "name": "OwnershipTransferred",
-    "type": "event"
+    name: 'BatchRefunded',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "Resolved",
-    "type": "event"
+    name: 'Bet',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "uint32",
-        "name": "done",
-        "type": "uint32"
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
       },
       {
-        "indexed": false,
-        "internalType": "uint32",
-        "name": "total",
-        "type": "uint32"
-      }
+        indexed: false,
+        internalType: 'bool',
+        name: 'isYes',
+        type: 'bool',
+      },
     ],
-    "name": "SettleProgress",
-    "type": "event"
+    name: 'BetWithSide',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": false,
-        "internalType": "uint32",
-        "name": "steps",
-        "type": "uint32"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "SettleStepsPerTxChanged",
-    "type": "event"
+    name: 'BondCredited',
+    type: 'event',
   },
   {
-    "inputs": [],
-    "name": "DECISION_TIMEOUT",
-    "outputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'BondWithdrawn',
+    type: 'event',
   },
   {
-    "inputs": [],
-    "name": "DEFAULT_SETTLE_STEPS_PER_TX",
-    "outputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "FRACTION_BITS",
-    "outputs": [
-      {
-        "internalType": "uint8",
-        "name": "",
-        "type": "uint8"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MAX_FEE_BPS",
-    "outputs": [
-      {
-        "internalType": "uint16",
-        "name": "",
-        "type": "uint16"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MAX_MARKET_DURATION",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MIN_BETTORS",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MIN_STAKE",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "QUOTIENT_BITS",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "RESOLUTION_TIMEOUT",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "SETTLEMENT_TIMEOUT",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "SETTLE_TOTAL",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "acceptOwnership",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "externalEbool",
-        "name": "isYes",
-        "type": "bytes32"
+        indexed: true,
+        internalType: 'address',
+        name: 'challenger',
+        type: 'address',
+      },
+    ],
+    name: 'Challenged',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "amount",
-        "type": "bytes32"
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'Claimed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'ClosedEarly',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'amount',
+        type: 'uint256',
+      },
     ],
-    "name": "betHidden",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'LiquidityAdded',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "isYes",
-        "type": "bool"
+        indexed: false,
+        internalType: 'enum ICubraMarkets.MarketKind',
+        name: 'kind',
+        type: 'uint8',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "amount",
-        "type": "bytes32"
+        indexed: true,
+        internalType: 'address',
+        name: 'creator',
+        type: 'address',
+      },
+    ],
+    name: 'MarketCreated',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'MarketVoided',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'oracle',
+        type: 'address',
+      },
+    ],
+    name: 'OracleChanged',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "betPublic",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'OrderCancelled',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "bettorCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "offset",
-        "type": "uint256"
+        indexed: false,
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
+    ],
+    name: 'OutcomeProposed',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'previousOwner',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "limit",
-        "type": "uint256"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'newOwner',
+        type: 'address',
+      },
     ],
-    "name": "bettorsOf",
-    "outputs": [
-      {
-        "internalType": "address[]",
-        "name": "list",
-        "type": "address[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'OwnershipTransferStarted',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "bondCreditOf",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "bondToken",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "challenge",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "challengeBond",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "challengeWindow",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "claim",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'address',
+        name: 'previousOwner',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'newOwner',
+        type: 'address',
+      },
     ],
-    "name": "claimFor",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'OwnershipTransferred',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "closeNow",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "confidentialProtocolId",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "string",
-        "name": "question",
-        "type": "string"
+        indexed: false,
+        internalType: 'bytes32[]',
+        name: 'handlesList',
+        type: 'bytes32[]',
       },
       {
-        "internalType": "string",
-        "name": "category",
-        "type": "string"
+        indexed: false,
+        internalType: 'bytes',
+        name: 'abiEncodedCleartexts',
+        type: 'bytes',
       },
-      {
-        "internalType": "uint64",
-        "name": "closeTime",
-        "type": "uint64"
-      },
-      {
-        "internalType": "string",
-        "name": "criteria",
-        "type": "string"
-      }
     ],
-    "name": "createCommunity",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'PublicDecryptionVerified',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "string",
-        "name": "question",
-        "type": "string"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "string",
-        "name": "category",
-        "type": "string"
+        indexed: false,
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
+    ],
+    name: 'Resolved',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "uint64",
-        "name": "closeTime",
-        "type": "uint64"
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
       },
       {
-        "internalType": "string",
-        "name": "sourceRef",
-        "type": "string"
-      }
-    ],
-    "name": "createImported",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "creatorBond",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "creatorDeadline",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "deadlines",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "proposeBy",
-        "type": "uint64"
+        indexed: false,
+        internalType: 'bool',
+        name: 'side',
+        type: 'bool',
       },
       {
-        "internalType": "uint64",
-        "name": "challengeUntil",
-        "type": "uint64"
+        indexed: false,
+        internalType: 'bool',
+        name: 'amount',
+        type: 'bool',
+      },
+    ],
+    name: 'Revealed',
+    type: 'event',
+  },
+  {
+    inputs: [],
+    name: 'BATCH_MIN_BETTORS',
+    outputs: [
+      {
+        internalType: 'uint32',
+        name: '',
+        type: 'uint32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'DECISION_TIMEOUT',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'MAX_MARKET_DURATION',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'MAX_ORDER',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'MAX_PRICE',
+    outputs: [
+      {
+        internalType: 'uint16',
+        name: '',
+        type: 'uint16',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'MIN_PRICE',
+    outputs: [
+      {
+        internalType: 'uint16',
+        name: '',
+        type: 'uint16',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'NOISE_SHARES',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'RESOLUTION_TIMEOUT',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'acceptOwnership',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'amount',
+        type: 'uint256',
+      },
+    ],
+    name: 'addLiquidity',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "uint64",
-        "name": "voidableAfter",
-        "type": "uint64"
-      }
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'batchMembers',
+    outputs: [
+      {
+        internalType: 'address[]',
+        name: '',
+        type: 'address[]',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [],
+    name: 'batchWindow',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        internalType: 'externalEbool',
+        name: 'isYes',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "decideChallenge",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'betHidden',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "feeBps",
-    "outputs": [
+    inputs: [
       {
-        "internalType": "uint16",
-        "name": "",
-        "type": "uint16"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'bool',
+        name: 'isYes',
+        type: 'bool',
+      },
+      {
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'betPublic',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "name": "finalize",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'bettorCount',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'offset',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'limit',
+        type: 'uint256',
+      },
     ],
-    "name": "getMarket",
-    "outputs": [
+    name: 'bettorsOf',
+    outputs: [
       {
-        "components": [
+        internalType: 'address[]',
+        name: 'page',
+        type: 'address[]',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'bondCreditOf',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'bondToken',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'cancelOrder',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'challenge',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'challengeBond',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'challengeWindow',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'claim',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'claimFor',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'closeBatch',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'closeNow',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'confidentialProtocolId',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'string',
+        name: 'question',
+        type: 'string',
+      },
+      {
+        internalType: 'string',
+        name: 'category',
+        type: 'string',
+      },
+      {
+        internalType: 'uint64',
+        name: 'closeTime',
+        type: 'uint64',
+      },
+      {
+        internalType: 'string',
+        name: 'criteria',
+        type: 'string',
+      },
+    ],
+    name: 'createCommunity',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'string',
+        name: 'question',
+        type: 'string',
+      },
+      {
+        internalType: 'string',
+        name: 'category',
+        type: 'string',
+      },
+      {
+        internalType: 'uint64',
+        name: 'closeTime',
+        type: 'uint64',
+      },
+      {
+        internalType: 'string',
+        name: 'sourceRef',
+        type: 'string',
+      },
+      {
+        internalType: 'uint16',
+        name: 'openPrice',
+        type: 'uint16',
+      },
+    ],
+    name: 'createImported',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'creatorBond',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'creatorDeadline',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'deadlines',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: 'proposeBy',
+        type: 'uint64',
+      },
+      {
+        internalType: 'uint64',
+        name: 'challengeUntil',
+        type: 'uint64',
+      },
+      {
+        internalType: 'uint64',
+        name: 'voidableAfter',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
+    ],
+    name: 'decideChallenge',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'finalize',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'freeLiquidity',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
+    ],
+    name: 'getBatch',
+    outputs: [
+      {
+        components: [
           {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "enum ICubraMarkets.MarketKind",
-            "name": "kind",
-            "type": "uint8"
+            internalType: 'uint64',
+            name: 'closedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "enum ICubraMarkets.MarketState",
-            "name": "state",
-            "type": "uint8"
+            internalType: 'uint32',
+            name: 'bettors',
+            type: 'uint32',
           },
           {
-            "internalType": "string",
-            "name": "question",
-            "type": "string"
+            internalType: 'enum ICubraMarkets.BatchState',
+            name: 'state',
+            type: 'uint8',
           },
           {
-            "internalType": "string",
-            "name": "category",
-            "type": "string"
+            internalType: 'uint16',
+            name: 'openPrice',
+            type: 'uint16',
           },
           {
-            "internalType": "string",
-            "name": "resolution",
-            "type": "string"
+            internalType: 'uint16',
+            name: 'fillPrice',
+            type: 'uint16',
           },
           {
-            "internalType": "address",
-            "name": "creator",
-            "type": "address"
+            internalType: 'uint16',
+            name: 'newPrice',
+            type: 'uint16',
           },
           {
-            "internalType": "uint64",
-            "name": "createdAt",
-            "type": "uint64"
+            internalType: 'bytes32',
+            name: 'totalYes',
+            type: 'bytes32',
           },
           {
-            "internalType": "uint64",
-            "name": "closeTime",
-            "type": "uint64"
+            internalType: 'bytes32',
+            name: 'totalNo',
+            type: 'bytes32',
           },
-          {
-            "internalType": "uint64",
-            "name": "proposedAt",
-            "type": "uint64"
-          },
-          {
-            "internalType": "bool",
-            "name": "outcome",
-            "type": "bool"
-          },
-          {
-            "internalType": "uint32",
-            "name": "settleDone",
-            "type": "uint32"
-          },
-          {
-            "internalType": "uint32",
-            "name": "settleTotal",
-            "type": "uint32"
-          }
         ],
-        "internalType": "struct ICubraMarkets.MarketView",
-        "name": "",
-        "type": "tuple"
-      }
+        internalType: 'struct ICubraMarkets.BatchView',
+        name: 'v',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "offset",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
-      {
-        "internalType": "uint256",
-        "name": "limit",
-        "type": "uint256"
-      }
     ],
-    "name": "getMarkets",
-    "outputs": [
+    name: 'getMarket',
+    outputs: [
       {
-        "components": [
+        components: [
           {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
+            internalType: 'uint256',
+            name: 'id',
+            type: 'uint256',
           },
           {
-            "internalType": "enum ICubraMarkets.MarketKind",
-            "name": "kind",
-            "type": "uint8"
+            internalType: 'enum ICubraMarkets.MarketKind',
+            name: 'kind',
+            type: 'uint8',
           },
           {
-            "internalType": "enum ICubraMarkets.MarketState",
-            "name": "state",
-            "type": "uint8"
+            internalType: 'enum ICubraMarkets.MarketState',
+            name: 'state',
+            type: 'uint8',
           },
           {
-            "internalType": "string",
-            "name": "question",
-            "type": "string"
+            internalType: 'string',
+            name: 'question',
+            type: 'string',
           },
           {
-            "internalType": "string",
-            "name": "category",
-            "type": "string"
+            internalType: 'string',
+            name: 'category',
+            type: 'string',
           },
           {
-            "internalType": "string",
-            "name": "resolution",
-            "type": "string"
+            internalType: 'string',
+            name: 'resolution',
+            type: 'string',
           },
           {
-            "internalType": "address",
-            "name": "creator",
-            "type": "address"
+            internalType: 'address',
+            name: 'creator',
+            type: 'address',
           },
           {
-            "internalType": "uint64",
-            "name": "createdAt",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'createdAt',
+            type: 'uint64',
           },
           {
-            "internalType": "uint64",
-            "name": "closeTime",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'closeTime',
+            type: 'uint64',
           },
           {
-            "internalType": "uint64",
-            "name": "proposedAt",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'proposedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "bool",
-            "name": "outcome",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'outcome',
+            type: 'bool',
           },
           {
-            "internalType": "uint32",
-            "name": "settleDone",
-            "type": "uint32"
+            internalType: 'uint16',
+            name: 'price',
+            type: 'uint16',
           },
           {
-            "internalType": "uint32",
-            "name": "settleTotal",
-            "type": "uint32"
-          }
+            internalType: 'uint32',
+            name: 'batches',
+            type: 'uint32',
+          },
+          {
+            internalType: 'bool',
+            name: 'pricing',
+            type: 'bool',
+          },
         ],
-        "internalType": "struct ICubraMarkets.MarketView[]",
-        "name": "list",
-        "type": "tuple[]"
-      }
+        internalType: 'struct ICubraMarkets.MarketView',
+        name: 'v',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "marketCount",
-    "outputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "marketsOf",
-    "outputs": [
-      {
-        "internalType": "uint256[]",
-        "name": "",
-        "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "minBettors",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "pure",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "minStake",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "pure",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "minimumMetHandle",
-    "outputs": [
-      {
-        "internalType": "ebool",
-        "name": "",
-        "type": "bytes32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "oracle",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "owner",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'offset',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'uint256',
+        name: 'limit',
+        type: 'uint256',
+      },
     ],
-    "name": "payoutOf",
-    "outputs": [
+    name: 'getMarkets',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'id',
+            type: 'uint256',
+          },
+          {
+            internalType: 'enum ICubraMarkets.MarketKind',
+            name: 'kind',
+            type: 'uint8',
+          },
+          {
+            internalType: 'enum ICubraMarkets.MarketState',
+            name: 'state',
+            type: 'uint8',
+          },
+          {
+            internalType: 'string',
+            name: 'question',
+            type: 'string',
+          },
+          {
+            internalType: 'string',
+            name: 'category',
+            type: 'string',
+          },
+          {
+            internalType: 'string',
+            name: 'resolution',
+            type: 'string',
+          },
+          {
+            internalType: 'address',
+            name: 'creator',
+            type: 'address',
+          },
+          {
+            internalType: 'uint64',
+            name: 'createdAt',
+            type: 'uint64',
+          },
+          {
+            internalType: 'uint64',
+            name: 'closeTime',
+            type: 'uint64',
+          },
+          {
+            internalType: 'uint64',
+            name: 'proposedAt',
+            type: 'uint64',
+          },
+          {
+            internalType: 'bool',
+            name: 'outcome',
+            type: 'bool',
+          },
+          {
+            internalType: 'uint16',
+            name: 'price',
+            type: 'uint16',
+          },
+          {
+            internalType: 'uint32',
+            name: 'batches',
+            type: 'uint32',
+          },
+          {
+            internalType: 'bool',
+            name: 'pricing',
+            type: 'bool',
+          },
+        ],
+        internalType: 'struct ICubraMarkets.MarketView[]',
+        name: 'page',
+        type: 'tuple[]',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "pendingOwner",
-    "outputs": [
+    inputs: [],
+    name: 'marketCount',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [],
+    name: 'marketDepth',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'marketLiquidity',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'marketsOf',
+    outputs: [
+      {
+        internalType: 'uint256[]',
+        name: '',
+        type: 'uint256[]',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'oracle',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'owner',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "positionOf",
-    "outputs": [
+    name: 'payoutOf',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "stakeYes",
-        "type": "bytes32"
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'pendingOwner',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "euint64",
-        "name": "stakeNo",
-        "type": "bytes32"
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'positionOf',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'uint32',
+            name: 'pendingBatch',
+            type: 'uint32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'pendingYes',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'pendingNo',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'sharesYes',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'sharesNo',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'stakeYes',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'stakeNo',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'refund',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'bool',
+            name: 'claimed',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'publicYes',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'publicNo',
+            type: 'bool',
+          },
+        ],
+        internalType: 'struct ICubraMarkets.PositionView',
+        name: 'v',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "claimed",
-        "type": "bool"
+        internalType: 'uint64',
+        name: 'totalYes',
+        type: 'uint64',
       },
       {
-        "internalType": "bool",
-        "name": "publicYes",
-        "type": "bool"
+        internalType: 'uint64',
+        name: 'totalNo',
+        type: 'uint64',
       },
       {
-        "internalType": "bool",
-        "name": "publicNo",
-        "type": "bool"
-      }
+        internalType: 'bytes',
+        name: 'decryptionProof',
+        type: 'bytes',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'priceBatch',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
     ],
-    "name": "proposeOutcome",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'proposeOutcome',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "renounceOwnership",
-    "outputs": [],
-    "stateMutability": "pure",
-    "type": "function"
+    inputs: [],
+    name: 'renounceOwnership',
+    outputs: [],
+    stateMutability: 'pure',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "resolutionTimeout",
-    "outputs": [
+    inputs: [],
+    name: 'resolutionTimeout',
+    outputs: [
       {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
     ],
-    "stateMutability": "pure",
-    "type": "function"
+    stateMutability: 'pure',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
     ],
-    "name": "resolve",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'resolve',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
     ],
-    "name": "resolveOverdue",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'resolveOverdue',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "sealedHandles",
-    "outputs": [
-      {
-        "internalType": "euint64",
-        "name": "poolYes",
-        "type": "bytes32"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "euint64",
-        "name": "poolNo",
-        "type": "bytes32"
+        internalType: 'bool',
+        name: 'side',
+        type: 'bool',
       },
       {
-        "internalType": "euint32",
-        "name": "qualYes",
-        "type": "bytes32"
+        internalType: 'bool',
+        name: 'amount',
+        type: 'bool',
+      },
+    ],
+    name: 'reveal',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "euint32",
-        "name": "qualNo",
-        "type": "bytes32"
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'revealOf',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'bool',
+            name: 'side',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'amount',
+            type: 'bool',
+          },
+          {
+            internalType: 'bytes32',
+            name: 'yes',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'bytes32',
+            name: 'no',
+            type: 'bytes32',
+          },
+        ],
+        internalType: 'struct ICubraMarkets.Reveal',
+        name: '',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'sealedHandles',
+    outputs: [
+      {
+        internalType: 'euint64',
+        name: 'batchYes',
+        type: 'bytes32',
       },
       {
-        "internalType": "euint128",
-        "name": "multiplier",
-        "type": "bytes32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "newOracle",
-        "type": "address"
-      }
-    ],
-    "name": "setOracle",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint32",
-        "name": "steps",
-        "type": "uint32"
-      }
-    ],
-    "name": "setSettleStepsPerTx",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'euint64',
+        name: 'batchNo',
+        type: 'bytes32',
       },
       {
-        "internalType": "uint32",
-        "name": "maxSteps",
-        "type": "uint32"
-      }
-    ],
-    "name": "settleStep",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "settleStepsPerTx",
-    "outputs": [
+        internalType: 'euint64',
+        name: 'owedYes',
+        type: 'bytes32',
+      },
       {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "settlementTimeout",
-    "outputs": [
+        internalType: 'euint64',
+        name: 'owedNo',
+        type: 'bytes32',
+      },
       {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
+        internalType: 'euint64',
+        name: 'collected',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "pure",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "newOwner",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'newOracle',
+        type: 'address',
+      },
     ],
-    "name": "transferOwnership",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'setOracle',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "vault",
-    "outputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'newOwner',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'transferOwnership',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "withdrawBonds",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  }
+    inputs: [],
+    name: 'vault',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'withdrawBonds',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
 ] as const;
 
 /** Shared vault interface. */
 export const ICubraVaultAbi = [
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "Deposited",
-    "type": "event"
+    name: 'Deposited',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "markets",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'markets',
+        type: 'address',
+      },
     ],
-    "name": "MarketsBound",
-    "type": "event"
+    name: 'MarketsBound',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "Withdrew",
-    "type": "event"
+    name: 'Withdrew',
+    type: 'event',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "balanceOf",
-    "outputs": [
+    name: 'balanceOf',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "markets_",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'markets_',
+        type: 'address',
+      },
     ],
-    "name": "bindMarkets",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'bindMarkets',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "credit",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'credit',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "debit",
-    "outputs": [
+    name: 'debit',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "market",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'market',
+        type: 'address',
+      },
     ],
-    "name": "isMarket",
-    "outputs": [
+    name: 'isMarket',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "markets",
-    "outputs": [
+    inputs: [],
+    name: 'markets',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "operator",
-        "type": "address"
+        internalType: 'address',
+        name: 'operator',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'data',
+        type: 'bytes',
+      },
     ],
-    "name": "onConfidentialTransferReceived",
-    "outputs": [
+    name: 'onConfidentialTransferReceived',
+    outputs: [
       {
-        "internalType": "ebool",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'ebool',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "token",
-    "outputs": [
+    inputs: [],
+    name: 'token',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "externalEuint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "withdraw",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  }
+    name: 'withdraw',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
 ] as const;
 
 /** Phase 2 vault interface (deposit and withdrawal rounds). */
 export const ICubraVaultRoundsAbi = [
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "wallet",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'wallet',
+        type: 'address',
+      },
     ],
-    "name": "DepositRefunded",
-    "type": "event"
+    name: 'DepositRefunded',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
     ],
-    "name": "DepositRoundClaimed",
-    "type": "event"
+    name: 'DepositRoundClaimed',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "slots",
-        "type": "uint256"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
     ],
-    "name": "DepositRoundClosed",
-    "type": "event"
+    name: 'DepositRoundClosed',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "wallet",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'wallet',
+        type: 'address',
+      },
     ],
-    "name": "DepositedToRound",
-    "type": "event"
+    name: 'DepositedToRound',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
-      }
+        indexed: false,
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
     ],
-    "name": "PaidOut",
-    "type": "event"
+    name: 'PaidOut',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
     ],
-    "name": "WithdrawalCancelled",
-    "type": "event"
+    name: 'WithdrawalCancelled',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
-      }
+        indexed: false,
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
     ],
-    "name": "WithdrawalRequested",
-    "type": "event"
+    name: 'WithdrawalRequested',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "round",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'round',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "slots",
-        "type": "uint256"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'slots',
+        type: 'uint256',
+      },
     ],
-    "name": "WithdrawalRoundClosed",
-    "type": "event"
+    name: 'WithdrawalRoundClosed',
+    type: 'event',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "cancelWithdrawal",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'cancelWithdrawal',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "claimDepositRound",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'claimDepositRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256[]",
-        "name": "roundIds",
-        "type": "uint256[]"
-      }
+        internalType: 'uint256[]',
+        name: 'roundIds',
+        type: 'uint256[]',
+      },
     ],
-    "name": "claimDepositRounds",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'claimDepositRounds',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "closeDepositRound",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    inputs: [],
+    name: 'closeDepositRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
     ],
-    "name": "closeWithdrawalRound",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'closeWithdrawalRound',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "currentDepositRound",
-    "outputs": [
+    inputs: [],
+    name: 'currentDepositRound',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "open",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'open',
+        type: 'bool',
       },
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
+      },
     ],
-    "name": "currentWithdrawalRound",
-    "outputs": [
+    name: 'currentWithdrawalRound',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "open",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'open',
+        type: 'bool',
       },
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "depositRound",
-    "outputs": [
+    name: 'depositRound',
+    outputs: [
       {
-        "components": [
+        components: [
           {
-            "internalType": "uint32",
-            "name": "slots",
-            "type": "uint32"
+            internalType: 'uint32',
+            name: 'slots',
+            type: 'uint32',
           },
           {
-            "internalType": "uint64",
-            "name": "openedAt",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "bool",
-            "name": "closed",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'closed',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "closable",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'closable',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "refundable",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'refundable',
+            type: 'bool',
           },
           {
-            "internalType": "uint32",
-            "name": "liveSlots",
-            "type": "uint32"
-          }
+            internalType: 'uint32',
+            name: 'liveSlots',
+            type: 'uint32',
+          },
         ],
-        "internalType": "struct ICubraVaultRounds.DepositRoundInfo",
-        "name": "",
-        "type": "tuple"
-      }
+        internalType: 'struct ICubraVaultRounds.DepositRoundInfo',
+        name: '',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "depositRoundCount",
-    "outputs": [
+    inputs: [],
+    name: 'depositRoundCount',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "index",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
     ],
-    "name": "depositSlotHandles",
-    "outputs": [
+    name: 'depositSlotHandles',
+    outputs: [
       {
-        "internalType": "eaddress",
-        "name": "profile",
-        "type": "bytes32"
+        internalType: 'eaddress',
+        name: 'profile',
+        type: 'bytes32',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "wallet",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'wallet',
+        type: 'address',
+      },
     ],
-    "name": "depositSlotOf",
-    "outputs": [
+    name: 'depositSlotOf',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "hasSlot",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'hasSlot',
+        type: 'bool',
       },
       {
-        "internalType": "bool",
-        "name": "refunded",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'refunded',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
     ],
-    "name": "hasBeenPaidOut",
-    "outputs": [
+    name: 'hasBeenPaidOut',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
     ],
-    "name": "hasClaimedDepositRound",
-    "outputs": [
+    name: 'hasClaimedDepositRound',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "maxRoundSize",
-    "outputs": [
+    inputs: [],
+    name: 'maxRoundSize',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "minRoundSize",
-    "outputs": [
+    inputs: [],
+    name: 'minRoundSize',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
     ],
-    "name": "payOut",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'payOut',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "refundDeposit",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'refundDeposit',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "externalEuint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "externalEaddress",
-        "name": "destination",
-        "type": "bytes32"
+        internalType: 'externalEaddress',
+        name: 'destination',
+        type: 'bytes32',
       },
       {
-        "internalType": "bool",
-        "name": "toUSDC",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'toUSDC',
+        type: 'bool',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "requestWithdrawal",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'requestWithdrawal',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "roundWindow",
-    "outputs": [
+    inputs: [],
+    name: 'roundWindow',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "stuckTimeout",
-    "outputs": [
+    inputs: [],
+    name: 'stuckTimeout',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "destination",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'destination',
+        type: 'address',
+      },
     ],
-    "name": "unwrapRequestOf",
-    "outputs": [
+    name: 'unwrapRequestOf',
+    outputs: [
       {
-        "internalType": "bytes32",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'bytes32',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
+      },
     ],
-    "name": "withdrawalRound",
-    "outputs": [
+    name: 'withdrawalRound',
+    outputs: [
       {
-        "components": [
+        components: [
           {
-            "internalType": "uint32",
-            "name": "slots",
-            "type": "uint32"
+            internalType: 'uint32',
+            name: 'slots',
+            type: 'uint32',
           },
           {
-            "internalType": "uint64",
-            "name": "openedAt",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "bool",
-            "name": "closed",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'closed',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "closable",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'closable',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "toUSDC",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'toUSDC',
+            type: 'bool',
           },
           {
-            "internalType": "bool",
-            "name": "refundable",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'refundable',
+            type: 'bool',
           },
           {
-            "internalType": "uint32",
-            "name": "liveSlots",
-            "type": "uint32"
-          }
+            internalType: 'uint32',
+            name: 'liveSlots',
+            type: 'uint32',
+          },
         ],
-        "internalType": "struct ICubraVaultRounds.WithdrawalRoundInfo",
-        "name": "",
-        "type": "tuple"
-      }
+        internalType: 'struct ICubraVaultRounds.WithdrawalRoundInfo',
+        name: '',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "withdrawalRoundCount",
-    "outputs": [
+    inputs: [],
+    name: 'withdrawalRoundCount',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "index",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
     ],
-    "name": "withdrawalSlotHandles",
-    "outputs": [
+    name: 'withdrawalSlotHandles',
+    outputs: [
       {
-        "internalType": "eaddress",
-        "name": "destination",
-        "type": "bytes32"
+        internalType: 'eaddress',
+        name: 'destination',
+        type: 'bytes32',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "roundId",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'roundId',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "profile",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'profile',
+        type: 'address',
+      },
     ],
-    "name": "withdrawalSlotOf",
-    "outputs": [
+    name: 'withdrawalSlotOf',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "hasSlot",
-        "type": "bool"
+        internalType: 'bool',
+        name: 'hasSlot',
+        type: 'bool',
       },
       {
-        "internalType": "bool",
-        "name": "cancelled",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: 'cancelled',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
-  }
+    stateMutability: 'view',
+    type: 'function',
+  },
 ] as const;
 
 /** Shared markets interface. */
 export const ICubraMarketsAbi = [
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "Bet",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: false,
+        internalType: 'uint256',
+        name: 'batch',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
+        indexed: false,
+        internalType: 'bytes32',
+        name: 'totalYes',
+        type: 'bytes32',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "isYes",
-        "type": "bool"
-      }
+        indexed: false,
+        internalType: 'bytes32',
+        name: 'totalNo',
+        type: 'bytes32',
+      },
     ],
-    "name": "BetWithSide",
-    "type": "event"
+    name: 'BatchClosed',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "BondCredited",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "BondWithdrawn",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "challenger",
-        "type": "address"
-      }
-    ],
-    "name": "Challenged",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: false,
+        internalType: 'uint256',
+        name: 'batch',
+        type: 'uint256',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "Claimed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "ClosedEarly",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: false,
+        internalType: 'uint64',
+        name: 'totalYes',
+        type: 'uint64',
       },
       {
-        "indexed": false,
-        "internalType": "enum ICubraMarkets.MarketKind",
-        "name": "kind",
-        "type": "uint8"
+        indexed: false,
+        internalType: 'uint64',
+        name: 'totalNo',
+        type: 'uint64',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "creator",
-        "type": "address"
-      }
-    ],
-    "name": "MarketCreated",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "MarketVoided",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "oracle",
-        "type": "address"
-      }
-    ],
-    "name": "OracleChanged",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: false,
+        internalType: 'uint16',
+        name: 'fillPrice',
+        type: 'uint16',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        indexed: false,
+        internalType: 'uint16',
+        name: 'newPrice',
+        type: 'uint16',
+      },
     ],
-    "name": "OutcomeProposed",
-    "type": "event"
+    name: 'BatchPriced',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'batch',
+        type: 'uint256',
+      },
     ],
-    "name": "Resolved",
-    "type": "event"
+    name: 'BatchRefunded',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "uint32",
-        "name": "done",
-        "type": "uint32"
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'Bet',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "indexed": false,
-        "internalType": "uint32",
-        "name": "total",
-        "type": "uint32"
-      }
-    ],
-    "name": "SettleProgress",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": false,
-        "internalType": "uint32",
-        "name": "steps",
-        "type": "uint32"
-      }
-    ],
-    "name": "SettleStepsPerTxChanged",
-    "type": "event"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
       },
       {
-        "internalType": "externalEbool",
-        "name": "isYes",
-        "type": "bytes32"
+        indexed: false,
+        internalType: 'bool',
+        name: 'isYes',
+        type: 'bool',
+      },
+    ],
+    name: 'BetWithSide',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'BondCredited',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'BondWithdrawn',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "amount",
-        "type": "bytes32"
+        indexed: true,
+        internalType: 'address',
+        name: 'challenger',
+        type: 'address',
+      },
+    ],
+    name: 'Challenged',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "betHidden",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'Claimed',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'ClosedEarly',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "bool",
-        "name": "isYes",
-        "type": "bool"
+        indexed: false,
+        internalType: 'uint256',
+        name: 'amount',
+        type: 'uint256',
+      },
+    ],
+    name: 'LiquidityAdded',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "amount",
-        "type": "bytes32"
+        indexed: false,
+        internalType: 'enum ICubraMarkets.MarketKind',
+        name: 'kind',
+        type: 'uint8',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'creator',
+        type: 'address',
+      },
     ],
-    "name": "betPublic",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'MarketCreated',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "name": "bettorCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'MarketVoided',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'address',
+        name: 'oracle',
+        type: 'address',
+      },
+    ],
+    name: 'OracleChanged',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "offset",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'OrderCancelled',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "limit",
-        "type": "uint256"
-      }
+        indexed: false,
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
     ],
-    "name": "bettorsOf",
-    "outputs": [
-      {
-        "internalType": "address[]",
-        "name": "",
-        "type": "address[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'OutcomeProposed',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "bondCreditOf",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "bondToken",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "challenge",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "challengeBond",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "challengeWindow",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "claim",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        indexed: false,
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
     ],
-    "name": "claimFor",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'Resolved',
+    type: 'event',
   },
   {
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "closeNow",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "string",
-        "name": "question",
-        "type": "string"
+        indexed: true,
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "string",
-        "name": "category",
-        "type": "string"
+        indexed: true,
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
       },
       {
-        "internalType": "uint64",
-        "name": "closeTime",
-        "type": "uint64"
+        indexed: false,
+        internalType: 'bool',
+        name: 'side',
+        type: 'bool',
       },
       {
-        "internalType": "string",
-        "name": "criteria",
-        "type": "string"
-      }
+        indexed: false,
+        internalType: 'bool',
+        name: 'amount',
+        type: 'bool',
+      },
     ],
-    "name": "createCommunity",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'Revealed',
+    type: 'event',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "string",
-        "name": "question",
-        "type": "string"
+        internalType: 'uint256',
+        name: 'amount',
+        type: 'uint256',
+      },
+    ],
+    name: 'addLiquidity',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "string",
-        "name": "category",
-        "type": "string"
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
+    ],
+    name: 'batchMembers',
+    outputs: [
+      {
+        internalType: 'address[]',
+        name: '',
+        type: 'address[]',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'batchWindow',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "uint64",
-        "name": "closeTime",
-        "type": "uint64"
+        internalType: 'externalEbool',
+        name: 'isYes',
+        type: 'bytes32',
       },
       {
-        "internalType": "string",
-        "name": "sourceRef",
-        "type": "string"
-      }
-    ],
-    "name": "createImported",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "creatorBond",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "creatorDeadline",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "deadlines",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "proposeBy",
-        "type": "uint64"
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "uint64",
-        "name": "challengeUntil",
-        "type": "uint64"
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
+    ],
+    name: 'betHidden',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "uint64",
-        "name": "voidableAfter",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'bool',
+        name: 'isYes',
+        type: 'bool',
       },
       {
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        internalType: 'externalEuint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "decideChallenge",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'betPublic',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "feeBps",
-    "outputs": [
+    inputs: [
       {
-        "internalType": "uint16",
-        "name": "",
-        "type": "uint16"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'bettorCount',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'offset',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'limit',
+        type: 'uint256',
+      },
     ],
-    "name": "finalize",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'bettorsOf',
+    outputs: [
+      {
+        internalType: 'address[]',
+        name: '',
+        type: 'address[]',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "getMarket",
-    "outputs": [
+    name: 'bondCreditOf',
+    outputs: [
       {
-        "components": [
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'bondToken',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'cancelOrder',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'challenge',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'challengeBond',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'challengeWindow',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'claim',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'claimFor',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'closeBatch',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'closeNow',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'string',
+        name: 'question',
+        type: 'string',
+      },
+      {
+        internalType: 'string',
+        name: 'category',
+        type: 'string',
+      },
+      {
+        internalType: 'uint64',
+        name: 'closeTime',
+        type: 'uint64',
+      },
+      {
+        internalType: 'string',
+        name: 'criteria',
+        type: 'string',
+      },
+    ],
+    name: 'createCommunity',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'string',
+        name: 'question',
+        type: 'string',
+      },
+      {
+        internalType: 'string',
+        name: 'category',
+        type: 'string',
+      },
+      {
+        internalType: 'uint64',
+        name: 'closeTime',
+        type: 'uint64',
+      },
+      {
+        internalType: 'string',
+        name: 'sourceRef',
+        type: 'string',
+      },
+      {
+        internalType: 'uint16',
+        name: 'openPrice',
+        type: 'uint16',
+      },
+    ],
+    name: 'createImported',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'creatorBond',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'creatorDeadline',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'deadlines',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: 'proposeBy',
+        type: 'uint64',
+      },
+      {
+        internalType: 'uint64',
+        name: 'challengeUntil',
+        type: 'uint64',
+      },
+      {
+        internalType: 'uint64',
+        name: 'voidableAfter',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
+    ],
+    name: 'decideChallenge',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'finalize',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'freeLiquidity',
+    outputs: [
+      {
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'uint256',
+        name: 'index',
+        type: 'uint256',
+      },
+    ],
+    name: 'getBatch',
+    outputs: [
+      {
+        components: [
           {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
+            internalType: 'uint64',
+            name: 'openedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "enum ICubraMarkets.MarketKind",
-            "name": "kind",
-            "type": "uint8"
+            internalType: 'uint64',
+            name: 'closedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "enum ICubraMarkets.MarketState",
-            "name": "state",
-            "type": "uint8"
+            internalType: 'uint32',
+            name: 'bettors',
+            type: 'uint32',
           },
           {
-            "internalType": "string",
-            "name": "question",
-            "type": "string"
+            internalType: 'enum ICubraMarkets.BatchState',
+            name: 'state',
+            type: 'uint8',
           },
           {
-            "internalType": "string",
-            "name": "category",
-            "type": "string"
+            internalType: 'uint16',
+            name: 'openPrice',
+            type: 'uint16',
           },
           {
-            "internalType": "string",
-            "name": "resolution",
-            "type": "string"
+            internalType: 'uint16',
+            name: 'fillPrice',
+            type: 'uint16',
           },
           {
-            "internalType": "address",
-            "name": "creator",
-            "type": "address"
+            internalType: 'uint16',
+            name: 'newPrice',
+            type: 'uint16',
           },
           {
-            "internalType": "uint64",
-            "name": "createdAt",
-            "type": "uint64"
+            internalType: 'bytes32',
+            name: 'totalYes',
+            type: 'bytes32',
           },
           {
-            "internalType": "uint64",
-            "name": "closeTime",
-            "type": "uint64"
+            internalType: 'bytes32',
+            name: 'totalNo',
+            type: 'bytes32',
           },
-          {
-            "internalType": "uint64",
-            "name": "proposedAt",
-            "type": "uint64"
-          },
-          {
-            "internalType": "bool",
-            "name": "outcome",
-            "type": "bool"
-          },
-          {
-            "internalType": "uint32",
-            "name": "settleDone",
-            "type": "uint32"
-          },
-          {
-            "internalType": "uint32",
-            "name": "settleTotal",
-            "type": "uint32"
-          }
         ],
-        "internalType": "struct ICubraMarkets.MarketView",
-        "name": "",
-        "type": "tuple"
-      }
+        internalType: 'struct ICubraMarkets.BatchView',
+        name: '',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "offset",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
-      {
-        "internalType": "uint256",
-        "name": "limit",
-        "type": "uint256"
-      }
     ],
-    "name": "getMarkets",
-    "outputs": [
+    name: 'getMarket',
+    outputs: [
       {
-        "components": [
+        components: [
           {
-            "internalType": "uint256",
-            "name": "id",
-            "type": "uint256"
+            internalType: 'uint256',
+            name: 'id',
+            type: 'uint256',
           },
           {
-            "internalType": "enum ICubraMarkets.MarketKind",
-            "name": "kind",
-            "type": "uint8"
+            internalType: 'enum ICubraMarkets.MarketKind',
+            name: 'kind',
+            type: 'uint8',
           },
           {
-            "internalType": "enum ICubraMarkets.MarketState",
-            "name": "state",
-            "type": "uint8"
+            internalType: 'enum ICubraMarkets.MarketState',
+            name: 'state',
+            type: 'uint8',
           },
           {
-            "internalType": "string",
-            "name": "question",
-            "type": "string"
+            internalType: 'string',
+            name: 'question',
+            type: 'string',
           },
           {
-            "internalType": "string",
-            "name": "category",
-            "type": "string"
+            internalType: 'string',
+            name: 'category',
+            type: 'string',
           },
           {
-            "internalType": "string",
-            "name": "resolution",
-            "type": "string"
+            internalType: 'string',
+            name: 'resolution',
+            type: 'string',
           },
           {
-            "internalType": "address",
-            "name": "creator",
-            "type": "address"
+            internalType: 'address',
+            name: 'creator',
+            type: 'address',
           },
           {
-            "internalType": "uint64",
-            "name": "createdAt",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'createdAt',
+            type: 'uint64',
           },
           {
-            "internalType": "uint64",
-            "name": "closeTime",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'closeTime',
+            type: 'uint64',
           },
           {
-            "internalType": "uint64",
-            "name": "proposedAt",
-            "type": "uint64"
+            internalType: 'uint64',
+            name: 'proposedAt',
+            type: 'uint64',
           },
           {
-            "internalType": "bool",
-            "name": "outcome",
-            "type": "bool"
+            internalType: 'bool',
+            name: 'outcome',
+            type: 'bool',
           },
           {
-            "internalType": "uint32",
-            "name": "settleDone",
-            "type": "uint32"
+            internalType: 'uint16',
+            name: 'price',
+            type: 'uint16',
           },
           {
-            "internalType": "uint32",
-            "name": "settleTotal",
-            "type": "uint32"
-          }
+            internalType: 'uint32',
+            name: 'batches',
+            type: 'uint32',
+          },
+          {
+            internalType: 'bool',
+            name: 'pricing',
+            type: 'bool',
+          },
         ],
-        "internalType": "struct ICubraMarkets.MarketView[]",
-        "name": "",
-        "type": "tuple[]"
-      }
+        internalType: 'struct ICubraMarkets.MarketView',
+        name: '',
+        type: 'tuple',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "marketCount",
-    "outputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "marketsOf",
-    "outputs": [
-      {
-        "internalType": "uint256[]",
-        "name": "",
-        "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "minBettors",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "minStake",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "minimumMetHandle",
-    "outputs": [
-      {
-        "internalType": "ebool",
-        "name": "",
-        "type": "bytes32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "oracle",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'offset',
+        type: 'uint256',
       },
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'uint256',
+        name: 'limit',
+        type: 'uint256',
+      },
     ],
-    "name": "payoutOf",
-    "outputs": [
+    name: 'getMarkets',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        components: [
+          {
+            internalType: 'uint256',
+            name: 'id',
+            type: 'uint256',
+          },
+          {
+            internalType: 'enum ICubraMarkets.MarketKind',
+            name: 'kind',
+            type: 'uint8',
+          },
+          {
+            internalType: 'enum ICubraMarkets.MarketState',
+            name: 'state',
+            type: 'uint8',
+          },
+          {
+            internalType: 'string',
+            name: 'question',
+            type: 'string',
+          },
+          {
+            internalType: 'string',
+            name: 'category',
+            type: 'string',
+          },
+          {
+            internalType: 'string',
+            name: 'resolution',
+            type: 'string',
+          },
+          {
+            internalType: 'address',
+            name: 'creator',
+            type: 'address',
+          },
+          {
+            internalType: 'uint64',
+            name: 'createdAt',
+            type: 'uint64',
+          },
+          {
+            internalType: 'uint64',
+            name: 'closeTime',
+            type: 'uint64',
+          },
+          {
+            internalType: 'uint64',
+            name: 'proposedAt',
+            type: 'uint64',
+          },
+          {
+            internalType: 'bool',
+            name: 'outcome',
+            type: 'bool',
+          },
+          {
+            internalType: 'uint16',
+            name: 'price',
+            type: 'uint16',
+          },
+          {
+            internalType: 'uint32',
+            name: 'batches',
+            type: 'uint32',
+          },
+          {
+            internalType: 'bool',
+            name: 'pricing',
+            type: 'bool',
+          },
+        ],
+        internalType: 'struct ICubraMarkets.MarketView[]',
+        name: '',
+        type: 'tuple[]',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [],
+    name: 'marketCount',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
       },
-      {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
     ],
-    "name": "positionOf",
-    "outputs": [
-      {
-        "internalType": "euint64",
-        "name": "stakeYes",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "euint64",
-        "name": "stakeNo",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bool",
-        "name": "claimed",
-        "type": "bool"
-      },
-      {
-        "internalType": "bool",
-        "name": "publicYes",
-        "type": "bool"
-      },
-      {
-        "internalType": "bool",
-        "name": "publicNo",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [],
+    name: 'marketDepth',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'marketLiquidity',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'marketsOf',
+    outputs: [
+      {
+        internalType: 'uint256[]',
+        name: '',
+        type: 'uint256[]',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'oracle',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "proposeOutcome",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'payoutOf',
+    outputs: [
+      {
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "resolutionTimeout",
-    "outputs": [
+    inputs: [
       {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "resolve",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'positionOf',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'uint32',
+            name: 'pendingBatch',
+            type: 'uint32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'pendingYes',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'pendingNo',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'sharesYes',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'sharesNo',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'stakeYes',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'stakeNo',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'euint64',
+            name: 'refund',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'bool',
+            name: 'claimed',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'publicYes',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'publicNo',
+            type: 'bool',
+          },
+        ],
+        internalType: 'struct ICubraMarkets.PositionView',
+        name: '',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "bool",
-        "name": "outcome",
-        "type": "bool"
-      }
-    ],
-    "name": "resolveOverdue",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "sealedHandles",
-    "outputs": [
-      {
-        "internalType": "euint64",
-        "name": "poolYes",
-        "type": "bytes32"
+        internalType: 'uint64',
+        name: 'totalYes',
+        type: 'uint64',
       },
       {
-        "internalType": "euint64",
-        "name": "poolNo",
-        "type": "bytes32"
+        internalType: 'uint64',
+        name: 'totalNo',
+        type: 'uint64',
       },
       {
-        "internalType": "euint32",
-        "name": "qualYes",
-        "type": "bytes32"
+        internalType: 'bytes',
+        name: 'decryptionProof',
+        type: 'bytes',
+      },
+    ],
+    name: 'priceBatch',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "euint32",
-        "name": "qualNo",
-        "type": "bytes32"
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
+    ],
+    name: 'proposeOutcome',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'resolutionTimeout',
+    outputs: [
+      {
+        internalType: 'uint64',
+        name: '',
+        type: 'uint64',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "euint128",
-        "name": "multiplier",
-        "type": "bytes32"
-      }
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'resolve',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "newOracle",
-        "type": "address"
-      }
-    ],
-    "name": "setOracle",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint32",
-        "name": "steps",
-        "type": "uint32"
-      }
-    ],
-    "name": "setSettleStepsPerTx",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
       },
       {
-        "internalType": "uint32",
-        "name": "maxSteps",
-        "type": "uint32"
-      }
+        internalType: 'bool',
+        name: 'outcome',
+        type: 'bool',
+      },
     ],
-    "name": "settleStep",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'resolveOverdue',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "settleStepsPerTx",
-    "outputs": [
+    inputs: [
       {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "settlementTimeout",
-    "outputs": [
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
       {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "vault",
-    "outputs": [
+        internalType: 'bool',
+        name: 'side',
+        type: 'bool',
+      },
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'bool',
+        name: 'amount',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    name: 'reveal',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "withdrawBonds",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  }
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+      {
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
+    ],
+    name: 'revealOf',
+    outputs: [
+      {
+        components: [
+          {
+            internalType: 'bool',
+            name: 'side',
+            type: 'bool',
+          },
+          {
+            internalType: 'bool',
+            name: 'amount',
+            type: 'bool',
+          },
+          {
+            internalType: 'bytes32',
+            name: 'yes',
+            type: 'bytes32',
+          },
+          {
+            internalType: 'bytes32',
+            name: 'no',
+            type: 'bytes32',
+          },
+        ],
+        internalType: 'struct ICubraMarkets.Reveal',
+        name: '',
+        type: 'tuple',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'uint256',
+        name: 'id',
+        type: 'uint256',
+      },
+    ],
+    name: 'sealedHandles',
+    outputs: [
+      {
+        internalType: 'euint64',
+        name: 'batchYes',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'euint64',
+        name: 'batchNo',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'euint64',
+        name: 'owedYes',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'euint64',
+        name: 'owedNo',
+        type: 'bytes32',
+      },
+      {
+        internalType: 'euint64',
+        name: 'collected',
+        type: 'bytes32',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      {
+        internalType: 'address',
+        name: 'newOracle',
+        type: 'address',
+      },
+    ],
+    name: 'setOracle',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'vault',
+    outputs: [
+      {
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'withdrawBonds',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
 ] as const;
 
 /** ERC-20 (6 decimals, open mint); also fits the testnet USDCMock. */
 export const USDCMockAbi = [
   {
-    "inputs": [],
-    "stateMutability": "nonpayable",
-    "type": "constructor"
+    inputs: [],
+    stateMutability: 'nonpayable',
+    type: 'constructor',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "spender",
-        "type": "address"
+        internalType: 'address',
+        name: 'spender',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "allowance",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'allowance',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "needed",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'needed',
+        type: 'uint256',
+      },
     ],
-    "name": "ERC20InsufficientAllowance",
-    "type": "error"
+    name: 'ERC20InsufficientAllowance',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "sender",
-        "type": "address"
+        internalType: 'address',
+        name: 'sender',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "balance",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'balance',
+        type: 'uint256',
       },
       {
-        "internalType": "uint256",
-        "name": "needed",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'needed',
+        type: 'uint256',
+      },
     ],
-    "name": "ERC20InsufficientBalance",
-    "type": "error"
+    name: 'ERC20InsufficientBalance',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "approver",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'approver',
+        type: 'address',
+      },
     ],
-    "name": "ERC20InvalidApprover",
-    "type": "error"
+    name: 'ERC20InvalidApprover',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "receiver",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'receiver',
+        type: 'address',
+      },
     ],
-    "name": "ERC20InvalidReceiver",
-    "type": "error"
+    name: 'ERC20InvalidReceiver',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "sender",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'sender',
+        type: 'address',
+      },
     ],
-    "name": "ERC20InvalidSender",
-    "type": "error"
+    name: 'ERC20InvalidSender',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "spender",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'spender',
+        type: 'address',
+      },
     ],
-    "name": "ERC20InvalidSpender",
-    "type": "error"
+    name: 'ERC20InvalidSpender',
+    type: 'error',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'owner',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "spender",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'spender',
+        type: 'address',
       },
       {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "value",
-        "type": "uint256"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'value',
+        type: 'uint256',
+      },
     ],
-    "name": "Approval",
-    "type": "event"
+    name: 'Approval',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "value",
-        "type": "uint256"
-      }
+        indexed: false,
+        internalType: 'uint256',
+        name: 'value',
+        type: 'uint256',
+      },
     ],
-    "name": "Transfer",
-    "type": "event"
+    name: 'Transfer',
+    type: 'event',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "owner",
-        "type": "address"
+        internalType: 'address',
+        name: 'owner',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "spender",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'spender',
+        type: 'address',
+      },
     ],
-    "name": "allowance",
-    "outputs": [
+    name: 'allowance',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "spender",
-        "type": "address"
+        internalType: 'address',
+        name: 'spender',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "value",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'value',
+        type: 'uint256',
+      },
     ],
-    "name": "approve",
-    "outputs": [
+    name: 'approve',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "balanceOf",
-    "outputs": [
+    name: 'balanceOf',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "decimals",
-    "outputs": [
+    inputs: [],
+    name: 'decimals',
+    outputs: [
       {
-        "internalType": "uint8",
-        "name": "",
-        "type": "uint8"
-      }
+        internalType: 'uint8',
+        name: '',
+        type: 'uint8',
+      },
     ],
-    "stateMutability": "pure",
-    "type": "function"
+    stateMutability: 'pure',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'amount',
+        type: 'uint256',
+      },
     ],
-    "name": "mint",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'mint',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "name",
-    "outputs": [
+    inputs: [],
+    name: 'name',
+    outputs: [
       {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
+        internalType: 'string',
+        name: '',
+        type: 'string',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "symbol",
-    "outputs": [
+    inputs: [],
+    name: 'symbol',
+    outputs: [
       {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
+        internalType: 'string',
+        name: '',
+        type: 'string',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "totalSupply",
-    "outputs": [
+    inputs: [],
+    name: 'totalSupply',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "value",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'value',
+        type: 'uint256',
+      },
     ],
-    "name": "transfer",
-    "outputs": [
+    name: 'transfer',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "value",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'value',
+        type: 'uint256',
+      },
     ],
-    "name": "transferFrom",
-    "outputs": [
+    name: 'transferFrom',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  }
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
 ] as const;
 
 /** OpenZeppelin ERC7984ERC20Wrapper; also fits the testnet cUSDCMock (same OpenZeppelin family). */
 export const CUSDCMockAbi = [
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "contract IERC20",
-        "name": "underlying_",
-        "type": "address"
-      }
+        internalType: 'contract IERC20',
+        name: 'underlying_',
+        type: 'address',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "constructor"
+    stateMutability: 'nonpayable',
+    type: 'constructor',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "receiver",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'receiver',
+        type: 'address',
+      },
     ],
-    "name": "ERC7984InvalidReceiver",
-    "type": "error"
+    name: 'ERC7984InvalidReceiver',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "sender",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'sender',
+        type: 'address',
+      },
     ],
-    "name": "ERC7984InvalidSender",
-    "type": "error"
+    name: 'ERC7984InvalidSender',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "ERC7984TotalSupplyOverflow",
-    "type": "error"
+    inputs: [],
+    name: 'ERC7984TotalSupplyOverflow',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "caller",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'caller',
+        type: 'address',
+      },
     ],
-    "name": "ERC7984UnauthorizedCaller",
-    "type": "error"
+    name: 'ERC7984UnauthorizedCaller',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "holder",
-        "type": "address"
+        internalType: 'address',
+        name: 'holder',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "spender",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'spender',
+        type: 'address',
+      },
     ],
-    "name": "ERC7984UnauthorizedSpender",
-    "type": "error"
+    name: 'ERC7984UnauthorizedSpender',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "address",
-        "name": "user",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'user',
+        type: 'address',
+      },
     ],
-    "name": "ERC7984UnauthorizedUseOfEncryptedAmount",
-    "type": "error"
+    name: 'ERC7984UnauthorizedUseOfEncryptedAmount',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "ebool",
-        "name": "retval",
-        "type": "bytes32"
+        internalType: 'ebool',
+        name: 'retval',
+        type: 'bytes32',
       },
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
+      },
     ],
-    "name": "ERC7984UtilsUnauthorizedUseOfEncryptedAmount",
-    "type": "error"
+    name: 'ERC7984UtilsUnauthorizedUseOfEncryptedAmount',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "InvalidKMSSignatures",
-    "type": "error"
+    inputs: [],
+    name: 'InvalidKMSSignatures',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bytes32",
-        "name": "unwrapRequestId",
-        "type": "bytes32"
-      }
+        internalType: 'bytes32',
+        name: 'unwrapRequestId',
+        type: 'bytes32',
+      },
     ],
-    "name": "InvalidUnwrapRequest",
-    "type": "error"
+    name: 'InvalidUnwrapRequest',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "uint8",
-        "name": "bits",
-        "type": "uint8"
+        internalType: 'uint8',
+        name: 'bits',
+        type: 'uint8',
       },
       {
-        "internalType": "uint256",
-        "name": "value",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'value',
+        type: 'uint256',
+      },
     ],
-    "name": "SafeCastOverflowedUintDowncast",
-    "type": "error"
+    name: 'SafeCastOverflowedUintDowncast',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "token",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'token',
+        type: 'address',
+      },
     ],
-    "name": "SafeERC20FailedOperation",
-    "type": "error"
+    name: 'SafeERC20FailedOperation',
+    type: 'error',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bytes32",
-        "name": "handle",
-        "type": "bytes32"
+        internalType: 'bytes32',
+        name: 'handle',
+        type: 'bytes32',
       },
       {
-        "internalType": "address",
-        "name": "sender",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'sender',
+        type: 'address',
+      },
     ],
-    "name": "SenderNotAllowedToUseHandle",
-    "type": "error"
+    name: 'SenderNotAllowedToUseHandle',
+    type: 'error',
   },
   {
-    "inputs": [],
-    "name": "ZamaProtocolUnsupported",
-    "type": "error"
+    inputs: [],
+    name: 'ZamaProtocolUnsupported',
+    type: 'error',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "euint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        indexed: true,
+        internalType: 'euint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "requester",
-        "type": "address"
-      }
+        indexed: true,
+        internalType: 'address',
+        name: 'requester',
+        type: 'address',
+      },
     ],
-    "name": "AmountDiscloseRequested",
-    "type": "event"
+    name: 'AmountDiscloseRequested',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "euint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        indexed: true,
+        internalType: 'euint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "indexed": false,
-        "internalType": "uint64",
-        "name": "amount",
-        "type": "uint64"
-      }
+        indexed: false,
+        internalType: 'uint64',
+        name: 'amount',
+        type: 'uint64',
+      },
     ],
-    "name": "AmountDisclosed",
-    "type": "event"
+    name: 'AmountDisclosed',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        indexed: true,
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "ConfidentialTransfer",
-    "type": "event"
+    name: 'ConfidentialTransfer',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "holder",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'holder',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "operator",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'operator',
+        type: 'address',
       },
       {
-        "indexed": false,
-        "internalType": "uint48",
-        "name": "until",
-        "type": "uint48"
-      }
+        indexed: false,
+        internalType: 'uint48',
+        name: 'until',
+        type: 'uint48',
+      },
     ],
-    "name": "OperatorSet",
-    "type": "event"
+    name: 'OperatorSet',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": false,
-        "internalType": "bytes32[]",
-        "name": "handlesList",
-        "type": "bytes32[]"
+        indexed: false,
+        internalType: 'bytes32[]',
+        name: 'handlesList',
+        type: 'bytes32[]',
       },
       {
-        "indexed": false,
-        "internalType": "bytes",
-        "name": "abiEncodedCleartexts",
-        "type": "bytes"
-      }
+        indexed: false,
+        internalType: 'bytes',
+        name: 'abiEncodedCleartexts',
+        type: 'bytes',
+      },
     ],
-    "name": "PublicDecryptionVerified",
-    "type": "event"
+    name: 'PublicDecryptionVerified',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "receiver",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'receiver',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "unwrapRequestId",
-        "type": "bytes32"
+        indexed: true,
+        internalType: 'bytes32',
+        name: 'unwrapRequestId',
+        type: 'bytes32',
       },
       {
-        "indexed": false,
-        "internalType": "euint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        indexed: false,
+        internalType: 'euint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "indexed": false,
-        "internalType": "uint64",
-        "name": "cleartextAmount",
-        "type": "uint64"
-      }
+        indexed: false,
+        internalType: 'uint64',
+        name: 'cleartextAmount',
+        type: 'uint64',
+      },
     ],
-    "name": "UnwrapFinalized",
-    "type": "event"
+    name: 'UnwrapFinalized',
+    type: 'event',
   },
   {
-    "anonymous": false,
-    "inputs": [
+    anonymous: false,
+    inputs: [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "receiver",
-        "type": "address"
+        indexed: true,
+        internalType: 'address',
+        name: 'receiver',
+        type: 'address',
       },
       {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "unwrapRequestId",
-        "type": "bytes32"
+        indexed: true,
+        internalType: 'bytes32',
+        name: 'unwrapRequestId',
+        type: 'bytes32',
       },
       {
-        "indexed": false,
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        indexed: false,
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "UnwrapRequested",
-    "type": "event"
+    name: 'UnwrapRequested',
+    type: 'event',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'account',
+        type: 'address',
+      },
     ],
-    "name": "confidentialBalanceOf",
-    "outputs": [
+    name: 'confidentialBalanceOf',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "confidentialProtocolId",
-    "outputs": [
+    inputs: [],
+    name: 'confidentialProtocolId',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "confidentialTotalSupply",
-    "outputs": [
+    inputs: [],
+    name: 'confidentialTotalSupply',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "confidentialTransfer",
-    "outputs": [
+    name: 'confidentialTransfer',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "confidentialTransfer",
-    "outputs": [
+    name: 'confidentialTransfer',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'data',
+        type: 'bytes',
+      },
     ],
-    "name": "confidentialTransferAndCall",
-    "outputs": [
+    name: 'confidentialTransferAndCall',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
       },
       {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'data',
+        type: 'bytes',
+      },
     ],
-    "name": "confidentialTransferAndCall",
-    "outputs": [
+    name: 'confidentialTransferAndCall',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "confidentialTransferFrom",
-    "outputs": [
+    name: 'confidentialTransferFrom',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "confidentialTransferFrom",
-    "outputs": [
+    name: 'confidentialTransferFrom',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
       },
       {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'data',
+        type: 'bytes',
+      },
     ],
-    "name": "confidentialTransferFromAndCall",
-    "outputs": [
+    name: 'confidentialTransferFromAndCall',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'data',
+        type: 'bytes',
+      },
     ],
-    "name": "confidentialTransferFromAndCall",
-    "outputs": [
+    name: 'confidentialTransferFromAndCall',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "contractURI",
-    "outputs": [
+    inputs: [],
+    name: 'contractURI',
+    outputs: [
       {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
+        internalType: 'string',
+        name: '',
+        type: 'string',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "decimals",
-    "outputs": [
+    inputs: [],
+    name: 'decimals',
+    outputs: [
       {
-        "internalType": "uint8",
-        "name": "",
-        "type": "uint8"
-      }
+        internalType: 'uint8',
+        name: '',
+        type: 'uint8',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "euint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        internalType: 'euint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "internalType": "uint64",
-        "name": "cleartextAmount",
-        "type": "uint64"
+        internalType: 'uint64',
+        name: 'cleartextAmount',
+        type: 'uint64',
       },
       {
-        "internalType": "bytes",
-        "name": "decryptionProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'decryptionProof',
+        type: 'bytes',
+      },
     ],
-    "name": "discloseEncryptedAmount",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'discloseEncryptedAmount',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bytes32",
-        "name": "unwrapRequestId",
-        "type": "bytes32"
+        internalType: 'bytes32',
+        name: 'unwrapRequestId',
+        type: 'bytes32',
       },
       {
-        "internalType": "uint64",
-        "name": "unwrapAmountCleartext",
-        "type": "uint64"
+        internalType: 'uint64',
+        name: 'unwrapAmountCleartext',
+        type: 'uint64',
       },
       {
-        "internalType": "bytes",
-        "name": "decryptionProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'decryptionProof',
+        type: 'bytes',
+      },
     ],
-    "name": "finalizeUnwrap",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'finalizeUnwrap',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "inferredTotalSupply",
-    "outputs": [
+    inputs: [],
+    name: 'inferredTotalSupply',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "holder",
-        "type": "address"
+        internalType: 'address',
+        name: 'holder',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "spender",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: 'spender',
+        type: 'address',
+      },
     ],
-    "name": "isOperator",
-    "outputs": [
+    name: 'isOperator',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "maxTotalSupply",
-    "outputs": [
+    inputs: [],
+    name: 'maxTotalSupply',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "name",
-    "outputs": [
+    inputs: [],
+    name: 'name',
+    outputs: [
       {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
+        internalType: 'string',
+        name: '',
+        type: 'string',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
+        internalType: 'address',
+        name: '',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
+        internalType: 'uint256',
+        name: 'amount',
+        type: 'uint256',
       },
       {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'data',
+        type: 'bytes',
+      },
     ],
-    "name": "onTransferReceived",
-    "outputs": [
+    name: 'onTransferReceived',
+    outputs: [
       {
-        "internalType": "bytes4",
-        "name": "",
-        "type": "bytes4"
-      }
+        internalType: 'bytes4',
+        name: '',
+        type: 'bytes4',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "rate",
-    "outputs": [
+    inputs: [],
+    name: 'rate',
+    outputs: [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: '',
+        type: 'uint256',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "euint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
+      },
     ],
-    "name": "requestDiscloseEncryptedAmount",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'requestDiscloseEncryptedAmount',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "operator",
-        "type": "address"
+        internalType: 'address',
+        name: 'operator',
+        type: 'address',
       },
       {
-        "internalType": "uint48",
-        "name": "until",
-        "type": "uint48"
-      }
+        internalType: 'uint48',
+        name: 'until',
+        type: 'uint48',
+      },
     ],
-    "name": "setOperator",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    name: 'setOperator',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bytes4",
-        "name": "interfaceId",
-        "type": "bytes4"
-      }
+        internalType: 'bytes4',
+        name: 'interfaceId',
+        type: 'bytes4',
+      },
     ],
-    "name": "supportsInterface",
-    "outputs": [
+    name: 'supportsInterface',
+    outputs: [
       {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
+        internalType: 'bool',
+        name: '',
+        type: 'bool',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "symbol",
-    "outputs": [
+    inputs: [],
+    name: 'symbol',
+    outputs: [
       {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      }
+        internalType: 'string',
+        name: '',
+        type: 'string',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [],
-    "name": "underlying",
-    "outputs": [
+    inputs: [],
+    name: 'underlying',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "externalEuint64",
-        "name": "encryptedAmount",
-        "type": "bytes32"
+        internalType: 'externalEuint64',
+        name: 'encryptedAmount',
+        type: 'bytes32',
       },
       {
-        "internalType": "bytes",
-        "name": "inputProof",
-        "type": "bytes"
-      }
+        internalType: 'bytes',
+        name: 'inputProof',
+        type: 'bytes',
+      },
     ],
-    "name": "unwrap",
-    "outputs": [
+    name: 'unwrap',
+    outputs: [
       {
-        "internalType": "bytes32",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'bytes32',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
+        internalType: 'address',
+        name: 'from',
+        type: 'address',
       },
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "euint64",
-        "name": "amount",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: 'amount',
+        type: 'bytes32',
+      },
     ],
-    "name": "unwrap",
-    "outputs": [
+    name: 'unwrap',
+    outputs: [
       {
-        "internalType": "bytes32",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'bytes32',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
+    stateMutability: 'nonpayable',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bytes32",
-        "name": "unwrapRequestId",
-        "type": "bytes32"
-      }
+        internalType: 'bytes32',
+        name: 'unwrapRequestId',
+        type: 'bytes32',
+      },
     ],
-    "name": "unwrapAmount",
-    "outputs": [
+    name: 'unwrapAmount',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "bytes32",
-        "name": "unwrapRequestId",
-        "type": "bytes32"
-      }
+        internalType: 'bytes32',
+        name: 'unwrapRequestId',
+        type: 'bytes32',
+      },
     ],
-    "name": "unwrapRequester",
-    "outputs": [
+    name: 'unwrapRequester',
+    outputs: [
       {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
+        internalType: 'address',
+        name: '',
+        type: 'address',
+      },
     ],
-    "stateMutability": "view",
-    "type": "function"
+    stateMutability: 'view',
+    type: 'function',
   },
   {
-    "inputs": [
+    inputs: [
       {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
+        internalType: 'address',
+        name: 'to',
+        type: 'address',
       },
       {
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
-      }
+        internalType: 'uint256',
+        name: 'amount',
+        type: 'uint256',
+      },
     ],
-    "name": "wrap",
-    "outputs": [
+    name: 'wrap',
+    outputs: [
       {
-        "internalType": "euint64",
-        "name": "",
-        "type": "bytes32"
-      }
+        internalType: 'euint64',
+        name: '',
+        type: 'bytes32',
+      },
     ],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  }
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
 ] as const;

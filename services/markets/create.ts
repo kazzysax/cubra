@@ -1,6 +1,7 @@
 // Creates the curated markets as imported markets (`createImported`, admin only).
 //
 //   npm run markets:create                                # local node, close times as curated
+//   --even                                                 # open every market at 50% instead of the source's price
 //   npm run markets:create -- --dry-run                   # print, send nothing
 //   npm run markets:create -- --network bscTestnet --yes  # testnet: needs CUBRA_ADMIN_KEY_FILE and --yes
 //
@@ -15,6 +16,7 @@ import { MarketKind, marketsAbi } from '../lib/abi.ts';
 import { getNetwork, loadAddresses, publicClientFor, roleAccount, walletClientFor, LOCAL_ROLES } from '../lib/network.ts';
 import { chainNow, makeLogger, reason, send, type Sender } from '../lib/tx.ts';
 import type { CuratedMarket } from './curate.ts';
+import { fetchGammaMarket } from '../oracle/polymarket.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -27,6 +29,18 @@ export async function loadCurated(): Promise<CuratedMarket[]> {
 export interface CreateResult {
   created: { id: bigint; question: string; closeTime: bigint }[];
   skipped: { question: string; why: string }[];
+}
+
+/** The source's current YES price in basis points, so a market opens at sensible odds. 50% if it can't be read. */
+export async function openingPrice(sourceId: string | undefined): Promise<number> {
+  if (!sourceId || !/^\d+$/.test(sourceId)) return 5000;
+  try {
+    const prices = JSON.parse((await fetchGammaMarket(sourceId)).outcomePrices as string) as string[];
+    const bps = Math.round(Number(prices[0]) * 10_000);
+    return Number.isFinite(bps) ? Math.min(9800, Math.max(200, bps)) : 5000;
+  } catch {
+    return 5000;
+  }
 }
 
 /** Questions already on the contract (any kind), so reruns don't duplicate. */
@@ -48,7 +62,7 @@ export async function createImportedMarkets(
   s: Sender,
   markets: Address,
   list: CuratedMarket[],
-  opts: { closeTimeFor?: (m: CuratedMarket, i: number) => bigint; minLeadSeconds?: bigint; dryRun?: boolean; replace?: bigint[]; log?: ReturnType<typeof makeLogger> } = {},
+  opts: { closeTimeFor?: (m: CuratedMarket, i: number) => bigint; minLeadSeconds?: bigint; dryRun?: boolean; replace?: bigint[]; even?: boolean; log?: ReturnType<typeof makeLogger> } = {},
 ): Promise<CreateResult> {
   const log = opts.log ?? makeLogger('markets');
   const res: CreateResult = { created: [], skipped: [] };
@@ -69,11 +83,12 @@ export async function createImportedMarkets(
       continue;
     }
     try {
+      const openPrice = opts.even ? 5000 : await openingPrice((m as { sourceId?: string }).sourceId);
       const { hash } = await send(s, {
         address: markets,
         abi: marketsAbi,
         functionName: 'createImported',
-        args: [m.question, m.category, closeTime, m.sourceRef],
+        args: [m.question, m.category, closeTime, m.sourceRef, openPrice],
       });
       const receipt = await s.publicClient.getTransactionReceipt({ hash });
       const count = (await s.publicClient.readContract({ address: markets, abi: marketsAbi, functionName: 'marketCount' })) as bigint;
@@ -105,7 +120,7 @@ async function main() {
   const list = await loadCurated();
   const repIdx = argv.indexOf('--replace');
   const replace = repIdx >= 0 ? argv[repIdx + 1].split(',').map(BigInt) : [];
-  const r = await createImportedMarkets(sender, addrs.markets, list, { minLeadSeconds, dryRun, replace, log });
+  const r = await createImportedMarkets(sender, addrs.markets, list, { minLeadSeconds, dryRun, replace, even: argv.includes('--even'), log });
   log.info(`${r.created.length} created, ${r.skipped.length} skipped`);
   for (const s of r.skipped) log.info(`  skipped: ${s.question}: ${s.why}`);
 }

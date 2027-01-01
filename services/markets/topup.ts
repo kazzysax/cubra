@@ -4,6 +4,7 @@
 //   npm run markets:topup -- --network bscTestnet           # list and balances only: sends nothing, needs no key
 //   npm run markets:topup -- --network bscTestnet --yes     # create them: needs CUBRA_ADMIN_KEY_FILE
 //   --target 100   open team markets wanted
+//   --per-category 50   instead: fill every category up to this many open team markets
 //   --also 0x..    extra wallet to show balances for (for example the keeper); may be repeated
 //
 // It writes curated-topup.json before sending. Commit and push that file: the oracle reads it to resolve these markets.
@@ -74,8 +75,11 @@ async function main() {
     rows.push(...((await publicClient.readContract({ address: addrs.markets, abi: marketsAbi, functionName: 'getMarkets', args: [off, 50n] })) as any[]));
   const team = rows.filter((m) => Number(m.kind) === MarketKind.Imported);
   const open = team.filter((m) => Number(m.state) === MarketState.Open && Number(m.closeTime) > now);
-  const need = Math.max(0, target - open.length);
-  log.info(`${open.length} team markets are open; adding up to ${need}`);
+  const pc = argv.indexOf('--per-category');
+  const perCategory = pc >= 0 ? Number(argv[pc + 1]) : 0;
+  if (pc >= 0 && (!Number.isInteger(perCategory) || perCategory < 1 || perCategory > 100)) throw new Error('--per-category needs a whole number from 1 to 100');
+  const need = perCategory ? Number.MAX_SAFE_INTEGER : Math.max(0, target - open.length);
+  log.info(`${open.length} team markets are open; adding ${perCategory ? `up to ${perCategory} per category` : `up to ${need}`}`);
   if (!need) return;
 
   const have = new Set<string>(team.map((m) => m.question));
@@ -105,7 +109,17 @@ async function main() {
       volume: m.volumeNum ?? 0,
     });
   }
-  const chosen = pickByTime(candidates, now, need);
+  const chosen = perCategory
+    ? [...new Set(candidates.map((c) => c.category))].flatMap((category) =>
+        pickByTime(
+          candidates.filter((c) => c.category === category),
+          now,
+          Math.max(0, perCategory - open.filter((m) => m.category === category).length),
+        ),
+      )
+    : pickByTime(candidates, now, need);
+  for (const category of new Set(candidates.map((c) => c.category)))
+    log.info(`${category}: ${open.filter((m) => m.category === category).length} open, adding ${chosen.filter((c) => c.category === category).length}`);
   for (const b of BUCKETS) log.info(`${b}: ${chosen.filter((c) => bucketOf(c.closeTime, now) === b).length} of ${candidates.filter((c) => bucketOf(c.closeTime, now) === b).length} candidates`);
   for (const c of chosen) log.info(`  [${c.category}] ${c.question} (closes ${c.closeTimeIso.slice(0, 16)}Z)`);
   if (!chosen.length) return;
@@ -116,7 +130,7 @@ async function main() {
       address: addrs.markets,
       abi: marketsAbi,
       functionName: 'createImported',
-      args: [sample.question, sample.category, BigInt(sample.closeTime), sample.sourceRef],
+      args: [sample.question, sample.category, BigInt(sample.closeTime), sample.sourceRef, 5000],
       account: admin,
     });
     log.info(`gas: about ${formatEther(gas * BigInt(chosen.length) * (await publicClient.getGasPrice()))} tBNB from the admin wallet`);

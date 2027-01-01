@@ -226,7 +226,10 @@ export const COMMUNITY_SEEDS = [
 /** Creates the demo community markets from `creator` (approves the USDCMock bond first). Skips any already there. */
 export async function seedCommunity(net: Network, publicClient: PublicClient, addrs: Addresses, creator: Account, log: Logger) {
   const s: Sender = { publicClient, walletClient: walletClientFor(net, creator), account: creator };
-  const bond = (await publicClient.readContract({ address: addrs.markets, abi: marketsAbi, functionName: 'creatorBond' })) as bigint;
+  // The creator pays the bond and backs the market's liquidity themselves.
+  const bond =
+    ((await publicClient.readContract({ address: addrs.markets, abi: marketsAbi, functionName: 'creatorBond' })) as bigint) +
+    ((await publicClient.readContract({ address: addrs.markets, abi: marketsAbi, functionName: 'marketLiquidity' })) as bigint);
   const have = new Set<string>();
   const count = (await publicClient.readContract({ address: addrs.markets, abi: marketsAbi, functionName: 'marketCount' })) as bigint;
   for (let off = 0n; off < count; off += 50n)
@@ -268,8 +271,7 @@ export function localCloseTimes(curated: { closeTime: number }[], now: bigint): 
 }
 
 /**
- * Demo bets so the app has live positions to show: on each market in `ids`, the six local bettors bet (3 per side,
- * so the minimum is met), mostly hidden, one public bet per market. Amounts are fixed per (market, bettor), so a
+ * Demo bets so the app has live positions to show: on each market in `ids`, the six local bettors bet (3 per side), mostly hidden, one public bet per market. Amounts are fixed per (market, bettor), so a
  * rerun gives the same picture. Each bettor encrypts with their own SDK instance, as in the app.
  */
 export async function seedBets(net: Network, publicClient: PublicClient, addrs: Addresses, ids: bigint[], log: Logger): Promise<number> {
@@ -295,7 +297,7 @@ export async function seedBets(net: Network, publicClient: PublicClient, addrs: 
   } finally {
     for (const sdk of sdks) sdk.terminate();
   }
-  log.info(`placed ${n} demo bets on market(s) ${ids.map(String).join(', ')} from accounts #${LOCAL_ROLES.bettors.join(', #')} (3 per side each, one public)`);
+  log.info(`placed ${n} demo bets on market(s) ${ids.map(String).join(', ')} from accounts #${LOCAL_ROLES.bettors.join(', #')} (one batch each, one public)`);
   return n;
 }
 

@@ -1,37 +1,19 @@
-// The keeper's work, one pass at a time. Every decision comes from on-chain views (no logs, no local state:
-// bettorCount / bettorsOf say who bet where), so a pass is idempotent, it works on the public BSC testnet RPC
-// (which refuses eth_getLogs), and a restarted or duplicated keeper simply picks up where the chain is.
+// The keeper's work, one pass at a time. Every decision comes from on-chain views, so a pass is idempotent, works on
+// the public BSC testnet RPC (which refuses eth_getLogs), and a restarted or duplicated keeper picks up where the
+// chain is. Everything it does is open to anyone.
 //
-// Since H-02 the minimum rule is sealed: closing needs no transaction (past closeTime an Open market reads as
-// AwaitingOutcome), the oracle (imported) or the creator (community) gives the outcome, and EVERY resolved market
-// is settled, minimum met or not; the claim then pays the winnings or, if the minimum was not met, the exact stake.
-// Nothing is ever publicly decrypted, so the keeper needs no relayer, no SDK and no decryption rights at all.
+// With `vault` set, a pass first closes the vault's closable deposit and withdrawal rounds (lib/rounds.ts).
 //
-// Phase 2: with `vault` set, a pass first closes the vault's closable deposit and withdrawal rounds (anyone may;
-// lib/rounds.ts), at most 3 per pass, inside the budget. A Phase 1 vault has no rounds and is skipped.
-//
-// Per market, by state (chain time, not wall-clock time):
-//   Resolved / Settling          -> settleStep(id, settleStepsPerTx()) until Settled (5 calls, 6 with a fee)
-//   Settled / Voided             -> claimFor(id, account) for every position not yet claimed, in the same pass
-//                                   that settles or voids it (challenger M-02: if only winners claimed, Claimed
-//                                   events would sort bettors by side). The bettor list comes from bettorsOf.
-//   Proposed, window over        -> finalize(id)                  (housekeeping, anyone may call it)
-//   AwaitingOutcome / Challenged, past voidableAfter -> finalize(id) (voids so funds are never stuck)
-//   Resolved / Settling, past voidableAfter (settlement timeout) -> finalize(id)
-//   Open / AwaitingOutcome       -> nothing: the outcome is the oracle's or the creator's to give
-//
-// Spam resistance (challenger L-04): anyone can create community markets, so a pass does the work that moves
-// money first and spends a bounded budget:
-//   1. settlement of resolved markets with bets (imported before community, more bettors first), then claims
-//      for every position of settled and voided markets, in the same pass
-//   2. housekeeping finalize (unchallenged proposals, timeout voids)
-//   3. settlement of resolved markets with NO bets: at most `maxEmptySettlesPerPass` per pass (nobody is owed
-//      anything; settling only moves them to Settled, and they void by themselves after the settlement timeout)
-// Budget per pass: `maxTxPerPass` transactions. What doesn't fit is counted in `deferred` and done in a later
-// pass, in the same order.
+// Per market:
+//   a batch waiting for its proof   -> public-decrypt its two noisy totals, priceBatch(id, yes, no, proof)
+//   a ready collecting batch        -> closeBatch(id), then price it in the same pass (the odds move)
+//   Resolved / Voided               -> claimFor(id, account) for every position not yet claimed, winners and losers
+//   Proposed, window over           -> finalize(id)
+//   AwaitingOutcome / Challenged, past voidableAfter -> finalize(id) (refunds, so funds are never stuck)
+// Odds only move when someone does the first two, so for live odds run `npm run keeper` continuously.
 import type { Address, Hex, PublicClient } from 'viem';
-import { MarketKind, MarketState, marketsAbi, stateName } from '../lib/abi.ts';
-import { bettorCount, bettorsOf } from '../lib/bets.ts';
+import { BatchState, MarketKind, MarketState, marketsAbi, stateName } from '../lib/abi.ts';
+import { bettorsOf } from '../lib/bets.ts';
 import { closeClosableRounds, roundLabel, type ClosePolicy } from '../lib/rounds.ts';
 import { chainNow, reason, send, type Logger, type Sender } from '../lib/tx.ts';
 
@@ -41,9 +23,12 @@ export interface MarketRow {
   state: number;
   question: string;
   closeTime: bigint;
-  settleDone: number;
-  settleTotal: number;
+  batches: number;
+  pricing: boolean;
 }
+
+/** Zama's public decryption of a closed batch's two totals, with the proof the contract checks. */
+export type DecryptTotals = (handles: [Hex, Hex]) => Promise<{ yes: bigint; no: bigint; proof: Hex }>;
 
 export interface KeeperOptions {
   markets: Address;
@@ -53,8 +38,8 @@ export interface KeeperOptions {
   housekeeping?: boolean;
   /** Most transactions per pass. Default 100. */
   maxTxPerPass?: number;
-  /** Most settlements per pass of resolved markets with no bets. Default 2. */
-  maxEmptySettlesPerPass?: number;
+  /** Public decryption (the Zama relayer; cleartext on a local node). */
+  decrypt: DecryptTotals;
   /** Phase 2: the vault, to close its closable deposit and withdrawal rounds (anyone may). Skipped for a Phase 1
    * vault (no rounds) or when unset. At most 3 closes per pass, counted in the budget. */
   vault?: Address;
@@ -72,20 +57,17 @@ export interface PassResult {
   roundsClosed: { round: string; slots: number; tx: Hex }[];
 }
 
-export type TaskKind = 'settle' | 'claims' | 'housekeeping' | 'emptySettle';
+export type TaskKind = 'batch' | 'claims' | 'housekeeping';
 export interface Task {
   kind: TaskKind;
   m: MarketRow;
   priority: number;
-  bettors: number; // -1 when unknown
 }
 interface Budget {
   tx: number;
-  empty: number;
 }
 
 export class Keeper {
-  private stepsPerTx: number | undefined;
   private lastError = new Map<string, string>();
   private lastDeferred = 0;
   private claimedDone = new Set<bigint>(); // settled or voided markets whose every position is claimed
@@ -135,24 +117,11 @@ export class Keeper {
           state: Number(v.state),
           question: v.question,
           closeTime: v.closeTime,
-          settleDone: Number(v.settleDone),
-          settleTotal: Number(v.settleTotal),
+          batches: Number(v.batches),
+          pricing: Boolean(v.pricing),
         });
     }
     return rows;
-  }
-
-  /** settleStepsPerTx(), read once per pass: the admin may lower it (setSettleStepsPerTx), so it's never cached
-   * longer. If the read fails, the last value is kept (13 before any read: the contract's starting value). */
-  async refreshSettleSteps(): Promise<number> {
-    try {
-      const v = Number(await this.read<number>('settleStepsPerTx'));
-      if (this.stepsPerTx !== undefined && v !== this.stepsPerTx) this.o.log.info(`settleStepsPerTx changed: ${this.stepsPerTx} -> ${v}`);
-      this.stepsPerTx = v;
-    } catch (e) {
-      this.o.log.warn(`settleStepsPerTx() read failed (${reason(e)}); using ${this.stepsPerTx ?? 13}`);
-    }
-    return this.stepsPerTx ?? 13;
   }
 
   /** Log a failure once per (market, action, reason); repeats go to debug so a stuck market doesn't flood the log. */
@@ -172,57 +141,30 @@ export class Keeper {
   }
 
   /** Decides what this pass should do, most important first. */
-  async plan(rows: MarketRow[]): Promise<Task[]> {
+  plan(rows: MarketRow[]): Task[] {
     const tasks: Task[] = [];
     for (const m of rows) {
       const imported = m.kind === MarketKind.Imported ? 0 : 1;
-      switch (m.state) {
-        case MarketState.Resolved:
-        case MarketState.Settling:
-          tasks.push({ kind: 'settle', m, priority: 10 + imported, bettors: -1 });
-          // Settlement timeout: only if settling never finished.
-          if (this.o.housekeeping !== false) tasks.push({ kind: 'housekeeping', m, priority: 30 + imported, bettors: -1 });
-          break;
-        case MarketState.Settled:
-        case MarketState.Voided:
-          if (!this.claimedDone.has(m.id)) tasks.push({ kind: 'claims', m, priority: 15 + imported, bettors: -1 });
-          break;
-        case MarketState.Proposed:
-        case MarketState.AwaitingOutcome:
-        case MarketState.Challenged:
-          if (this.o.housekeeping !== false) tasks.push({ kind: 'housekeeping', m, priority: 30 + imported, bettors: -1 });
-          break;
-        default:
-          break; // Open (betting) or AwaitingOutcome before any deadline: nothing for a keeper to do
+      const live = m.state === MarketState.Open || m.state === MarketState.AwaitingOutcome;
+      if (m.pricing || (live && m.batches > 0)) tasks.push({ kind: 'batch', m, priority: (m.pricing ? 5 : 10) + imported });
+      if (m.state === MarketState.Resolved || m.state === MarketState.Voided) {
+        if (!this.claimedDone.has(m.id)) tasks.push({ kind: 'claims', m, priority: 15 + imported });
+      } else if (m.state !== MarketState.Open && this.o.housekeeping !== false) {
+        tasks.push({ kind: 'housekeeping', m, priority: 30 + imported });
       }
     }
-    // bettorCount(id) for each market with a task (a few reads at a time). A resolved market with none is an
-    // emptySettle: nobody is owed anything, so it comes last and has its own small quota. If the read fails, it
-    // counts as unknown and is settled normally.
-    for (let i = 0; i < tasks.length; i += 10)
-      await Promise.all(
-        tasks.slice(i, i + 10).map(async (t) => {
-          t.bettors = await bettorCount(this.publicClient, this.o.markets, t.m.id).catch(() => -1);
-          if (t.kind === 'settle' && t.bettors === 0) {
-            t.kind = 'emptySettle';
-            t.priority += 40;
-          }
-        }),
-      );
-    // Most important first; among equals, more bettors (more money waiting) first, then the oldest market.
-    return tasks.sort((a, b) => a.priority - b.priority || b.bettors - a.bettors || Number(a.m.id - b.m.id));
+    return tasks.sort((a, b) => a.priority - b.priority || Number(a.m.id - b.m.id));
   }
 
   async pass(): Promise<PassResult> {
     const r: PassResult = { markets: 0, actions: [], errors: [], deferred: 0, roundsClosed: [] };
     await this.checkHead();
-    await this.refreshSettleSteps();
     const rows = await this.listMarkets();
     r.markets = rows.length;
-    const budget: Budget = { tx: this.o.maxTxPerPass ?? 100, empty: this.o.maxEmptySettlesPerPass ?? 2 };
+    const budget: Budget = { tx: this.o.maxTxPerPass ?? 100 };
     if (this.o.vault) await this.closeRounds(r, budget);
-    for (const t of await this.plan(rows)) {
-      if (!this.fits(t, budget)) {
+    for (const t of this.plan(rows)) {
+      if (budget.tx < 1) {
         r.deferred++;
         continue;
       }
@@ -233,7 +175,7 @@ export class Keeper {
       }
     }
     if (r.deferred && r.deferred !== this.lastDeferred)
-      this.o.log.info(`budget reached: ${r.deferred} task(s) left for the next pass (limits per pass: ${this.o.maxTxPerPass ?? 100} tx, ${this.o.maxEmptySettlesPerPass ?? 2} settlements of markets with no bets)`);
+      this.o.log.info(`budget reached: ${r.deferred} task(s) left for the next pass (limit per pass: ${this.o.maxTxPerPass ?? 100} tx)`);
     this.lastDeferred = r.deferred;
     return r;
   }
@@ -250,59 +192,60 @@ export class Keeper {
     }
   }
 
-  /** Whether a task can start within what is left of this pass's budget. */
-  private fits(t: Task, b: Budget): boolean {
+  private async run(t: Task, r: PassResult, b: Budget) {
     switch (t.kind) {
-      case 'settle':
-      case 'housekeeping':
+      case 'batch':
+        return this.batch(t.m, r, b);
       case 'claims':
-        return b.tx >= 1;
-      case 'emptySettle':
-        return b.tx >= 1 && b.empty >= 1;
+        return this.claimAll(t.m, r, b);
+      case 'housekeeping':
+        return this.housekeeping(t.m, r, b);
     }
   }
 
-  private async run(t: Task, r: PassResult, b: Budget) {
-    const { m } = t;
-    switch (t.kind) {
-      case 'settle':
-        return this.settle(m, r, b);
-      case 'claims':
-        return this.claimAll(m, r, b);
-      case 'housekeeping':
-        return this.housekeeping(m, r, b);
-      case 'emptySettle':
-        b.empty--;
-        return this.settle(m, r, b);
+  /** Close a ready batch, and price whichever batch waits for its proof. */
+  private async batch(m: MarketRow, r: PassResult, b: Budget) {
+    if (!m.pricing) {
+      const batch = await this.read<any>('getBatch', [m.id, BigInt(m.batches - 1)]);
+      if (Number(batch.state) !== BatchState.Collecting || Number(batch.bettors) < 3) return;
+      const now = await chainNow(this.publicClient);
+      const window = await this.read<bigint>('batchWindow');
+      if (now < batch.openedAt + window && now < m.closeTime) return;
+      b.tx--;
+      const { hash } = await send(this.o.sender, { address: this.o.markets, abi: marketsAbi, functionName: 'closeBatch', args: [m.id] });
+      this.ok(r, m.id, 'closeBatch', hash);
     }
+    if (b.tx < 1) {
+      r.deferred++;
+      return;
+    }
+    const v = await this.read<any>('getMarket', [m.id]);
+    if (!v.pricing) return; // priced or refunded by someone else
+    const batch = await this.read<any>('getBatch', [m.id, BigInt(Number(v.batches) - 1)]);
+    const dec = await this.o.decrypt([batch.totalYes, batch.totalNo]);
+    b.tx--;
+    const { hash } = await send(this.o.sender, {
+      address: this.o.markets,
+      abi: marketsAbi,
+      functionName: 'priceBatch',
+      args: [m.id, dec.yes, dec.no, dec.proof],
+    });
+    const after = await this.read<any>('getMarket', [m.id]);
+    this.ok(r, m.id, 'priceBatch', hash, `odds now ${(Number(after.price) / 100).toFixed(1)}% yes`);
   }
 
   private async housekeeping(m: MarketRow, r: PassResult, b: Budget) {
-    let d: readonly [bigint, bigint, bigint];
-    try {
-      d = await this.read<readonly [bigint, bigint, bigint]>('deadlines', [m.id]);
-    } catch {
-      return; // older contracts without deadlines(): nothing to do
-    }
+    const [, challengeUntil, voidableAfter] = await this.read<readonly [bigint, bigint, bigint]>('deadlines', [m.id]);
     const now = await chainNow(this.publicClient);
-    const [, challengeUntil, voidableAfter] = d;
-    // Resolved / Settling: settlement earlier in this pass usually finished it; only a stuck one is voided.
-    if ((m.state === MarketState.Resolved || m.state === MarketState.Settling) && (voidableAfter === 0n || now < voidableAfter)) return;
-    if (m.state === MarketState.Resolved || m.state === MarketState.Settling) {
-      const st = await this.stateOf(m.id);
-      if (st !== MarketState.Resolved && st !== MarketState.Settling) return;
-    }
     const due = (m.state === MarketState.Proposed && challengeUntil > 0n && now > challengeUntil) || (voidableAfter > 0n && now >= voidableAfter);
     if (!due) return;
     b.tx--;
     try {
       const { hash } = await send(this.o.sender, { address: this.o.markets, abi: marketsAbi, functionName: 'finalize', args: [m.id] });
-      const after = await this.read<any>('getMarket', [m.id]);
-      const state = Number(after.state);
+      const state = await this.stateOf(m.id);
       this.ok(r, m.id, 'finalize', hash, `now ${stateName(state)}`);
-      // Carry on in the same pass: settle a resolved market, or claim the refunds of a voided one.
-      if (state === MarketState.Resolved) return this.settle({ ...m, state }, r, b);
-      if (state === MarketState.Voided) return this.claimAll({ ...m, state }, r, b);
+      // Carry on in the same pass: claim for everyone.
+      if (state === MarketState.Resolved || state === MarketState.Voided) return this.claimAll({ ...m, state }, r, b);
     } catch (e) {
       if ((await this.stateOf(m.id)) === m.state) this.fail(r, m.id, 'finalize', e);
       else this.o.log.debug(`market ${m.id}: finalized by someone else`);
@@ -331,7 +274,7 @@ export class Keeper {
     for (const a of bettors) {
       const k = `${m.id}:${a}`;
       if (this.claimed.has(k)) continue;
-      const [, , claimed] = await this.read<readonly [Hex, Hex, boolean, boolean, boolean]>('positionOf', [m.id, a]);
+      const { claimed } = await this.read<{ claimed: boolean }>('positionOf', [m.id, a]);
       if (claimed) {
         this.claimed.add(k);
         continue;
@@ -352,29 +295,5 @@ export class Keeper {
     }
     if (left) r.deferred++;
     else this.claimedDone.add(m.id);
-  }
-
-  /** settleStep until Settled (however many calls that takes: 5, or 6 with a fee), within the tx budget. */
-  async settle(m: MarketRow, r: PassResult, b: Budget) {
-    const steps = this.stepsPerTx ?? (await this.refreshSettleSteps());
-    while (b.tx > 0) {
-      b.tx--;
-      let hash: Hex;
-      try {
-        ({ hash } = await send(this.o.sender, { address: this.o.markets, abi: marketsAbi, functionName: 'settleStep', args: [m.id, steps] }));
-      } catch (e) {
-        const now = await this.stateOf(m.id);
-        if (now === MarketState.Settling || now === MarketState.Resolved) this.fail(r, m.id, 'settleStep', e);
-        else this.o.log.debug(`market ${m.id}: settled by someone else`);
-        return;
-      }
-      const v = await this.read<any>('getMarket', [m.id]);
-      const state = Number(v.state);
-      this.ok(r, m.id, 'settleStep', hash, `${v.settleDone}/${v.settleTotal} ${stateName(state)}`);
-      // Claim for every position at once, so no early claim by a winner stands out (M-02).
-      if (state === MarketState.Settled) return this.claimAll({ ...m, state }, r, b);
-      if (state !== MarketState.Settling && state !== MarketState.Resolved) return;
-    }
-    r.deferred++; // budget ran out mid-settlement: the next pass continues
   }
 }

@@ -1,6 +1,7 @@
 {
   "CubraLocal": {
     "challengeWindow": 900,
-    "creatorDeadline": 3600
+    "creatorDeadline": 3600,
+    "batchWindow": 20
   }
 }

@@ -190,9 +190,7 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
   ) {
     const id = await markets.read.marketCount();
     const closeTime = (await now()) + closeIn;
-    await wait(
-      markets.write.createImported([question, 'Weather', closeTime, 'https://example.org/source', openPrice]),
-    );
+    await wait(markets.write.createImported([question, 'Weather', closeTime, 'https://example.org/source', openPrice]));
     return { id, closeTime };
   }
 

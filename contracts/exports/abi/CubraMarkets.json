@@ -44,9 +44,19 @@
             "type": "uint64"
           },
           {
-            "internalType": "uint16",
-            "name": "feeBps",
-            "type": "uint16"
+            "internalType": "uint64",
+            "name": "batchWindow",
+            "type": "uint64"
+          },
+          {
+            "internalType": "uint64",
+            "name": "marketDepth",
+            "type": "uint64"
+          },
+          {
+            "internalType": "uint64",
+            "name": "marketLiquidity",
+            "type": "uint64"
           }
         ],
         "internalType": "struct CubraMarkets.Params",
@@ -71,6 +81,17 @@
       }
     ],
     "name": "CubraAlreadyClaimed",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "CubraBatchNotReady",
     "type": "error"
   },
   {
@@ -128,6 +149,27 @@
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "CubraNoLiquidity",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "CubraNoOrder",
+    "type": "error"
+  },
+  {
     "inputs": [
       {
         "internalType": "uint256",
@@ -167,7 +209,23 @@
   },
   {
     "inputs": [],
+    "name": "CubraNothingToReveal",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "CubraRenounceDisabled",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "CubraStillPricing",
     "type": "error"
   },
   {
@@ -221,7 +279,7 @@
   },
   {
     "inputs": [],
-    "name": "CubraZeroSteps",
+    "name": "InvalidKMSSignatures",
     "type": "error"
   },
   {
@@ -282,6 +340,99 @@
     "inputs": [],
     "name": "ZamaProtocolUnsupported",
     "type": "error"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "batch",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "totalYes",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "totalNo",
+        "type": "bytes32"
+      }
+    ],
+    "name": "BatchClosed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "batch",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint64",
+        "name": "totalYes",
+        "type": "uint64"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint64",
+        "name": "totalNo",
+        "type": "uint64"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint16",
+        "name": "fillPrice",
+        "type": "uint16"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint16",
+        "name": "newPrice",
+        "type": "uint16"
+      }
+    ],
+    "name": "BatchPriced",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "batch",
+        "type": "uint256"
+      }
+    ],
+    "name": "BatchRefunded",
+    "type": "event"
   },
   {
     "anonymous": false,
@@ -409,6 +560,25 @@
     "inputs": [
       {
         "indexed": true,
+        "internalType": "address",
+        "name": "from",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "LiquidityAdded",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
         "internalType": "uint256",
         "name": "id",
         "type": "uint256"
@@ -453,6 +623,25 @@
       }
     ],
     "name": "OracleChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "OrderCancelled",
     "type": "event"
   },
   {
@@ -516,6 +705,25 @@
     "anonymous": false,
     "inputs": [
       {
+        "indexed": false,
+        "internalType": "bytes32[]",
+        "name": "handlesList",
+        "type": "bytes32[]"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes",
+        "name": "abiEncodedCleartexts",
+        "type": "bytes"
+      }
+    ],
+    "name": "PublicDecryptionVerified",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
         "indexed": true,
         "internalType": "uint256",
         "name": "id",
@@ -541,33 +749,39 @@
         "type": "uint256"
       },
       {
-        "indexed": false,
-        "internalType": "uint32",
-        "name": "done",
-        "type": "uint32"
+        "indexed": true,
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
       },
       {
         "indexed": false,
-        "internalType": "uint32",
-        "name": "total",
-        "type": "uint32"
+        "internalType": "bool",
+        "name": "side",
+        "type": "bool"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool",
+        "name": "amount",
+        "type": "bool"
       }
     ],
-    "name": "SettleProgress",
+    "name": "Revealed",
     "type": "event"
   },
   {
-    "anonymous": false,
-    "inputs": [
+    "inputs": [],
+    "name": "BATCH_MIN_BETTORS",
+    "outputs": [
       {
-        "indexed": false,
         "internalType": "uint32",
-        "name": "steps",
+        "name": "",
         "type": "uint32"
       }
     ],
-    "name": "SettleStepsPerTxChanged",
-    "type": "event"
+    "stateMutability": "view",
+    "type": "function"
   },
   {
     "inputs": [],
@@ -577,45 +791,6 @@
         "internalType": "uint64",
         "name": "",
         "type": "uint64"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "DEFAULT_SETTLE_STEPS_PER_TX",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "FRACTION_BITS",
-    "outputs": [
-      {
-        "internalType": "uint8",
-        "name": "",
-        "type": "uint8"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MAX_FEE_BPS",
-    "outputs": [
-      {
-        "internalType": "uint16",
-        "name": "",
-        "type": "uint16"
       }
     ],
     "stateMutability": "view",
@@ -636,20 +811,7 @@
   },
   {
     "inputs": [],
-    "name": "MIN_BETTORS",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MIN_STAKE",
+    "name": "MAX_ORDER",
     "outputs": [
       {
         "internalType": "uint64",
@@ -662,12 +824,38 @@
   },
   {
     "inputs": [],
-    "name": "QUOTIENT_BITS",
+    "name": "MAX_PRICE",
     "outputs": [
       {
-        "internalType": "uint32",
+        "internalType": "uint16",
         "name": "",
-        "type": "uint32"
+        "type": "uint16"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MIN_PRICE",
+    "outputs": [
+      {
+        "internalType": "uint16",
+        "name": "",
+        "type": "uint16"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "NOISE_SHARES",
+    "outputs": [
+      {
+        "internalType": "uint64",
+        "name": "",
+        "type": "uint64"
       }
     ],
     "stateMutability": "view",
@@ -688,7 +876,51 @@
   },
   {
     "inputs": [],
-    "name": "SETTLEMENT_TIMEOUT",
+    "name": "acceptOwnership",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "addLiquidity",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "index",
+        "type": "uint256"
+      }
+    ],
+    "name": "batchMembers",
+    "outputs": [
+      {
+        "internalType": "address[]",
+        "name": "",
+        "type": "address[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "batchWindow",
     "outputs": [
       {
         "internalType": "uint64",
@@ -697,26 +929,6 @@
       }
     ],
     "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "SETTLE_TOTAL",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "acceptOwnership",
-    "outputs": [],
-    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -816,7 +1028,7 @@
     "outputs": [
       {
         "internalType": "address[]",
-        "name": "list",
+        "name": "page",
         "type": "address[]"
       }
     ],
@@ -853,6 +1065,19 @@
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "cancelOrder",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -921,6 +1146,19 @@
       }
     ],
     "name": "claimFor",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "closeBatch",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -1006,6 +1244,11 @@
         "internalType": "string",
         "name": "sourceRef",
         "type": "string"
+      },
+      {
+        "internalType": "uint16",
+        "name": "openPrice",
+        "type": "uint16"
       }
     ],
     "name": "createImported",
@@ -1093,13 +1336,26 @@
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "finalize",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [],
-    "name": "feeBps",
+    "name": "freeLiquidity",
     "outputs": [
       {
-        "internalType": "uint16",
+        "internalType": "uint256",
         "name": "",
-        "type": "uint16"
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",
@@ -1111,11 +1367,69 @@
         "internalType": "uint256",
         "name": "id",
         "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "index",
+        "type": "uint256"
       }
     ],
-    "name": "finalize",
-    "outputs": [],
-    "stateMutability": "nonpayable",
+    "name": "getBatch",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "uint64",
+            "name": "openedAt",
+            "type": "uint64"
+          },
+          {
+            "internalType": "uint64",
+            "name": "closedAt",
+            "type": "uint64"
+          },
+          {
+            "internalType": "uint32",
+            "name": "bettors",
+            "type": "uint32"
+          },
+          {
+            "internalType": "enum ICubraMarkets.BatchState",
+            "name": "state",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint16",
+            "name": "openPrice",
+            "type": "uint16"
+          },
+          {
+            "internalType": "uint16",
+            "name": "fillPrice",
+            "type": "uint16"
+          },
+          {
+            "internalType": "uint16",
+            "name": "newPrice",
+            "type": "uint16"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "totalYes",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "totalNo",
+            "type": "bytes32"
+          }
+        ],
+        "internalType": "struct ICubraMarkets.BatchView",
+        "name": "v",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -1186,18 +1500,23 @@
             "type": "bool"
           },
           {
-            "internalType": "uint32",
-            "name": "settleDone",
-            "type": "uint32"
+            "internalType": "uint16",
+            "name": "price",
+            "type": "uint16"
           },
           {
             "internalType": "uint32",
-            "name": "settleTotal",
+            "name": "batches",
             "type": "uint32"
+          },
+          {
+            "internalType": "bool",
+            "name": "pricing",
+            "type": "bool"
           }
         ],
         "internalType": "struct ICubraMarkets.MarketView",
-        "name": "",
+        "name": "v",
         "type": "tuple"
       }
     ],
@@ -1277,18 +1596,23 @@
             "type": "bool"
           },
           {
-            "internalType": "uint32",
-            "name": "settleDone",
-            "type": "uint32"
+            "internalType": "uint16",
+            "name": "price",
+            "type": "uint16"
           },
           {
             "internalType": "uint32",
-            "name": "settleTotal",
+            "name": "batches",
             "type": "uint32"
+          },
+          {
+            "internalType": "bool",
+            "name": "pricing",
+            "type": "bool"
           }
         ],
         "internalType": "struct ICubraMarkets.MarketView[]",
-        "name": "list",
+        "name": "page",
         "type": "tuple[]"
       }
     ],
@@ -1309,6 +1633,32 @@
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "marketDepth",
+    "outputs": [
+      {
+        "internalType": "uint64",
+        "name": "",
+        "type": "uint64"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "marketLiquidity",
+    "outputs": [
+      {
+        "internalType": "uint64",
+        "name": "",
+        "type": "uint64"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -1322,51 +1672,6 @@
         "internalType": "uint256[]",
         "name": "",
         "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "minBettors",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "pure",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "minStake",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "pure",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      }
-    ],
-    "name": "minimumMetHandle",
-    "outputs": [
-      {
-        "internalType": "ebool",
-        "name": "",
-        "type": "bytes32"
       }
     ],
     "stateMutability": "view",
@@ -1451,32 +1756,97 @@
     "name": "positionOf",
     "outputs": [
       {
-        "internalType": "euint64",
-        "name": "stakeYes",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "euint64",
-        "name": "stakeNo",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bool",
-        "name": "claimed",
-        "type": "bool"
-      },
-      {
-        "internalType": "bool",
-        "name": "publicYes",
-        "type": "bool"
-      },
-      {
-        "internalType": "bool",
-        "name": "publicNo",
-        "type": "bool"
+        "components": [
+          {
+            "internalType": "uint32",
+            "name": "pendingBatch",
+            "type": "uint32"
+          },
+          {
+            "internalType": "euint64",
+            "name": "pendingYes",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "euint64",
+            "name": "pendingNo",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "euint64",
+            "name": "sharesYes",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "euint64",
+            "name": "sharesNo",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "euint64",
+            "name": "stakeYes",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "euint64",
+            "name": "stakeNo",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "euint64",
+            "name": "refund",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bool",
+            "name": "claimed",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "publicYes",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "publicNo",
+            "type": "bool"
+          }
+        ],
+        "internalType": "struct ICubraMarkets.PositionView",
+        "name": "v",
+        "type": "tuple"
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint64",
+        "name": "totalYes",
+        "type": "uint64"
+      },
+      {
+        "internalType": "uint64",
+        "name": "totalNo",
+        "type": "uint64"
+      },
+      {
+        "internalType": "bytes",
+        "name": "decryptionProof",
+        "type": "bytes"
+      }
+    ],
+    "name": "priceBatch",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -1559,33 +1929,102 @@
         "internalType": "uint256",
         "name": "id",
         "type": "uint256"
+      },
+      {
+        "internalType": "bool",
+        "name": "side",
+        "type": "bool"
+      },
+      {
+        "internalType": "bool",
+        "name": "amount",
+        "type": "bool"
+      }
+    ],
+    "name": "reveal",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "revealOf",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "bool",
+            "name": "side",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "amount",
+            "type": "bool"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "yes",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "no",
+            "type": "bytes32"
+          }
+        ],
+        "internalType": "struct ICubraMarkets.Reveal",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
       }
     ],
     "name": "sealedHandles",
     "outputs": [
       {
         "internalType": "euint64",
-        "name": "poolYes",
+        "name": "batchYes",
         "type": "bytes32"
       },
       {
         "internalType": "euint64",
-        "name": "poolNo",
+        "name": "batchNo",
         "type": "bytes32"
       },
       {
-        "internalType": "euint32",
-        "name": "qualYes",
+        "internalType": "euint64",
+        "name": "owedYes",
         "type": "bytes32"
       },
       {
-        "internalType": "euint32",
-        "name": "qualNo",
+        "internalType": "euint64",
+        "name": "owedNo",
         "type": "bytes32"
       },
       {
-        "internalType": "euint128",
-        "name": "multiplier",
+        "internalType": "euint64",
+        "name": "collected",
         "type": "bytes32"
       }
     ],
@@ -1603,63 +2042,6 @@
     "name": "setOracle",
     "outputs": [],
     "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint32",
-        "name": "steps",
-        "type": "uint32"
-      }
-    ],
-    "name": "setSettleStepsPerTx",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint32",
-        "name": "maxSteps",
-        "type": "uint32"
-      }
-    ],
-    "name": "settleStep",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "settleStepsPerTx",
-    "outputs": [
-      {
-        "internalType": "uint32",
-        "name": "",
-        "type": "uint32"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "settlementTimeout",
-    "outputs": [
-      {
-        "internalType": "uint64",
-        "name": "",
-        "type": "uint64"
-      }
-    ],
-    "stateMutability": "pure",
     "type": "function"
   },
   {

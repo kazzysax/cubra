@@ -4,19 +4,12 @@
 //   npm run keeper -- --network bscTestnet  # BSC testnet (chain 97), every 15 s
 //   npm run keeper:once                     # one pass, then exit (exit code 1 if any step failed)
 //
-// Phase 2: each pass first closes the vault's closable deposit and withdrawal rounds (anyone may; skipped for a
-// Phase 1 vault; --no-rounds turns it off).
-// Options: --interval <seconds>, --no-housekeeping, --no-rounds, --verbose, and per-pass limits (challenger L-04):
-//   --max-tx <n> (default 100 local, 25 testnet), --max-empty <n> (2 / 1: settlements of resolved markets with
-//   no bets).
-// Order of work in a pass: settlement of resolved markets with bets (imported first, more bettors first) and
-// claimFor for every position, housekeeping, then a few markets with no bets. Nothing is ever publicly decrypted
-// (H-02), so the keeper needs no relayer. Views only (bettorCount / bettorsOf for who bet where): no eth_getLogs
-// needed. See core.ts.
+// Each pass first closes the vault's closable rounds (--no-rounds turns it off), then closes and prices ready
+// batches (this is what moves the odds), claims for every position of finished markets, and runs housekeeping.
+// See core.ts. Options: --interval <seconds>, --no-housekeeping, --no-rounds, --verbose, --max-tx <n>.
 //
 // Several keepers at once are HARMLESS by design: every step is guarded by the contract's state machine
-// (settleStep advances a counter and stops at Settled, finalize moves the state on, claimFor does nothing on a
-// claimed position), and each transaction is simulated before it is sent.
+// (a batch is closed and priced once, finalize moves the state on, claimFor does nothing on a claimed position), and each transaction is simulated before it is sent.
 // A keeper that loses a race sees the new state, logs it at debug level and carries on; the worst case is
 // one reverted transaction's gas. What would NOT be harmless is two keepers sharing ONE key (nonce clashes),
 // so that is made IMPOSSIBLE on one machine: a lock file per chain and keeper address
@@ -28,7 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatEther } from 'viem';
-import { getNetwork, loadAddresses, publicClientFor, roleAccount, walletClientFor, LOCAL_ROLES, runDirFor } from '../lib/network.ts';
+import { getNetwork, loadAddresses, publicClientFor, roleAccount, walletClientFor, LOCAL_ROLES, runDirFor, sdkFor } from '../lib/network.ts';
 import { makeLogger, reason, setLogLevel, sleep } from '../lib/tx.ts';
 import { Keeper } from './core.ts';
 import { closePolicy } from '../lib/rounds.ts';
@@ -84,7 +77,15 @@ async function main() {
     log,
     housekeeping: !flag('--no-housekeeping'),
     maxTxPerPass: num('--max-tx', local ? 100 : 25),
-    maxEmptySettlesPerPass: num('--max-empty', local ? 2 : 1),
+    decrypt: async (handles) => {
+      const sdk = await sdkFor(net, publicClient);
+      try {
+        const res = await sdk.decryption.decryptPublicValuesWithProof(handles);
+        return { yes: BigInt(res.clearValues[handles[0]] as bigint), no: BigInt(res.clearValues[handles[1]] as bigint), proof: res.decryptionProof };
+      } finally {
+        sdk.terminate();
+      }
+    },
     vault: flag('--no-rounds') ? undefined : addrs.vault,
     closePolicy: closePolicy(chainId),
   });
