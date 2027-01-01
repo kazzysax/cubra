@@ -6,21 +6,12 @@ import { closesIn } from '../lib/time';
 import { Icon } from './Icon';
 import { MarketLogo } from './MarketLogo';
 import { marketArtSrc } from '../lib/marketArt';
+import { pct } from '../lib/format';
 import { StatusBadge } from './StatusBadge';
-
-/** Where a price would be: the pools and odds are sealed, so there is no number to show. */
-function SealedChip({ glitch }: { glitch?: boolean }) {
-  return (
-    <span className={glitch ? 'sealchip fx-glitch' : 'sealchip'} title="Pool sizes and odds are sealed">
-      <Icon name="lock" />
-      Sealed
-    </span>
-  );
-}
 
 /**
  * A market in the list: logo, question, one meta line, then Yes and No. The whole card links to the market; Yes and No
- * open it with that side picked ("Hide my side" stays on). No percentages or prices: the pools are sealed.
+ * open it with that side picked ("Hide my side" stays on), each with its live odds.
  */
 export function MarketCard({ m, now, mine, claim, art: v }: { m: Market; now: number; mine: boolean; claim?: boolean; art?: number }) {
   const phase = phaseOf(m, now);
@@ -37,9 +28,8 @@ export function MarketCard({ m, now, mine, claim, art: v }: { m: Market; now: nu
       <div className="mc-art fx-plate" aria-hidden="true">
         <img src={art.src} alt="" loading="lazy" decoding="async" width={832} height={468} />
         {art.sealed && <img className="sl" src={art.sealed} alt="" loading="lazy" decoding="async" width={832} height={468} />}
-        <SealedChip glitch />
         <span className="mc-pool">
-          Pool <i className="fx-redact" />
+          {pct(m.price)} Yes
         </span>
       </div>
       <div className="mc-top">
@@ -80,10 +70,10 @@ export function MarketCard({ m, now, mine, claim, art: v }: { m: Market; now: nu
       {open ? (
         <div className="mc-sides">
           <Link className="sbtn yes" to={`/market/${m.id}?side=yes`} aria-label={`Yes. Open the ticket for: ${m.question}`}>
-            Yes
+            Yes {pct(m.price)}
           </Link>
           <Link className="sbtn no" to={`/market/${m.id}?side=no`} aria-label={`No. Open the ticket for: ${m.question}`}>
-            No
+            No {pct(10_000 - m.price)}
           </Link>
         </div>
       ) : (

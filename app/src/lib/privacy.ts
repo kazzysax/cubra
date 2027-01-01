@@ -16,37 +16,26 @@ export interface SeeRow {
 
 /** CONFIDENTIALITY §3, the Phase 1 table, worded for a market page. */
 export const MARKET_ROWS: SeeRow[] = [
-  { what: 'Your stake', who: 'you', whoLabel: 'Only you', note: 'Encrypted in your browser before sending. Never revealed to anyone else.' },
+  { what: 'Your stake', who: 'you', whoLabel: 'Only you, unless you unveil it', note: 'Encrypted in your browser before sending. It becomes public only if you unveil it.' },
   {
     what: 'Your side',
     who: 'you-or-everyone',
     whoLabel: 'Only you, unless you show it',
     note: 'Hidden by default. If you choose to show it, everyone sees it.',
   },
-  { what: 'Your payout', who: 'you', whoLabel: 'Only you', note: 'Computed on encrypted data. You can decrypt it after you claim.' },
+  { what: 'Your shares and payout', who: 'you', whoLabel: 'Only you', note: 'Computed on encrypted data. Only your key opens them.' },
+  { what: 'The odds', who: 'everyone', whoLabel: 'Everyone', note: 'One price per market, moved once per batch.' },
   {
-    what: 'Yes and No pool sizes',
-    who: 'nobody',
-    whoLabel: 'Nobody, ever',
-    note: 'Settlement divides on encrypted data, so they never need decrypting.',
-  },
-  {
-    what: 'The payout multiplier',
-    who: 'nobody',
-    whoLabel: 'Nobody',
-    note: 'Stays encrypted. It is only used to compute each winner’s encrypted payout.',
-  },
-  {
-    what: 'How many bettors are on each side',
-    who: 'nobody',
-    whoLabel: 'Nobody',
-    note: 'Counted on encrypted data. Nothing is made public, not even whether the market reached its minimum. Each bettor learns that privately when they claim.',
+    what: 'Each batch’s Yes and No totals',
+    who: 'everyone',
+    whoLabel: 'Everyone, roughly',
+    note: 'Made public when a batch is priced, with random noise from the market maker added. Never one bet on its own.',
   },
   {
     what: 'That your wallet bet in this market',
     who: 'everyone',
     whoLabel: 'Everyone',
-    note: 'Anyone can see that your wallet bet here. Not your side unless you show it, and never your size.',
+    note: 'Anyone can see that your wallet bet here and when. Your side and size stay sealed unless you unveil them.',
   },
   { what: 'Question, category, close time, outcome', who: 'everyone', whoLabel: 'Everyone', note: 'Always public.' },
 ];
@@ -57,8 +46,8 @@ export const CANNOT_DECRYPT =
 
 /** CONFIDENTIALITY §3, hidden vs shown side. */
 export const SIDE_HIDDEN =
-  'Your side is an encrypted yes or no. Your amount goes to one pool and an encrypted 0 to the other, so both pools change and nobody can tell which side you took.';
-export const SIDE_SHOWN = 'Your side will appear in the bet’s public event and adds only to that pool. Your amount stays encrypted.';
+  'Your side is an encrypted yes or no. Your amount goes to one side of the batch and an encrypted 0 to the other, so both change and nobody can tell which side you took.';
+export const SIDE_SHOWN = 'Your side will appear in the bet’s public event. Your amount stays encrypted.';
 /** One-line versions for the ticket switch (same section). */
 export const SIDE_HIDDEN_SHORT = 'Only you can see which side you took.';
 export const SIDE_SHOWN_SHORT = 'Everyone will see your side. Your amount stays sealed.';
@@ -70,40 +59,16 @@ export const SIDE_SHOWN_SHORT = 'Everyone will see your side. Your amount stays 
 export const FAILED_BET =
   'If your Cubra balance is too small, the bet becomes an encrypted 0. It doesn’t revert and emits the same events as a real bet. Equal gas is not measured on BSC testnet yet; on the local test node the gas differs.';
 
-/** CONFIDENTIALITY §3, settlement. */
-export const SETTLEMENT = [
-  'A winner’s payout is your winning stake × (all money in the market ÷ money on the winning side).',
-  'The contract works out that multiplier by long division on encrypted values, a few steps per transaction. Anyone can send these steps, and they reveal nothing.',
-  'Payouts are rounded down, so they never add up to more than the pool. Nobody, including the Cubra team, the oracle and the keeper, ever sees a pool size or the multiplier.',
-];
-export const WINNER_MATH =
-  'From your own stake and payout you can work out that market’s multiplier: the ratio between the pools, not their size.';
+/** CONFIDENTIALITY §2, how a batch is priced. */
+export const BATCH_RULE = (accounts: number, window: string) =>
+  `Bets wait in a batch until it has ${accounts} or more accounts and is ${window} old, or the market closes. Then only the batch’s two totals are opened, with noise added, and everyone in it gets the same price. A batch that never gets ${accounts} accounts is returned.`;
+export const REVEAL_NOTE = 'Unveiling shows what you hold now to everyone, and can’t be undone. Your wallet address is public either way.';
 
-/** CONFIDENTIALITY §4, minimum rule (sealed since H-02, docs/interfaces/CHANGES.md 2026-12-23). */
-export const MINIMUM_RULE =
-  'At least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data. If not met, every bettor’s sealed payout is simply their exact stake back. Nothing is made public, not even whether the minimum was met; each bettor can decrypt that for their own market after claiming.';
-/** The same rule, short, for the market page while betting is open. */
-export const MINIMUM_SHORT = (n: number, stake: string) =>
-  `Needs ${n} or more bettors on each side, each with at least ${stake} cUSDC. If not, every claim pays back the exact stake, sealed. Nothing is made public: each bettor learns which, privately, after claiming.`;
-/** After close: the result of the minimum rule stays sealed. */
-export const MINIMUM_SEALED =
-  'Whether this market reached its minimum stays sealed too. Nothing is made public; each bettor learns it privately after claiming.';
 /**
- * CONFIDENTIALITY §4 and §7 rule 4: shown only to the claimant, after their claim, from their own decryption of
- * minimumMetHandle. Never shown to anyone else.
+ * CONFIDENTIALITY §4, very few bettors and puppet accounts. ALWAYS shown in the ticket: the account count includes
+ * accounts that bet nothing (an uncovered bet goes through as 0).
  */
-export const REFUNDED_MINIMUM = (n: number) => `Refunded: this market didn’t reach ${n} bettors on each side.`;
-export const REFUNDED_MINIMUM_NOTE = 'Only you see this here. It’s never made public: a bettor learns it only by claiming.';
-export const NEAR_MINIMUM =
-  'Small markets are the weak spot: someone holding every other stake could work out yours from their own payouts. Large markets are the real protection.';
-/**
- * CONFIDENTIALITY §4, very few bettors and puppet accounts (CHALLENGE M-01). ALWAYS shown in the ticket: the wallet
- * count includes wallets that bet nothing (an uncovered bet goes through as 0), so no count can show a market is
- * big enough to hide in.
- */
-export const SMALL_MARKET_NOTE = 'In a market with few real bettors, your side or stake may be worked out from payouts.';
-export const walletCountNote = (n: number) =>
-  `${n === 1 ? '1 wallet has' : `${n} wallets have`} bet here, some possibly with nothing, so this can’t show how many real bettors there are. ${SMALL_MARKET_NOTE}`;
+export const SMALL_MARKET_NOTE = 'In a quiet batch, the public totals can hint at your side or size. A busy market hides you better.';
 
 /** CONFIDENTIALITY §4, trust assumption. */
 export const ORACLE_TRUST =
@@ -156,9 +121,9 @@ export const VAULT_BINDING_INTRO =
 export const VAULT_BINDING_WHY =
   'Why it matters: binding works once, and it gave up the vault’s ownership in the same transaction. So no one, the Cubra team included, can add another contract with access to balances. Besides your own deposits and withdrawals, only CubraMarkets can debit or credit a Cubra balance, for bets, payouts and refunds.';
 
-/** CONFIDENTIALITY §7 rule 4 (H-02). */
+/** CONFIDENTIALITY §7 rule 4. */
 export const ONLY_PUBLIC_VALUE =
-  'Cubra never makes a value publicly decryptable. Nothing about a market’s bets is ever made public, not even whether it reached its minimum: only the markets contract and each bettor who has claimed can decrypt that bit, for their own market. Unshielding to USDC is public, as normal USDC always is.';
+  'Cubra makes only two kinds of value publicly decryptable: each batch’s noisy Yes and No totals, so the odds can move, and whatever a bettor chooses to unveil. No single bet, balance or payout is ever opened by anyone else.';
 
 // ---------------------------------------------------------------- Phase 2 (CONFIDENTIALITY §5), behind VITE_PHASE2
 // Wording follows what the code does: the profile sends its own transactions, and the relayer tops up its gas and

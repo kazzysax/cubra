@@ -7,7 +7,7 @@ import { zeroAddress, zeroHash, type Address, type Hex } from 'viem';
 import { getBlock, readContract } from 'wagmi/actions';
 import { ADDRESSES, LOGS_FROM_BLOCK } from '../config/mode';
 import { aclAbi, runtimeAbi } from '../lib/abi';
-import { type CubraReads, type Deadlines, type Market, type MarketKind, type MarketState, type Params, type Position, type SealedHandles } from '../data/types';
+import { type CubraReads, type Deadlines, type Batch, type Market, type MarketKind, type MarketState, type Params, type Position, type Reveal, type SealedHandles } from '../data/types';
 import { wagmiConfig } from './wagmi';
 
 const PAGE = 50n;
@@ -29,8 +29,9 @@ interface RawMarket {
   closeTime: bigint;
   proposedAt: bigint;
   outcome: boolean;
-  settleDone: number;
-  settleTotal: number;
+  price: number;
+  batches: number;
+  pricing: boolean;
 }
 
 const toMarket = (m: RawMarket): Market => ({
@@ -45,8 +46,9 @@ const toMarket = (m: RawMarket): Market => ({
   closeTime: Number(m.closeTime),
   proposedAt: Number(m.proposedAt),
   outcome: m.outcome,
-  settleDone: Number(m.settleDone),
-  settleTotal: Number(m.settleTotal),
+  price: Number(m.price),
+  batches: Number(m.batches),
+  pricing: m.pricing,
 });
 
 const markets = () => need(ADDRESSES.markets, 'markets');
@@ -97,13 +99,13 @@ export const chainReads: CubraReads = {
     return [...ids];
   },
   async position(id, account): Promise<Position> {
-    const [stakeYes, stakeNo, claimed, publicYes, publicNo] = await readFor<readonly [Hex, Hex, boolean, boolean, boolean]>(account, {
+    const p = await readFor<Omit<Position, 'pendingBatch'> & { pendingBatch: number }>(account, {
       address: markets(),
       abi: runtimeAbi.markets,
       functionName: 'positionOf',
       args: [id, account],
     });
-    return { stakeYes, stakeNo, claimed, publicYes, publicNo };
+    return { ...p, pendingBatch: Number(p.pendingBatch) };
   },
   async payout(id, account) {
     const handle = await readFor<Hex>(account, { address: markets(), abi: runtimeAbi.markets, functionName: 'payoutOf', args: [id, account] });
@@ -122,11 +124,12 @@ export const chainReads: CubraReads = {
     return readFor<bigint>(account, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc, functionName: 'balanceOf', args: [account] });
   },
   async params(): Promise<Params> {
-    const r = <F extends 'oracle' | 'bondToken' | 'creatorBond' | 'challengeBond' | 'challengeWindow' | 'creatorDeadline' | 'feeBps'>(functionName: F) =>
-      readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName });
-    const o = <F extends 'minBettors' | 'minStake' | 'settleStepsPerTx' | 'resolutionTimeout' | 'settlementTimeout'>(functionName: F, fallback: bigint) =>
-      opt(readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName }) as Promise<number | bigint>, fallback as number | bigint);
-    const [oracle, bondToken, creatorBond, challengeBond, challengeWindow, creatorDeadline, feeBps, minBettors, minStake, steps, timeout, settleTimeout] =
+    const r = <
+      F extends 'oracle' | 'bondToken' | 'creatorBond' | 'challengeBond' | 'challengeWindow' | 'creatorDeadline' | 'batchWindow' | 'marketLiquidity' | 'resolutionTimeout',
+    >(
+      functionName: F,
+    ) => readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName }) as Promise<unknown>;
+    const [oracle, bondToken, creatorBond, challengeBond, challengeWindow, creatorDeadline, batchWindow, marketLiquidity, timeout] =
       await Promise.all([
         r('oracle'),
         r('bondToken'),
@@ -134,12 +137,9 @@ export const chainReads: CubraReads = {
         r('challengeBond'),
         r('challengeWindow'),
         r('creatorDeadline'),
-        r('feeBps'),
-        o('minBettors', 3n),
-        o('minStake', 1_000_000n),
-        o('settleStepsPerTx', 0n),
-        o('resolutionTimeout', 30n * 86400n),
-        o('settlementTimeout', 30n * 86400n),
+        r('batchWindow'),
+        r('marketLiquidity'),
+        r('resolutionTimeout'),
       ]);
     const admin = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'owner' }).catch(() => zeroAddress);
     return {
@@ -150,19 +150,55 @@ export const chainReads: CubraReads = {
       challengeBond: challengeBond as bigint,
       challengeWindow: Number(challengeWindow),
       creatorDeadline: Number(creatorDeadline),
-      feeBps: Number(feeBps),
-      minBettors: Number(minBettors),
-      minStake: BigInt(minStake),
-      settleStepsPerTx: Number(steps),
+      minBettors: 3,
+      batchWindow: Number(batchWindow),
+      marketLiquidity: marketLiquidity as bigint,
       resolutionTimeout: Number(timeout),
-      settlementTimeout: Number(settleTimeout),
     };
   },
   async bondCredit(account) {
     return readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'bondCreditOf', args: [account] }) as Promise<bigint>;
   },
-  async minimumMetHandle(id) {
-    return readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'minimumMetHandle', args: [id] });
+  async batch(id, index): Promise<Batch> {
+    const b = (await readContract(wagmiConfig, {
+      address: markets(),
+      abi: runtimeAbi.markets,
+      functionName: 'getBatch',
+      args: [id, BigInt(index)],
+    })) as unknown as Record<string, bigint | number | Hex>;
+    return {
+      index,
+      openedAt: Number(b.openedAt),
+      closedAt: Number(b.closedAt),
+      bettors: Number(b.bettors),
+      state: Number(b.state),
+      openPrice: Number(b.openPrice),
+      fillPrice: Number(b.fillPrice),
+      newPrice: Number(b.newPrice),
+      totalYes: b.totalYes as Hex,
+      totalNo: b.totalNo as Hex,
+    };
+  },
+  async reveals(id): Promise<Reveal[]> {
+    const count = await readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'bettorCount', args: [id] });
+    const all = (await readContract(wagmiConfig, {
+      address: markets(),
+      abi: runtimeAbi.markets,
+      functionName: 'bettorsOf',
+      args: [id, 0n, count > 50n ? 50n : count],
+    })) as readonly Address[];
+    const out = await Promise.all(
+      all.map(async (account) => {
+        const r = (await readContract(wagmiConfig, {
+          address: markets(),
+          abi: runtimeAbi.markets,
+          functionName: 'revealOf',
+          args: [id, account],
+        })) as { side: boolean; amount: boolean; yes: Hex; no: Hex };
+        return { account, side: r.side, amount: r.amount, yes: r.yes, no: r.no };
+      }),
+    );
+    return out.filter((r) => r.side || r.amount);
   },
   async deadlines(id): Promise<Deadlines> {
     const r = await opt(
@@ -177,7 +213,7 @@ export const chainReads: CubraReads = {
       readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'sealedHandles', args: [id] }),
       [z, z, z, z, z] as readonly [Hex, Hex, Hex, Hex, Hex],
     );
-    return { poolYes: r[0], poolNo: r[1], qualYes: r[2], qualNo: r[3], multiplier: r[4] };
+    return { batchYes: r[0], batchNo: r[1], owedYes: r[2], owedNo: r[3], collected: r[4] };
   },
   async isAllowed(handle, account) {
     if (handle === zeroHash || account === zeroAddress) return false;
@@ -193,17 +229,8 @@ export const chainReads: CubraReads = {
     const n = await opt(readContract(wagmiConfig, { address: markets(), abi: runtimeAbi.markets, functionName: 'bettorCount', args: [id] }), undefined);
     return n === undefined ? null : Number(n);
   },
-  async voidReason(m) {
-    // Settlement steps ran, so the outcome was set: the settlement timeout cancelled it.
-    if (m.settleDone > 0) return 'settlement';
-    // Only the two public timeouts cancel a market (H-02). A Resolved event before the cancellation means the
-    // settlement timeout; none means nobody resolved in time.
-    if (LOGS_FROM_BLOCK !== undefined) {
-      const { wasResolved } = await import('./logs');
-      const r = await wasResolved(markets(), m.id, LOGS_FROM_BLOCK);
-      if (r !== null) return r ? 'settlement' : 'resolution';
-    }
-    return 'timeout';
+  async voidReason() {
+    return 'resolution';
   },
   async publicGrants() {
     if (LOGS_FROM_BLOCK === undefined) return null;

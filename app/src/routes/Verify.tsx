@@ -21,17 +21,15 @@ import {
   MARKET_ROWS,
   MARKET_ROWS_P2,
   MONEY_ROWS_P2,
-  MINIMUM_RULE,
-  NEAR_MINIMUM,
+  BATCH_RULE,
   ONLY_PUBLIC_VALUE,
   ORACLE_TRUST,
   PERMIT_SCOPE_FOR,
-  SETTLEMENT,
   SIDE_HIDDEN,
+  SMALL_MARKET_NOTE,
   USER_DECRYPTION,
   VAULT_BINDING_INTRO,
   VAULT_BINDING_WHY,
-  WINNER_MATH,
   type Who,
 } from '../lib/privacy';
 import { PHASE2 } from '../config/phase';
@@ -139,7 +137,7 @@ export default function VerifyPage() {
         <div className="vtable-wrap">
           <table className="vtable">
             <tbody>
-              <AddrRow name="CubraMarkets" role="Markets, sealed pools, settlement, claims" address={ADDRESSES.markets} />
+              <AddrRow name="CubraMarkets" role="Markets, odds, sealed batches, claims" address={ADDRESSES.markets} />
               <AddrRow name="CubraVault" role="Your sealed Cubra balance" address={ADDRESSES.vault} />
               <AddrRow name="cUSDC" role="Confidential USDC (ERC-7984 wrapper)" address={ADDRESSES.cusdc} />
               <AddrRow name="USDC" role="Public test USDC, used for bonds" address={ADDRESSES.usdc} />
@@ -199,16 +197,12 @@ export default function VerifyPage() {
         <ol className="vlist">
           <li>{SIDE_HIDDEN}</li>
           <li>{FAILED_BET}</li>
-          <li>{MINIMUM_RULE}</li>
-          {SETTLEMENT.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-          <li>{WINNER_MATH}</li>
+          <li>{BATCH_RULE(3, '5 minutes')}</li>
           <li>{USER_DECRYPTION}</li>
         </ol>
         <h3 className="t-h vsub">Limits and trust, stated plainly</h3>
         <ul className="vlist">
-          <li>{NEAR_MINIMUM}</li>
+          <li>{SMALL_MARKET_NOTE}</li>
           <li>{ORACLE_TRUST}</li>
           <li>{KMS_THRESHOLD}</li>
           <li>{PERMIT_SCOPE_FOR(PERMIT_TTL_DAYS)}</li>
@@ -221,17 +215,7 @@ export default function VerifyPage() {
         </h2>
         <ul className="vlist mono-list">
           <li>
-            <span className="mono">contracts/</span> <span className="steel">npm test: unit, randomized reference model, ACL and privacy, HCU tests</span>
-          </li>
-          <li>
-            <span className="mono">contracts/HCU_REPORT.md</span> <span className="steel">FHE cost per action</span>
-          </li>
-          <li>
-            <span className="mono">app/scripts/e2e-local.mjs</span>{' '}
-            <span className="steel">
-              the whole Phase 1 flow through this app on a local node: deposit, hidden and public bets, reveal, settlement, claims by you and by the keeper,
-              a private “minimum not met” refund, a settlement-timeout refund, and the checks above
-            </span>
+            <span className="mono">contracts/</span> <span className="steel">npm test: the market maker, the vault, rounds and admin-power tests</span>
           </li>
           <li>
             <span className="mono">services/</span>{' '}
@@ -327,7 +311,7 @@ function VaultBindingCheck() {
 }
 
 type SweepRow = { id: bigint; q: string; n: number; pub: string[] };
-type Sweep = { rows: SweepRow[]; grants: Awaited<ReturnType<typeof reads.publicGrants>> };
+type Sweep = { rows: SweepRow[] };
 
 /**
  * H-02 and CONFIDENTIALITY §7 rule 4: no value is ever made publicly decryptable. Live, from views: every sealed
@@ -347,21 +331,20 @@ function NothingPublicCheck() {
     try {
       const rows = await Promise.all(
         list.map(async (m): Promise<SweepRow> => {
-          const [h, met] = await Promise.all([reads.sealedHandles(m.id), reads.minimumMetHandle(m.id).catch(() => zeroHash as Hex)]);
+          const h = await reads.sealedHandles(m.id);
           const named: [string, Hex][] = [
-            ['Yes pool', h.poolYes],
-            ['No pool', h.poolNo],
-            ['Yes count', h.qualYes],
-            ['No count', h.qualNo],
-            ['multiplier', h.multiplier],
-            ['minimum met', met],
+            ['batch Yes total', h.batchYes],
+            ['batch No total', h.batchNo],
+            ['owed on Yes', h.owedYes],
+            ['owed on No', h.owedNo],
+            ['collected', h.collected],
           ];
           const live = named.filter(([, x]) => x !== zeroHash);
           const pubs = await Promise.all(live.map(([, x]) => reads.isPublic(x)));
           return { id: m.id, q: m.question, n: live.length, pub: live.filter((_, i) => pubs[i]).map(([k]) => k) };
         }),
       );
-      setRes({ rows, grants: await reads.publicGrants() });
+      setRes({ rows });
     } catch (e) {
       setErr(e instanceof Error ? e.message.split('\n')[0] : String(e));
     } finally {
@@ -369,15 +352,15 @@ function NothingPublicCheck() {
     }
   };
   const handles = res ? res.rows.reduce((a, r) => a + r.n, 0) : 0;
-  const pubCount = res ? res.rows.reduce((a, r) => a + r.pub.length, 0) + (res.grants?.count ?? 0) : 0;
+  const pubCount = res ? res.rows.reduce((a, r) => a + r.pub.length, 0) : 0;
   return (
     <section className="vsec" id="public" aria-labelledby="v-pub">
       <h2 className="t-title" id="v-pub">
-        Nothing is public
+        The maker’s book stays sealed
       </h2>
       <p className="vline">
-        Asks Zama’s ACL whether any sealed value of any market is publicly decryptable: both pools, both counts,
-        the multiplier and the “minimum met” bit. None should be.
+        Asks Zama’s ACL whether any market’s raw batch totals or the market maker’s book are publicly decryptable. None
+        should be: only the noisy totals of a priced batch and what bettors unveil are ever opened.
       </p>
       <div className="acl-ctl">
         <button type="button" className="btn btn-ghost" disabled={busy || !list.length} aria-busy={busy || undefined} onClick={() => void run()}>
@@ -424,11 +407,6 @@ function NothingPublicCheck() {
               </table>
             </div>
           </details>
-          <p className="vline">
-            {res.grants
-              ? `Public-decryption grants ever made by CubraMarkets or CubraVault (the ACL’s AllowedForDecryption events, from block ${res.grants.fromBlock}): ${res.grants.count}.`
-              : 'This covers the values the contracts hold now. Earlier values and every grant ever made are in the ACL’s events, which this RPC doesn’t serve: run npm run verify:acl in services/ for that part.'}
-          </p>
         </>
       )}
     </section>
@@ -468,11 +446,11 @@ function AclCheck() {
       ];
       const lines: Line[] = [{ k: `market #${m.id}`, v: m.question }];
       const named: [string, Hex][] = [
-        ['Yes pool', h.poolYes],
-        ['No pool', h.poolNo],
-        ['Yes bettors (count)', h.qualYes],
-        ['No bettors (count)', h.qualNo],
-        ['multiplier', h.multiplier],
+        ['batch Yes total', h.batchYes],
+        ['batch No total', h.batchNo],
+        ['owed on Yes', h.owedYes],
+        ['owed on No', h.owedNo],
+        ['collected', h.collected],
       ];
       for (const [k, handle] of named) {
         if (handle === zeroHash) {
@@ -490,25 +468,6 @@ function AclCheck() {
           h: handle,
           v: `public: ${pub ? 'YES' : 'no'} · markets contract: ${contract ? 'yes' : 'no'} · ${who.map(([n], i) => `${n}: ${others[i] ? 'YES' : 'no'}`).join(' · ')}`,
           ok: !pub && !anyone,
-        });
-      }
-      // H-02: the sealed "minimum met" bit. Never public; allowed to the markets contract and to each account
-      // that has claimed in this market, and to nobody else.
-      const met = await reads.minimumMetHandle(m.id).catch(() => zeroHash as Hex);
-      if (met !== zeroHash) {
-        const [pub, contract, ...allowed] = await Promise.all([
-          reads.isPublic(met),
-          reads.isAllowed(met, MARKETS_ADDRESS),
-          ...who.map(([, a]) => reads.isAllowed(met, a)),
-        ]);
-        const claimed = await Promise.all(who.map(([, a]) => reads.position(m.id, a).then((x) => x.claimed, () => false)));
-        lines.push({
-          k: 'minimum met (bit)',
-          h: met,
-          v: `public: ${pub ? 'YES' : 'no'} · markets contract: ${contract ? 'yes' : 'no'} · ${who
-            .map(([n], i) => `${n}: ${allowed[i] ? (claimed[i] ? 'yes, has claimed' : 'YES, has not claimed') : 'no'}`)
-            .join(' · ')}`,
-          ok: !pub && who.every((_, i) => !allowed[i] || claimed[i]),
         });
       }
       if (you) {
@@ -551,9 +510,8 @@ function AclCheck() {
         ACL check
       </h2>
       <p className="vline">
-        Reads Zama’s ACL contract at <span className="mono">{ADDRESSES.acl}</span>: who may decrypt each sealed value of a market. Pools,
-        counts and the multiplier should be decryptable by no wallet; the markets contract may compute on them. The “minimum met” bit only by wallets that
-        have claimed in that market.
+        Reads Zama’s ACL contract at <span className="mono">{ADDRESSES.acl}</span>: who may decrypt each sealed value of a market. The raw
+        batch totals and the market maker’s book should be decryptable by no wallet; the markets contract may compute on them.
       </p>
       <div className="acl-ctl">
         <label className="sr" htmlFor="acl-m">
@@ -581,7 +539,7 @@ function AclCheck() {
             </span>
           ))}
           {pass !== undefined && (pass
-              ? 'RESULT  no wallet can decrypt the pools, counts or multiplier, and only wallets that claimed can decrypt the minimum bit.'
+              ? 'RESULT  no wallet can decrypt the batch totals or the maker’s book.'
               : 'RESULT  check the lines marked above.')}
         </pre>
       )}

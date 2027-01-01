@@ -105,10 +105,44 @@ export function useDeadlines(id: bigint | undefined, enabled = true) {
 export function useVoidReason(m: Market | undefined) {
   const voided = m?.state === MarketState.Voided;
   return useQuery({
-    queryKey: ['cubra', 'void', m?.id.toString(), m?.settleDone],
+    queryKey: ['cubra', 'void', m?.id.toString()],
     queryFn: () => reads.voidReason(m as Market),
     enabled: READS_READY && voided,
     staleTime: Infinity,
+  });
+}
+
+/** The latest batches of a market (newest last): the waiting one and the odds history. */
+export function useBatches(m: Market | undefined, last = 6) {
+  return useQuery({
+    queryKey: ['cubra', 'batches', m?.id.toString(), m?.batches, m?.pricing],
+    queryFn: () => {
+      const n = (m as Market).batches;
+      const from = Math.max(0, n - last);
+      return Promise.all(Array.from({ length: n - from }, (_, i) => reads.batch((m as Market).id, from + i)));
+    },
+    enabled: READS_READY && m !== undefined,
+    refetchInterval: 8_000,
+  });
+}
+
+/** One batch, such as the one your order waits in. */
+export function useBatch(id: bigint, index: number | undefined) {
+  return useQuery({
+    queryKey: ['cubra', 'batch', id.toString(), index],
+    queryFn: () => reads.batch(id, index as number),
+    enabled: READS_READY && index !== undefined && index >= 0,
+    refetchInterval: 8_000,
+  });
+}
+
+/** What bettors in this market made public. */
+export function useReveals(id: bigint) {
+  return useQuery({
+    queryKey: ['cubra', 'reveals', id.toString()],
+    queryFn: () => reads.reveals(id),
+    enabled: READS_READY,
+    refetchInterval: 15_000,
   });
 }
 
@@ -172,19 +206,6 @@ export function usePayout(id: bigint | undefined, enabled = true) {
     queryKey: ['cubra', 'payout', id?.toString(), address],
     queryFn: () => reads.payout(id as bigint, address as Address),
     enabled: READS_READY && enabled && id !== undefined && Boolean(address),
-  });
-}
-
-/**
- * The sealed "minimum met" bit of a market (H-02), as a handle to reveal. Enable it only for a settled market the
- * connected account has claimed in: the claim allows that account, and only it, to decrypt the bit. Never public.
- */
-export function useMinimumMet(id: bigint | undefined, enabled = true) {
-  return useQuery({
-    queryKey: ['cubra', 'minimumMet', id?.toString()],
-    queryFn: async (): Promise<Sealed> => ({ handle: await reads.minimumMetHandle(id as bigint), contract: MARKETS_ADDRESS as Address }),
-    enabled: READS_READY && enabled && id !== undefined && Boolean(MARKETS_ADDRESS),
-    staleTime: Infinity,
   });
 }
 
@@ -347,6 +368,10 @@ const IDLE: RunState = { stage: null, stages: [], at: {}, busy: false };
 /** Contract errors the app can name (the exported ABIs carry them, so viem decodes the revert). */
 const NAMED: Record<string, string> = {
   CubraAlreadyClaimed: 'Already claimed: it’s in your Cubra balance, sealed.',
+  CubraStillPricing: 'Your earlier order is being priced right now. Try again in a minute. Nothing was taken.',
+  CubraBatchNotReady: 'This batch isn’t ready yet: it needs 3 accounts and a few minutes. Nothing was taken.',
+  CubraNoOrder: 'There is no waiting order to take back.',
+  CubraNoLiquidity: 'The market maker is out of test liquidity for new markets. Nothing was taken.',
   CubraTooEarly: 'Too early for this step. Nothing was taken.',
   CubraBettingClosed: 'Betting has closed on this market. Nothing was taken.',
   CubraDeadlinePassed: 'The deadline for this step has passed. Nothing was taken.',
@@ -518,16 +543,7 @@ export function bitOf(revealed: Record<Hex, Clear>, handle: Hex | undefined): bo
 }
 
 /** Display phase of a market, combining its state with the clock. */
-export type Phase =
-  | 'open'
-  | 'closing'
-  | 'voided'
-  | 'awaiting'
-  | 'proposed'
-  | 'challenged'
-  | 'resolved'
-  | 'settling'
-  | 'settled';
+export type Phase = 'open' | 'closing' | 'voided' | 'awaiting' | 'proposed' | 'challenged' | 'resolved';
 
 export function phaseOf(m: Market, now = chainNow()): Phase {
   switch (m.state) {
@@ -545,10 +561,6 @@ export function phaseOf(m: Market, now = chainNow()): Phase {
       return 'challenged';
     case MarketState.Resolved:
       return 'resolved';
-    case MarketState.Settling:
-      return 'settling';
-    case MarketState.Settled:
-      return 'settled';
     default:
       return 'open';
   }

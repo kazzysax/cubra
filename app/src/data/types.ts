@@ -15,8 +15,6 @@ export const MarketState = {
   Proposed: 3,
   Challenged: 4,
   Resolved: 5,
-  Settling: 6,
-  Settled: 7,
 } as const;
 export type MarketState = (typeof MarketState)[keyof typeof MarketState];
 
@@ -33,8 +31,12 @@ export interface Market {
   closeTime: number;
   proposedAt: number;
   outcome: boolean;
-  settleDone: number;
-  settleTotal: number;
+  /** YES price in basis points (5000 = 50%). */
+  price: number;
+  /** Batches ever opened. */
+  batches: number;
+  /** A batch is closed and waits for its public decryption. */
+  pricing: boolean;
   /** Optional logo, a file shipped under app/public/markets/ ("/markets/<file>"). Never a third-party URL. */
   image?: string;
   /** Optional short context the question leaves out, such as the two teams of a match. */
@@ -42,11 +44,42 @@ export interface Market {
 }
 
 export interface Position {
+  /** Batch index + 1 of an order not yet booked into the position, or 0. */
+  pendingBatch: number;
+  pendingYes: Hex;
+  pendingNo: Hex;
+  sharesYes: Hex;
+  sharesNo: Hex;
   stakeYes: Hex;
   stakeNo: Hex;
+  refund: Hex;
   claimed: boolean;
   publicYes: boolean;
   publicNo: boolean;
+}
+
+export const BatchState = { Collecting: 0, Pricing: 1, Priced: 2, Refunded: 3 } as const;
+
+export interface Batch {
+  index: number;
+  openedAt: number;
+  closedAt: number;
+  bettors: number;
+  state: number;
+  openPrice: number;
+  fillPrice: number;
+  newPrice: number;
+  totalYes: Hex;
+  totalNo: Hex;
+}
+
+/** What one bettor made public. The handles are publicly decryptable. */
+export interface Reveal {
+  account: Address;
+  side: boolean;
+  amount: boolean;
+  yes: Hex;
+  no: Hex;
 }
 
 export interface Params {
@@ -58,14 +91,12 @@ export interface Params {
   challengeBond: bigint;
   challengeWindow: number;
   creatorDeadline: number;
-  feeBps: number;
+  /** Accounts a batch needs before it can be priced. */
   minBettors: number;
-  minStake: bigint;
-  settleStepsPerTx: number;
+  batchWindow: number;
+  marketLiquidity: bigint;
   /** Seconds after close: a market still without a final outcome can then be cancelled (refunds). */
   resolutionTimeout: number;
-  /** Seconds after the outcome: a market whose settlement didn't finish can then be cancelled (refunds). */
-  settlementTimeout: number;
 }
 
 /**
@@ -79,14 +110,8 @@ export interface Deadlines {
   voidableAfter: number;
 }
 
-/**
- * Why a market was cancelled: only the public timeouts cancel a market (H-02). The minimum rule never does; a
- * market below it settles, and every claim pays back the exact stake, sealed. All refunds are exact stakes.
- * - resolution: no final outcome within the resolution timeout of close.
- * - settlement: the outcome was set, but settlement didn't finish within the settlement timeout.
- * - timeout: one of the two, and this RPC can't tell which.
- */
-export type VoidReason = 'resolution' | 'settlement' | 'timeout';
+/** Why a market was cancelled: only one public timeout cancels a market, no outcome in time. */
+export type VoidReason = 'resolution';
 
 /** The vault's binding to its one markets contract (challenger C-01), read live for the Verify page. */
 export interface VaultBinding {
@@ -100,13 +125,13 @@ export interface VaultBinding {
   marketsVault: Address;
 }
 
-/** Handles nobody may decrypt (pools, qualifying counters, multiplier). For the public ACL check. */
+/** Handles no wallet should be able to decrypt: the current batch's totals and the market maker's book. */
 export interface SealedHandles {
-  poolYes: Hex;
-  poolNo: Hex;
-  qualYes: Hex;
-  qualNo: Hex;
-  multiplier: Hex;
+  batchYes: Hex;
+  batchNo: Hex;
+  owedYes: Hex;
+  owedNo: Hex;
+  collected: Hex;
 }
 
 /** A sealed value the connected account may decrypt: its handle and the contract that holds it. */
@@ -149,11 +174,10 @@ export interface CubraReads {
   cusdcBalance(account: Address): Promise<Sealed>;
   usdcBalance(account: Address): Promise<bigint>;
   params(): Promise<Params>;
-  /**
-   * The sealed "minimum met" bit (ebool handle; zero hash before the first settleStep). Never public: only the
-   * markets contract and each account that has claimed may decrypt it.
-   */
-  minimumMetHandle(id: bigint): Promise<Hex>;
+  /** One batch of a market's orders. */
+  batch(id: bigint, index: number): Promise<Batch>;
+  /** What bettors in this market chose to make public. */
+  reveals(id: bigint): Promise<Reveal[]>;
   deadlines(id: bigint): Promise<Deadlines>;
   /** Bonds the markets contract holds for `account` to withdraw (plain USDC, public). */
   bondCredit(account: Address): Promise<bigint>;
@@ -242,7 +266,7 @@ export interface CubraActions {
    */
   claim(id: bigint, on: OnStage): Promise<void>;
   createCommunity(q: string, category: string, closeTime: number, criteria: string, on: OnStage): Promise<void>;
-  createImported(q: string, category: string, closeTime: number, sourceRef: string, on: OnStage): Promise<void>;
+  createImported(q: string, category: string, closeTime: number, sourceRef: string, openPrice: number, on: OnStage): Promise<void>;
   proposeOutcome(id: bigint, outcome: boolean, on: OnStage): Promise<void>;
   challenge(id: bigint, on: OnStage): Promise<void>;
   finalize(id: bigint, on: OnStage): Promise<void>;
@@ -253,7 +277,14 @@ export interface CubraActions {
   closeNow(id: bigint, on: OnStage): Promise<void>;
   /** Send the connected account its credited bonds. */
   withdrawBonds(on: OnStage): Promise<void>;
-  settleStep(id: bigint, maxSteps: number, on: OnStage): Promise<void>;
+  /** Take back an order whose batch hasn't been closed for pricing. */
+  cancelOrder(id: bigint, on: OnStage): Promise<void>;
+  /** Anyone: close the ready batch if needed, get Zama's public decryption of its totals, and move the odds. */
+  moveOdds(id: bigint, on: OnStage): Promise<void>;
+  /** Make your own side, amount or both public. Never your wallet. */
+  reveal(id: bigint, side: boolean, amount: boolean, on: OnStage): Promise<void>;
+  /** Public decryption of values their owners made public. */
+  publicValues(handles: Hex[]): Promise<Record<Hex, Clear>>;
   /** User decryption of the connected account's own values. Asks for a permit signature when needed. */
   decrypt(items: Sealed[], on: OnStage): Promise<Record<Hex, Clear>>;
   /** Drop this browser's decryption permits for the connected account (the next Reveal asks to sign again). */

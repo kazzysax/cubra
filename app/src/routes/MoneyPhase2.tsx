@@ -160,7 +160,7 @@ export default function MoneyPhase2() {
       {(mint.busy || mint.error || mint.stage === 'done') && (
         <div className="mint-st">
           {mint.stage === 'done' && !mint.error ? (
-            <OkLine ok title="Test USDC received">Public: your wallet received {formatAmount(TEST_MINT)} USDC. Normal USDC is always public.</OkLine>
+            <OkLine ok title="Test USDC received">Public: your wallet received test USDC. Normal USDC is always public.</OkLine>
           ) : (
             <>
               <Steps run={mint} plan={TX_STEPS} />

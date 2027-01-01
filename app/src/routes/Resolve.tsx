@@ -46,7 +46,7 @@ export default function ResolvePage() {
       <div className="ph">
         <div>
           <h1 className="d-l">Resolution</h1>
-          <p className="ph-sub">Outcomes are public. Positions, pools and payouts stay sealed through all of it.</p>
+          <p className="ph-sub">Outcomes are public. Positions and payouts stay sealed through all of it.</p>
         </div>
       </div>
       {!CONTRACTS_READY && <NotDeployed />}

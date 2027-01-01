@@ -22,7 +22,7 @@ import { fheTarget, zamaCommon } from './zama';
 
 export type ProfileActions = Pick<
   CubraActions,
-  'bet' | 'claim' | 'decrypt' | 'resetPrivate' | 'claimDepositRound' | 'claimDepositRounds' | 'requestWithdrawal' | 'closeWithdrawalRound' | 'cancelWithdrawal'
+  'bet' | 'claim' | 'cancelOrder' | 'reveal' | 'decrypt' | 'resetPrivate' | 'claimDepositRound' | 'claimDepositRounds' | 'requestWithdrawal' | 'closeWithdrawalRound' | 'cancelWithdrawal'
 >;
 
 /** Below this the profile asks the relayer for gas before it sends. */
@@ -131,6 +131,14 @@ export function profileChain(key: Hex): { actions: ProfileActions; dispose: () =
         if (await paid().catch(() => false)) return on('done', { note: ALREADY_PAID });
         throw e;
       }
+    },
+    async cancelOrder(id, on) {
+      await send(on, { address: markets(), abi: M, functionName: 'cancelOrder', args: [id] });
+      on('done');
+    },
+    async reveal(id, side, amount, on) {
+      await send(on, { address: markets(), abi: M, functionName: 'reveal', args: [id, side, amount] });
+      on('done');
     },
     async decrypt(items, on) {
       const contracts = [...new Set(items.map((i) => i.contract))];

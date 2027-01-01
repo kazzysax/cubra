@@ -1,6 +1,6 @@
 /**
  * Team tools: for the admin and oracle wallets. Plain and dense. Nothing here can read a stake,
- * a side, a pool or a payout: every action is a public call on public state.
+ * a side or a payout: every action is a public call on public state.
  */
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -42,7 +42,7 @@ export default function TeamPage() {
             </Link>
           }
         >
-          Connect the admin or oracle wallet to use these tools. The public steps (settlement, cancelling a timed-out market) run from each market page, for anyone.
+          Connect the admin or oracle wallet to use these tools. The public steps (moving the odds, cancelling a timed-out market) run from each market page, for anyone.
         </Empty>
       </div>
     );
@@ -53,7 +53,6 @@ export default function TeamPage() {
   const importedAwaiting = by(['awaiting']).filter((m) => m.kind === MarketKind.Imported);
   const communityAwaiting = by(['awaiting']).filter((m) => m.kind === MarketKind.Community);
   const challenged = by(['challenged']);
-  const keeper = by(['resolved', 'settling']);
 
   return (
     <div className="wrap pb team">
@@ -139,13 +138,6 @@ export default function TeamPage() {
 
       {isAdmin && <CreateImported />}
 
-      <Panel title="Keeper steps" sub="Public. Anyone can run these; they reveal nothing.">
-        {keeper.length ? (
-          keeper.map((m) => <KeeperRow key={String(m.id)} m={m} now={now} steps={p?.settleStepsPerTx || 16} />)
-        ) : (
-          <p className="steel">No market needs a keeper step.</p>
-        )}
-      </Panel>
     </div>
   );
 }
@@ -214,35 +206,6 @@ function OverdueRow({ m, now }: { m: Market; now: number }) {
   );
 }
 
-function KeeperRow({ m, now, steps }: { m: Market; now: number; steps: number }) {
-  const phase = phaseOf(m, now);
-  const settling = phase === 'resolved' || phase === 'settling';
-  const dl = useDeadlines(m.id, settling);
-  // H-01: past the settlement timeout, finalize cancels the market with exact refunds (the keeper service does this too).
-  const timedOut = settling && Boolean(dl.data && dl.data.voidableAfter > 0 && now > dl.data.voidableAfter);
-  const label = timedOut ? 'Cancel with refunds' : `Run settlement steps (${m.settleDone} of ${m.settleTotal})`;
-  return (
-    <Row
-      m={m}
-      sub={
-        timedOut ? `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement didn’t finish in time.` : `Resolved ${m.outcome ? 'Yes' : 'No'}. Settlement.`
-      }
-    >
-      {(go, a) => (
-        <button
-          type="button"
-          className="btn btn-ghost sm"
-          onClick={() =>
-            go((on) => (timedOut ? a.finalize(m.id, on) : a.settleStep(m.id, steps, on)))
-          }
-        >
-          {label}
-        </button>
-      )}
-    </Row>
-  );
-}
-
 function CreateImported() {
   const { actions, ready } = useActions();
   const run = useRun();
@@ -250,8 +213,10 @@ function CreateImported() {
   const [cat, setCat] = useState<string>(CATEGORIES[0]);
   const [close, setClose] = useState('');
   const [src, setSrc] = useState('');
+  const [odds, setOdds] = useState('50');
+  const openPrice = Math.round(Number(odds) * 100);
   const closeTime = close ? Math.floor(new Date(close).getTime() / 1000) : 0;
-  const valid = q.trim().endsWith('?') && q.trim().length >= 10 && closeTime > chainNow() + 600 && src.trim().length > 3;
+  const valid = q.trim().endsWith('?') && q.trim().length >= 10 && closeTime > chainNow() + 600 && src.trim().length > 3 && openPrice >= 200 && openPrice <= 9800;
   const ok = run.stage === 'done' && !run.error && !run.busy;
   return (
     <section className="panel tpanel">
@@ -264,7 +229,7 @@ function CreateImported() {
         onSubmit={(e) => {
           e.preventDefault();
           if (valid)
-            void run.run((on) => actions.createImported(q.trim(), cat, closeTime, src.trim(), on), {
+            void run.run((on) => actions.createImported(q.trim(), cat, closeTime, src.trim(), openPrice, on), {
               title: 'Adding a market',
               success: 'Market added',
               to: '/markets',
@@ -287,6 +252,10 @@ function CreateImported() {
         <label>
           Betting closes
           <input className="inp" type="datetime-local" value={close} onChange={(e) => setClose(e.target.value)} />
+        </label>
+        <label>
+          Opening odds of Yes, %
+          <input className="inp" type="number" min={2} max={98} value={odds} onChange={(e) => setOdds(e.target.value)} />
         </label>
         <label className="wide">
           What decides it

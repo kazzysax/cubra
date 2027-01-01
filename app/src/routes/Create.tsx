@@ -45,6 +45,8 @@ export default function CreatePage() {
 
   const p = params.data;
   const bond = p?.creatorBond ?? 0n;
+  // The creator also backs their market's odds: it pays winners if the bets are one-sided.
+  const liquidity = p?.marketLiquidity ?? 0n;
   const closeTime = close ? Math.floor(new Date(close).getTime() / 1000) : 0;
   const usdc = bal.data?.usdc;
   const errors = {
@@ -60,7 +62,7 @@ export default function CreatePage() {
     criteria: criteria.trim().length < 12 ? 'Say exactly what decides Yes, and the source you’ll use.' : undefined,
   };
   const valid = Object.values(errors).every((e) => !e);
-  const shortBond = usdc !== undefined && usdc < bond;
+  const shortBond = usdc !== undefined && usdc < bond + liquidity;
   const done = run.stage === 'done' && !run.error && !run.busy;
 
   const preview: Market = {
@@ -75,8 +77,9 @@ export default function CreatePage() {
     closeTime: closeTime || now + 7 * 86400,
     proposedAt: 0,
     outcome: false,
-    settleDone: 0,
-    settleTotal: 64,
+    price: 5_000,
+    batches: 0,
+    pricing: false,
   };
 
   const submit = () => {
@@ -202,7 +205,7 @@ export default function CreatePage() {
             <div className="bond">
               <div className="r">
                 <span>
-                  Bond: <b className="num">{p ? formatAmount(bond) : '…'} USDC</b>, public. Returned to you (withdraw it on the Resolution page) if your outcome stands or the market is cancelled.
+                  Bond: <b className="num">{p ? formatAmount(bond) : '…'} USDC</b>, public. Returned to you (withdraw it on the Resolution page) if your outcome stands or the market is cancelled. You also put in {p ? formatAmount(liquidity) : '…'} USDC of liquidity, which pays winners; it is returned only if nobody ever bets.
                 </span>
                 <WhoTag all>Everyone</WhoTag>
               </div>
@@ -217,7 +220,7 @@ export default function CreatePage() {
 
             {shortBond && (
               <p className="hint warn">
-                You need {formatAmount(bond)} USDC in your wallet for the bond.{' '}
+                You need {formatAmount(bond + liquidity)} USDC in your wallet: the bond and the market’s liquidity.{' '}
                 <Link className="link" to="/money#get">
                   Get test USDC
                 </Link>

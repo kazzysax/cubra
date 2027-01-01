@@ -12,51 +12,41 @@ import { Empty, ErrorState, PageLoading } from '../components/States';
 import { OkLine, Steps } from '../components/Steps';
 import { Ticket, type Side } from '../components/Ticket';
 import { WhoCanSeePanel } from '../components/WhoCanSee';
-import { MINIMUM_SEALED, MINIMUM_SHORT, PERMIT_NOTE_FOR, REFUNDED_MINIMUM, REFUNDED_MINIMUM_NOTE } from '../lib/privacy';
+import { BATCH_RULE, PERMIT_NOTE_FOR, REVEAL_NOTE } from '../lib/privacy';
 import { useActions } from '../data/actionsContext';
 import {
   MARKETS_ADDRESS,
-  bitOf,
   isRevealed,
   isBettable,
   phaseOf,
+  useBatch,
+  useBatches,
   useBettorCount,
   useDeadlines,
   useHasPosition,
   useMarket,
   useMe,
-  useMinimumMet,
   useParams,
   usePayout,
   usePosition,
   useReveal,
+  useReveals,
   useRun,
   useVoidReason,
   valueOf,
   type Phase,
 } from '../data/hooks';
 import { forget } from '../data/session';
-import { ALREADY_PAID, MarketKind, MarketState, type Market, type Sealed, type VoidReason } from '../data/types';
-import { duration, formatAmount, formatClose, formatDate, shortAddress } from '../lib/format';
+import { ALREADY_PAID, BatchState, MarketKind, MarketState, type Clear, type Market, type Reveal, type Sealed, type VoidReason } from '../data/types';
+import { cents, duration, formatAmount, formatClose, formatDate, pct, shortAddress } from '../lib/format';
 import { marketArtSrc } from '../lib/marketArt';
 import { MOBILE, useMedia } from '../lib/media';
 import { busyLabel, TX_STEPS } from '../lib/stages';
 import { countdown, useNow } from '../lib/time';
 
-/** One sentence on why a market was cancelled. `days` are the contract's timeouts, read from its views. */
-function voidLine(why: VoidReason | null, p?: { resolutionTimeout: number; settlementTimeout: number }): string {
-  const res = p ? duration(p.resolutionTimeout) : '30 days';
-  const set = p ? duration(p.settlementTimeout) : '30 days';
-  switch (why) {
-    case 'resolution':
-      return `No outcome came within ${res} of close.`;
-    case 'settlement':
-      return `The outcome was set, but settlement didn’t finish within ${set}.`;
-    case 'timeout':
-      return 'No final outcome came in time.';
-    default:
-      return 'This market was cancelled.';
-  }
+/** One sentence on why a market was cancelled. The timeout is read from the contract. */
+function voidLine(why: VoidReason | null, p?: { resolutionTimeout: number }): string {
+  return why ? `No outcome came within ${p ? duration(p.resolutionTimeout) : '30 days'} of close.` : 'This market was cancelled.';
 }
 
 /** Logo, question, status and the public facts: close time, category, how it settles, how many bettors. */
@@ -140,7 +130,7 @@ export default function MarketPage() {
         <div className="mp-main">
           <MarketHead m={m} phase={phase} now={now} />
 
-          <SealedVault m={m} phase={phase} why={why} />
+          <OddsPanel m={m} phase={phase} now={now} />
 
           <section className="panel" aria-labelledby="tlh">
             <h2 className="sr" id="tlh">
@@ -160,7 +150,8 @@ export default function MarketPage() {
             </div>
           )}
           {!bettable && <StatusCard m={m} phase={phase} now={now} why={why} />}
-          <PositionCard m={m} />
+          <PositionCard m={m} now={now} />
+          <Unveiled m={m} />
         </aside>
       </div>
 
@@ -208,26 +199,30 @@ function NotFound() {
   );
 }
 
-/** Where a price chart would be: the pool is sealed, for everyone. The copy follows the market's phase. */
-function SealedVault({ m, phase, why }: { m: Market; phase: Phase; why: VoidReason | null }) {
+/** The live odds, and the batch of sealed orders that moves them next. Anyone can price a ready batch. */
+function OddsPanel({ m, phase, now }: { m: Market; phase: Phase; now: number }) {
   const art = marketArtSrc(m);
   const params = useParams();
-  const minBettors = params.data?.minBettors ?? 3;
-  const minStake = params.data ? formatAmount(params.data.minStake).replace(/\.00$/, '') : '1';
-  let last: string;
-  let rule: string | null;
-  if (phase === 'open' || phase === 'closing') {
-    last = 'Bet what you believe.';
-    rule = MINIMUM_SHORT(minBettors, minStake);
-  } else if (phase === 'voided') {
-    last = why
-      ? 'No outcome came in time. Everyone gets their exact stake back. The pools stay sealed.'
-      : 'Cancelled. Everyone gets their exact stake back. The pools stay sealed.';
-    rule = null;
-  } else {
-    last = phase === 'settled' ? 'Settled on sealed pools. The pools stay sealed, for good.' : 'Betting is over. The pools stay sealed.';
-    rule = MINIMUM_SEALED;
-  }
+  const batches = useBatches(m).data;
+  const { actions, ready } = useActions();
+  const r = useRun();
+  const last = batches?.[batches.length - 1];
+  const priced = batches?.filter((b) => b.state === BatchState.Priced).pop();
+  const need = params.data?.minBettors ?? 3;
+  const window = params.data?.batchWindow ?? 300;
+  const live = phase === 'open' || phase === 'closing' || phase === 'awaiting';
+  const waiting = last?.state === BatchState.Collecting ? last : undefined;
+  const readyAt = waiting ? waiting.openedAt + window : 0;
+  const canMove = live && (m.pricing || Boolean(waiting && waiting.bettors >= need && (now >= readyAt || now >= m.closeTime)));
+
+  let line: string;
+  if (!live) line = 'Last odds before the market closed to bets.';
+  else if (m.pricing) line = 'A batch of bets is closed and waiting to be priced.';
+  else if (!waiting) line = 'No bets waiting. The odds move when the next batch is priced.';
+  else if (waiting.bettors < need) line = `${waiting.bettors} of ${need} accounts in the next batch.`;
+  else if (canMove) line = `${waiting.bettors} accounts in the batch. It is ready to be priced.`;
+  else line = `${waiting.bettors} accounts in the batch. It can be priced in ${countdown(readyAt, now)}.`;
+
   return (
     <section className="vault fx-host fx-auto" aria-labelledby="vh">
       <div className="vault-art fx-plate" aria-hidden="true">
@@ -236,14 +231,35 @@ function SealedVault({ m, phase, why }: { m: Market; phase: Phase; why: VoidReas
       </div>
       <div className="vault-top">
         <div>
-          <h2 id="vh">The pool is sealed.</h2>
-          <p>Nobody can see the pool sizes or the odds: not the Cubra team, not the oracle, not even after settlement. {last}</p>
-          {rule && (
+          <h2 id="vh">{pct(m.price)} chance of Yes</h2>
+          <p aria-live="polite">{line}</p>
+          {priced && (
             <p className="minrule">
               <Icon name="info" />
-              <span>{rule}</span>
+              <span>
+                Last batch moved Yes from {pct(priced.openPrice)} to {pct(priced.newPrice)}.
+              </span>
             </p>
           )}
+          {canMove && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={r.busy || !ready}
+              aria-busy={r.busy || undefined}
+              onClick={() =>
+                void r.run((on) => actions.moveOdds(m.id, on), {
+                  title: 'Pricing the batch',
+                  success: 'The odds moved',
+                  to: `/market/${m.id}`,
+                  toLabel: 'View market',
+                })
+              }
+            >
+              {r.busy ? busyLabel(r.stage) : 'Move the odds'}
+            </button>
+          )}
+          {r.error && <p className="hint">{r.error}</p>}
         </div>
       </div>
       <div className="pools">
@@ -251,11 +267,11 @@ function SealedVault({ m, phase, why }: { m: Market; phase: Phase; why: VoidReas
           <div className="pool" key={String(yes)}>
             <div className="k">
               <span>
-                <span className={yes ? 'y' : 'n'}>{yes ? 'Yes' : 'No'}</span> pool
+                <span className={yes ? 'y' : 'n'}>{yes ? 'Yes' : 'No'}</span> share
               </span>
-              <SealedTag>Nobody</SealedTag>
+              <span>pays 1 cUSDC</span>
             </div>
-            <Dots count={8} label="Sealed for everyone" />
+            <b className="num">{cents(yes ? m.price : 10_000 - m.price)}</b>
           </div>
         ))}
       </div>
@@ -263,21 +279,74 @@ function SealedVault({ m, phase, why }: { m: Market; phase: Phase; why: VoidReas
   );
 }
 
+/** What bettors chose to show: side, amount or both. Their wallet is already public; the rest stays sealed. */
+function Unveiled({ m }: { m: Market }) {
+  const list = useReveals(m.id).data;
+  const { actions, ready } = useActions();
+  const [values, setValues] = useState<Record<Hex, Clear>>({});
+  const r = useRun();
+  if (!list || list.length === 0) return null;
+  const handles = list.flatMap((x) => [x.yes, x.no]).filter((h) => h !== zeroHash);
+  const opened = handles.every((h) => h in values);
+  const text = (x: Reveal): string => {
+    const yes = values[x.yes];
+    const no = x.no === zeroHash ? undefined : values[x.no];
+    if (x.side && x.amount) {
+      return [
+        typeof yes === 'bigint' && yes > 0n ? `${formatAmount(yes)} on Yes` : '',
+        typeof no === 'bigint' && no > 0n ? `${formatAmount(no)} on No` : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+    }
+    if (x.amount) return typeof yes === 'bigint' ? `${formatAmount(yes)} cUSDC` : '';
+    return yes && no ? 'Yes and No' : yes ? 'Yes' : no ? 'No' : '';
+  };
+  return (
+    <section className="pos" aria-labelledby="uh">
+      <div className="pos-h">
+        <h2 className="t-h" id="uh">
+          Unveiled by bettors
+        </h2>
+        {!opened && (
+          <button
+            type="button"
+            className="txtbtn"
+            disabled={r.busy || !ready}
+            onClick={() =>
+              void r.run(async (on) => {
+                setValues(await actions.publicValues(handles));
+                on('done');
+              })
+            }
+          >
+            {r.busy ? 'Opening…' : 'Show'}
+          </button>
+        )}
+      </div>
+      {list.map((x) => (
+        <div className="r" key={x.account}>
+          <span className="mono">{shortAddress(x.account)}</span>
+          <span className="v num">{opened ? text(x) || 'Nothing' : x.side && x.amount ? 'Side and amount' : x.side ? 'Side' : 'Amount'}</span>
+        </div>
+      ))}
+      {r.error && <p className="hint">{r.error}</p>}
+    </section>
+  );
+}
+
 type TlState = 'done' | 'now' | 'todo';
 
 function Timeline({ m, phase, why }: { m: Market; phase: Phase; why: VoidReason | null }) {
-  const order: Phase[] = ['open', 'closing', 'awaiting', 'proposed', 'challenged', 'resolved', 'settling', 'settled'];
+  const order: Phase[] = ['open', 'closing', 'awaiting', 'proposed', 'challenged', 'resolved'];
   const at = order.indexOf(phase);
   const st = (from: Phase[], doneAfter: Phase): TlState => (from.includes(phase) ? 'now' : at > order.indexOf(doneAfter) ? 'done' : 'todo');
   const community = m.kind === MarketKind.Community;
   let steps: { b: string; small: ReactNode; s: TlState }[];
   if (phase === 'voided') {
-    const cause: { b: string; small: string } =
-      why === 'settlement'
-        ? { b: 'No outcome in time', small: 'Settlement didn’t finish' }
-        : why
-          ? { b: 'No outcome in time', small: 'Cancelled after the timeout' }
-          : { b: 'Cancelled', small: 'Refunds for everyone' };
+    const cause: { b: string; small: string } = why
+      ? { b: 'No outcome in time', small: 'Cancelled after the timeout' }
+      : { b: 'Cancelled', small: 'Refunds for everyone' };
     steps = [
       { b: 'Created', small: formatDate(m.createdAt), s: 'done' },
       { b: 'Betting closed', small: formatDate(m.closeTime), s: 'done' },
@@ -312,12 +381,7 @@ function Timeline({ m, phase, why }: { m: Market; phase: Phase; why: VoidReason 
           ),
         s: st(['awaiting', 'proposed', 'challenged'], 'challenged'),
       },
-      {
-        b: 'Settlement',
-        small: phase === 'settling' ? `Step ${m.settleDone} of ${m.settleTotal}` : 'On sealed pools',
-        s: st(['resolved', 'settling'], 'settling'),
-      },
-      { b: 'Payouts', small: phase === 'settled' ? 'Open, claim yours' : 'Claim yours', s: phase === 'settled' ? 'now' : 'todo' },
+      { b: 'Payouts', small: phase === 'resolved' ? 'Open, claim yours' : 'Claim yours', s: phase === 'resolved' ? 'now' : 'todo' },
     ];
   }
   return (
@@ -345,8 +409,6 @@ function splitResolution(raw: string): { text?: string; url?: string } {
 function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: boolean) => void }) {
   const params = useParams();
   const p = params.data;
-  const minBettors = p?.minBettors ?? 3;
-  const minStake = p ? formatAmount(p.minStake).replace(/\.00$/, '') : '1';
   const community = m.kind === MarketKind.Community;
   const r = splitResolution(m.resolution);
   const summary = r.text ?? 'Resolves by the official result';
@@ -361,10 +423,7 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
       </summary>
       <div className="body">
         <p>{r.text ?? 'Resolves Yes if the official result is Yes, otherwise No.'}</p>
-        <p>
-          Needs {minBettors} or more bettors on each side, each with at least {minStake} cUSDC. If not, every claim pays back the exact stake, sealed.
-          Stakes, pool sizes and bettors per side are never made public, not even whether the market reached its minimum.
-        </p>
+        <p>{BATCH_RULE(p?.minBettors ?? 3, duration(p?.batchWindow ?? 300))}</p>
         {community ? (
           <p className="steel">
             Community market by <span className="mono">{shortAddress(m.creator)}</span>. The creator proposes the outcome
@@ -395,39 +454,51 @@ function Rules({ m, open, onToggle }: { m: Market; open: boolean; onToggle: (o: 
   );
 }
 
-/** "Your position": sealed until you reveal it. Claim or refund here once the market is over. */
-function PositionCard({ m }: { m: Market }) {
+/** "Your position": sealed until you reveal it. Take back a waiting order, unveil, claim or refund here. */
+function PositionCard({ m, now }: { m: Market; now: number }) {
   const me = useMe();
   const pos = usePosition(m.id);
   const has = useHasPosition(m.id);
   const p = pos.data;
   const payout = usePayout(m.id, Boolean(p?.claimed));
-  // H-02: after a claim in a settled market, only this account may decrypt the sealed "minimum met" bit.
-  const metQ = useMinimumMet(m.id, Boolean(p?.claimed) && m.state === MarketState.Settled);
+  const batch = useBatch(m.id, p && p.pendingBatch > 0 ? p.pendingBatch - 1 : undefined).data;
   const rev = useReveal();
-  const params = useParams();
   const claim = useRun();
+  const act = useRun();
   const { actions, ready } = useActions();
   if (!me.isConnected || !p || !MARKETS_ADDRESS) return null;
-  const hasStake = p.stakeYes !== zeroHash || p.stakeNo !== zeroHash;
+  const pending = p.pendingBatch > 0;
+  const hasStake = pending || p.stakeYes !== zeroHash || p.stakeNo !== zeroHash || p.refund !== zeroHash;
   if (!has && !hasStake) return null;
 
   const contract = MARKETS_ADDRESS;
-  const items: Sealed[] = [p.stakeYes, p.stakeNo].filter((h) => h !== zeroHash).map((handle) => ({ handle, contract }));
+  const items: Sealed[] = [p.stakeYes, p.stakeNo, p.pendingYes, p.pendingNo, p.sharesYes, p.sharesNo, p.refund]
+    .filter((h) => h !== zeroHash)
+    .map((handle) => ({ handle, contract }));
   if (p.claimed && payout.data && payout.data.handle !== zeroHash) items.push(payout.data);
-  const met = metQ.data && metQ.data.handle !== zeroHash ? metQ.data : undefined;
-  if (p.claimed && met) items.push(met);
-  // Reveal everything in one permit and one decryption: wait for the bit's handle before offering Reveal.
-  const waitingMet = metQ.isLoading;
-  const yes = valueOf(rev.revealed, p.stakeYes);
-  const no = valueOf(rev.revealed, p.stakeNo);
   const open = items.length > 0 && items.every((i) => isRevealed(rev.revealed, i.handle));
+  const v = (h: Hex) => (pending || h !== zeroHash ? valueOf(rev.revealed, h) : 0n);
+  const sum = (a: Hex, b: Hex) => {
+    const x = v(a);
+    const y = v(b);
+    return x !== undefined && y !== undefined ? x + y : undefined;
+  };
+  // An order in a priced batch is booked into the position on its next action; count it here already.
+  const filled = pending && batch?.state === BatchState.Priced ? batch : undefined;
+  const yes = sum(p.stakeYes, p.pendingYes);
+  const no = sum(p.stakeNo, p.pendingNo);
+  const shares = (booked: Hex, order: Hex, price: number) => {
+    const s = v(booked);
+    const o = filled ? v(order) : 0n;
+    return s !== undefined && o !== undefined ? s + (o * 10_000n) / BigInt(price) : undefined;
+  };
+  const winYes = filled ? shares(p.sharesYes, p.pendingYes, filled.fillPrice) : v(p.sharesYes);
+  const winNo = filled ? shares(p.sharesNo, p.pendingNo, 10_000 - filled.fillPrice) : v(p.sharesNo);
+  const refund = p.refund === zeroHash ? 0n : valueOf(rev.revealed, p.refund);
   const pay = payout.data ? valueOf(rev.revealed, payout.data.handle) : undefined;
-  const settled = m.state === MarketState.Settled;
+  const resolved = m.state === MarketState.Resolved;
   const voided = m.state === MarketState.Voided;
-  // Shown only here, to this account, from its own decryption. Never shown to anyone else.
-  const belowMinimum = settled && p.claimed && bitOf(rev.revealed, met?.handle) === false;
-  const canClaim = (settled || voided) && !p.claimed;
+  const canClaim = (resolved || voided) && !p.claimed;
   const publicSide = p.publicYes || p.publicNo;
   // The keeper claims for every position (claimFor), so it can be paid in before this click lands: then no tx.
   const claimDone = claim.stage === 'done' && !claim.error;
@@ -451,6 +522,26 @@ function PositionCard({ m }: { m: Market }) {
     );
   } else sideCell = <SealedTag>Hidden, only you</SealedTag>;
 
+  // A waiting order can be taken back until its batch is closed for pricing (after the close, only a thin one).
+  const need = 3;
+  const canCancel =
+    pending &&
+    batch !== undefined &&
+    (batch.state === BatchState.Refunded || (batch.state === BatchState.Collecting && (now < m.closeTime || batch.bettors < need)));
+  const orderLine = !pending
+    ? null
+    : batch?.state === BatchState.Collecting
+      ? 'Your order is waiting for its batch. It gets the price the whole batch gets.'
+      : batch?.state === BatchState.Pricing
+        ? 'Your order’s batch is being priced.'
+        : filled
+          ? `Your order filled: Yes at ${cents(filled.fillPrice)}, No at ${cents(10_000 - filled.fillPrice)}.`
+          : batch
+            ? 'Your order wasn’t filled. Take it back, or claim it when the market ends.'
+            : null;
+  const run = (title: string, success: string, fn: Parameters<typeof act.run>[0]) => () =>
+    void act.run(fn, { title, success, to: `/market/${m.id}`, toLabel: 'View market' });
+
   return (
     <section className="pos" aria-labelledby="ph">
       <div className="pos-h">
@@ -462,13 +553,7 @@ function PositionCard({ m }: { m: Market }) {
             Hide
           </button>
         ) : (
-          <button
-            type="button"
-            className="txtbtn"
-            disabled={rev.busy || !ready || waitingMet}
-            aria-busy={rev.busy || undefined}
-            onClick={() => void rev.reveal(items)}
-          >
+          <button type="button" className="txtbtn" disabled={rev.busy || !ready} aria-busy={rev.busy || undefined} onClick={() => void rev.reveal(items)}>
             {rev.busy ? busyLabel(rev.stage) : 'Reveal'}
           </button>
         )}
@@ -486,28 +571,52 @@ function PositionCard({ m }: { m: Market }) {
         />
       )}
       <PosRow k="Side" v={sideCell} />
+      {winYes !== undefined && winYes > 0n && <PosRow k="Pays if Yes wins" v={<RevealText text={formatAmount(winYes)} animate />} unit />}
+      {winNo !== undefined && winNo > 0n && <PosRow k="Pays if No wins" v={<RevealText text={formatAmount(winNo)} animate />} unit />}
+      {refund !== undefined && refund > 0n && <PosRow k="Returned unfilled" v={<RevealText text={formatAmount(refund)} animate />} unit />}
       {p.claimed && (
         <PosRow
-          k={voided || belowMinimum ? 'Refund' : 'Payout'}
+          k={voided ? 'Refund' : 'Payout'}
           v={pay !== undefined ? <RevealText text={formatAmount(pay)} animate /> : <Dots label="Paid and sealed. Ready to reveal, only you can." />}
           unit={pay !== undefined}
         />
       )}
-      {p.claimed && pay === undefined && !claimDone && (
-        <p className="t-cap pos-note">Paid to your Cubra balance, sealed. Ready to reveal.</p>
-      )}
-      {belowMinimum && pay !== undefined && (
-        <p className="pos-refund">
-          <Icon name="lock" />
-          <span>
-            <b>{REFUNDED_MINIMUM(params.data?.minBettors ?? 3)}</b> {REFUNDED_MINIMUM_NOTE}
-          </span>
-        </p>
-      )}
+      {!p.claimed && orderLine && <p className="t-cap pos-note">{orderLine}</p>}
+      {p.claimed && pay === undefined && !claimDone && <p className="t-cap pos-note">Paid to your Cubra balance, sealed. Ready to reveal.</p>}
       {rev.error && <p className="hint">{rev.error}</p>}
-      {rev.busy && rev.stage === 'permit' && (
-        <p className="hint">{PERMIT_NOTE_FOR(PERMIT_TTL_DAYS)}</p>
-      )}
+      {rev.busy && rev.stage === 'permit' && <p className="hint">{PERMIT_NOTE_FOR(PERMIT_TTL_DAYS)}</p>}
+
+      <div className="pos-claim">
+          {canCancel && !canClaim && (
+            <button type="button" className="btn btn-ghost block" disabled={act.busy || !ready} onClick={run('Taking back your order', 'Order returned', (on) => actions.cancelOrder(m.id, on))}>
+              {act.busy ? busyLabel(act.stage) : 'Take the order back'}
+            </button>
+          )}
+          <p className="t-cap">{REVEAL_NOTE}</p>
+          <div className="row2">
+            {(
+              [
+                ['Unveil side', true, false],
+                ['Unveil amount', false, true],
+              ] as const
+            ).map(([label, side, amount]) => (
+              <button
+                key={label}
+                type="button"
+                className="btn btn-ghost block"
+                disabled={act.busy || !ready}
+                onClick={run(label, 'Unveiled', (on) => actions.reveal(m.id, side, amount, on))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn btn-ghost block" disabled={act.busy || !ready} onClick={run('Unveiling side and amount', 'Unveiled', (on) => actions.reveal(m.id, true, true, on))}>
+            Unveil both
+          </button>
+          {(act.busy || act.error || act.stage === 'done') && <Steps run={act} plan={TX_STEPS} />}
+          {act.error && <p className="hint">{act.error}</p>}
+      </div>
       {(canClaim || claimDone) && (
         <div className="pos-claim">
           {claimDone ? (
@@ -518,7 +627,7 @@ function PositionCard({ m }: { m: Market }) {
           ) : (
             <>
               <p className="t-cap">
-                Not paid yet. {voided ? 'Claim returns your exact stake to your Cubra balance, sealed.' : 'Claim adds your payout to your Cubra balance, sealed. Only you will see the amount.'}
+                Not paid yet. {voided ? 'Claim returns your stake to your Cubra balance, sealed.' : 'Claim adds your payout to your Cubra balance, sealed. Only you will see the amount.'}
               </p>
               <button
                 type="button"
@@ -569,15 +678,12 @@ function StatusCard({ m, phase, now, why }: { m: Market; phase: Phase; now: numb
   const dl = useDeadlines(m.id);
   const r = useRun();
   const community = m.kind === MarketKind.Community;
-  const steps = params.data?.settleStepsPerTx || 16;
   const d = dl.data;
   const go = (title: string, success: string, fn: Parameters<typeof r.run>[0]) => () =>
     void r.run(fn, { title, success, to: `/market/${m.id}`, toLabel: 'View market' });
   const windowOver = phase === 'proposed' && Boolean(d && d.challengeUntil > 0 && now > d.challengeUntil);
-  // voidableAfter follows the state: the resolution timeout (Awaiting, Challenged), the settlement timeout
-  // (Resolved, Settling), and 0 elsewhere, Proposed included, so it is read only in those four phases.
-  const timedOut =
-    (phase === 'awaiting' || phase === 'challenged' || phase === 'resolved' || phase === 'settling') && Boolean(d && d.voidableAfter > 0 && now > d.voidableAfter);
+  // voidableAfter is the resolution timeout in Awaiting and Challenged, and 0 elsewhere.
+  const timedOut = (phase === 'awaiting' || phase === 'challenged') && Boolean(d && d.voidableAfter > 0 && now > d.voidableAfter);
   const pr = params.data;
   const refundsNote = 'Anyone can now cancel it: everyone gets their exact stake back, sealed.';
 
@@ -624,31 +730,17 @@ function StatusCard({ m, phase, now, why }: { m: Market; phase: Phase; now: numb
       link = { to: `/resolve?id=${m.id}`, label: 'Open resolution' };
       break;
     case 'resolved':
-    case 'settling':
-      title = phase === 'resolved' ? 'Resolved' : `Settling, step ${m.settleDone} of ${m.settleTotal}`;
-      line = timedOut ? (
-        <>
-          Resolved <Word yes={m.outcome} />, but settlement didn’t finish within {pr ? duration(pr.settlementTimeout) : '30 days'}. {refundsNote}
-        </>
-      ) : (
-        <>
-          Resolved <Word yes={m.outcome} />. Settlement divides on the sealed pools, a few steps per transaction. Anyone can run them; they reveal nothing.
-        </>
-      );
-      action = { label: 'Run settlement steps', run: go('Running settlement steps', 'Settlement steps recorded', (on) => actions.settleStep(m.id, steps, on)) };
-      break;
-    case 'settled':
       title = 'Payouts open';
       line = (
         <>
-          Resolved <Word yes={m.outcome} />. The pools stay sealed, for good. Each bettor is paid to their Cubra balance, sealed: a payout, or their exact
-          stake if the market missed its minimum. Only they learn which. The keeper pays everyone; you can also claim your own.
+          Resolved <Word yes={m.outcome} />. Each winning share pays 1 cUSDC, sealed, to the bettor’s Cubra balance. The keeper pays everyone; you can
+          also claim your own.
         </>
       );
       break;
     case 'voided':
       title = why ? 'No outcome in time, refunds' : 'Cancelled, refunds open';
-      line = `${voidLine(why, pr)} Everyone gets their exact stake back, sealed. The pools stay sealed.`;
+      line = `${voidLine(why, pr)} Everyone gets their stake back, sealed.`;
       break;
     default:
       title = '';

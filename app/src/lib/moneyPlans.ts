@@ -2,7 +2,7 @@
 import { ON_CHAIN } from '../config/mode';
 import type { StepDef } from '../components/Steps';
 
-export const TEST_MINT = 100_000_000n; // 100 USDC: the testnet mock mints small amounts
+export const TEST_MINT = 1_000_000_000n; // 1,000 USDC; the app asks for 100 if the test token refuses that much
 
 export const SEAL = { stage: 'encrypting', label: 'Seal the amount', done: 'Amount sealed' } as const;
 export const WALLET = { stage: 'wallet', label: 'Confirm in your wallet', done: 'Confirmed in your wallet' } as const;

@@ -12,7 +12,6 @@ import { PERMIT_NOTE_FOR } from '../lib/privacy';
 import { useActions } from '../data/actionsContext';
 import {
   MARKETS_ADDRESS,
-  bitOf,
   isRevealed,
   phaseOf,
   useBalances,
@@ -20,7 +19,6 @@ import {
   useActor,
   useMe,
   useMine,
-  useMinimumMet,
   usePayout,
   usePosition,
   usePositions,
@@ -40,7 +38,7 @@ import { stateText } from '../lib/marketState';
 import { busyLabel, TX_STEPS } from '../lib/stages';
 import { timeLeft, useNow } from '../lib/time';
 
-const FINAL = [MarketState.Settled, MarketState.Voided] as number[];
+const FINAL = [MarketState.Resolved, MarketState.Voided] as number[];
 
 export default function PortfolioPage() {
   const me = useMe();
@@ -114,7 +112,7 @@ export default function PortfolioPage() {
           Open<span className="n">{open.length}</span>
         </button>
         <button type="button" role="tab" aria-selected={tab === 'done'} onClick={() => setTab('done')}>
-          Settled<span className="n">{done.length}</span>
+          Ended<span className="n">{done.length}</span>
         </button>
       </div>
       {markets.isError && <ErrorState error={markets.error} retry={() => void markets.refetch()} />}
@@ -142,7 +140,7 @@ export default function PortfolioPage() {
         !markets.isLoading &&
         !mine.isLoading && (
           <Empty
-            title={tab === 'open' ? 'No open positions' : 'Nothing settled yet'}
+            title={tab === 'open' ? 'No open positions' : 'Nothing ended yet'}
             action={
               tab === 'open' ? (
                 <Link className="btn btn-ghost" to="/markets">
@@ -151,7 +149,7 @@ export default function PortfolioPage() {
               ) : undefined
             }
           >
-            {tab === 'open' ? 'Positions you take show here, sealed.' : 'Settled and cancelled markets show here, with your sealed payout.'}
+            {tab === 'open' ? 'Positions you take show here, sealed.' : 'Resolved and cancelled markets show here, with your sealed payout.'}
           </Empty>
         )
       )}
@@ -247,7 +245,7 @@ function Balances() {
   );
 }
 
-/** Settled or cancelled markets the user hasn't claimed yet. */
+/** Resolved or cancelled markets the user hasn't claimed yet. */
 function ClaimBar({ markets }: { markets: Market[] }) {
   return <ClaimBarInner key={markets.map((m) => String(m.id)).join(',')} markets={markets} />;
 }
@@ -261,13 +259,13 @@ function ClaimBarInner({ markets }: { markets: Market[] }) {
   const claimable = useClaimable(markets);
   const list = todo ?? claimable;
   if (list.length === 0 && run.stage !== 'done') return null;
-  const settled = list.filter((m) => m.state === MarketState.Settled).length;
-  const voided = list.length - settled;
+  const resolved = list.filter((m) => m.state === MarketState.Resolved).length;
+  const voided = list.length - resolved;
   const what =
-    settled && voided
+    resolved && voided
       ? `${list.length} markets ended.`
-      : settled
-        ? `${settled} market${settled > 1 ? 's' : ''} settled.`
+      : resolved
+        ? `${resolved} market${resolved > 1 ? 's' : ''} resolved.`
         : `${voided} market${voided > 1 ? 's' : ''} cancelled.`;
   return (
     <div className="claimbar">
@@ -282,7 +280,7 @@ function ClaimBarInner({ markets }: { markets: Market[] }) {
           </>
         ) : (
           <>
-            <b>{what}</b> Not paid yet: claim to add {settled && voided ? 'your payouts and refunds' : settled ? 'your payout' : 'your refund'} to your balance. Only you
+            <b>{what}</b> Not paid yet: claim to add {resolved && voided ? 'your payouts and refunds' : resolved ? 'your payout' : 'your refund'} to your balance. Only you
             will see the amount.
           </>
         )}
@@ -317,7 +315,7 @@ function ClaimBarInner({ markets }: { markets: Market[] }) {
             );
           }}
         >
-          {run.busy ? busyLabel(run.stage) : list.length > 1 ? 'Claim all' : settled ? 'Claim payout' : 'Claim refund'}
+          {run.busy ? busyLabel(run.stage) : list.length > 1 ? 'Claim all' : resolved ? 'Claim payout' : 'Claim refund'}
         </button>
       )}
     </div>
@@ -329,7 +327,7 @@ function useClaimable(markets: Market[]): Market[] {
   const qs = usePositions(markets.map((m) => m.id));
   return markets.filter((_, i) => {
     const p = qs[i]?.data;
-    return p && !p.claimed && (p.stakeYes !== zeroHash || p.stakeNo !== zeroHash);
+    return p && !p.claimed && (p.pendingBatch > 0 || p.stakeYes !== zeroHash || p.stakeNo !== zeroHash || p.refund !== zeroHash);
   });
 }
 
@@ -337,23 +335,23 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
   const pos = usePosition(m.id);
   const p = pos.data;
   const payout = usePayout(m.id, Boolean(p?.claimed));
-  // H-02: after a claim in a settled market, only this account may decrypt the sealed "minimum met" bit.
-  const metQ = useMinimumMet(m.id, Boolean(p?.claimed) && m.state === MarketState.Settled);
   const rev = useReveal();
   const { ready } = useActions();
   const why = useVoidReason(m).data;
   const phase = phaseOf(m, now);
-  const final = m.state === MarketState.Settled || m.state === MarketState.Voided;
+  const final = m.state === MarketState.Resolved || m.state === MarketState.Voided;
 
   const contract = MARKETS_ADDRESS;
-  const items: Sealed[] = p && contract ? [p.stakeYes, p.stakeNo].filter((h) => h !== zeroHash).map((handle) => ({ handle, contract })) : [];
+  const items: Sealed[] = p && contract ? [p.stakeYes, p.stakeNo, p.pendingYes, p.pendingNo].filter((h) => h !== zeroHash).map((handle) => ({ handle, contract })) : [];
   if (p?.claimed && payout.data && payout.data.handle !== zeroHash) items.push(payout.data);
-  const met = metQ.data && metQ.data.handle !== zeroHash ? metQ.data : undefined;
-  if (p?.claimed && met) items.push(met);
-  // Shown only on this account's own screen, from its own decryption.
-  const belowMinimum = Boolean(p?.claimed) && m.state === MarketState.Settled && bitOf(rev.revealed, met?.handle) === false;
-  const yes = p ? valueOf(rev.revealed, p.stakeYes) : undefined;
-  const no = p ? valueOf(rev.revealed, p.stakeNo) : undefined;
+  // Booked stake plus an order still waiting for its batch (or priced and not yet booked).
+  const total = (a: Hex, b: Hex) => {
+    const x = valueOf(rev.revealed, a);
+    const y = p && p.pendingBatch > 0 ? valueOf(rev.revealed, b) : 0n;
+    return x !== undefined && y !== undefined ? x + y : undefined;
+  };
+  const yes = p ? total(p.stakeYes, p.pendingYes) : undefined;
+  const no = p ? total(p.stakeNo, p.pendingNo) : undefined;
   const pay = payout.data ? valueOf(rev.revealed, payout.data.handle) : undefined;
   const open = items.length > 0 && items.every((i) => isRevealed(rev.revealed, i.handle));
   const publicSide = p && (p.publicYes || p.publicNo);
@@ -387,9 +385,7 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
         {p?.claimed && final
           ? m.state === MarketState.Voided
             ? 'Refunded to your balance'
-            : belowMinimum
-              ? 'Refunded: minimum not met'
-              : 'Paid to your balance'
+            : 'Paid to your balance'
           : stateText(m, phase, why)}
       </span>
     );
@@ -437,7 +433,7 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
         ) : final ? (
           <span className="fog">{m.state === MarketState.Voided ? 'Refund not paid yet' : 'Not paid yet'}</span>
         ) : (
-          <span className="steel">After settlement</span>
+          <span className="steel">After the result</span>
         )}
       </td>
       <td>
@@ -447,7 +443,7 @@ function PositionRow({ m, now }: { m: Market; now: number }) {
               Hide
             </button>
           ) : (
-            <button type="button" className="txtbtn" disabled={rev.busy || !ready || metQ.isLoading} onClick={() => void rev.reveal(items)}>
+            <button type="button" className="txtbtn" disabled={rev.busy || !ready} onClick={() => void rev.reveal(items)}>
               {rev.busy ? 'Opening…' : 'Reveal'}
             </button>
           ))}

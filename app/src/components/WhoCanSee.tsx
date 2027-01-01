@@ -11,16 +11,16 @@ export function WhoRows({ hide }: { hide: boolean }) {
         <SealedTag>Only you</SealedTag>
       </div>
       <div className="r">
-        Yes and No pool sizes
-        <SealedTag>Nobody, ever</SealedTag>
+        The odds
+        <WhoTag all>Everyone</WhoTag>
       </div>
       <div className="r">
         Your side
         {hide ? <SealedTag>Only you</SealedTag> : <WhoTag all>Everyone</WhoTag>}
       </div>
       <div className="r">
-        Bettors on each side
-        <SealedTag>Nobody</SealedTag>
+        Each batch’s totals, with noise
+        <WhoTag all>Everyone</WhoTag>
       </div>
       <div className="r">
         Your payout
@@ -55,8 +55,8 @@ export function WhoCanSeePanel({ hide, open, onToggle }: { hide: boolean; open: 
           <h2 className="t-h">Who can see what</h2>
           <small>
             {PHASE2
-              ? 'Only you can see your stake, side and payout, and which wallet your profile belongs to. Nobody sees the pools.'
-              : 'Only you can see your stake, side and payout. Nobody sees the pools.'}
+              ? 'Only you can see your stake, side and payout, and which wallet your profile belongs to. The odds are public.'
+              : 'Only you can see your stake, side and payout, unless you unveil them. The odds are public.'}
           </small>
         </div>
         <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
@@ -67,7 +67,7 @@ export function WhoCanSeePanel({ hide, open, onToggle }: { hide: boolean; open: 
         <WhoRows hide={hide} />
       </div>
       <div className="wcs-note">
-        <span>The Cubra team, the oracle and the keeper can’t decrypt any of it. Stakes, pool sizes and bettors per side are never made public, not even whether the market reached its minimum.</span>
+        <span>The Cubra team, the oracle and the keeper can’t decrypt your stake, side or payout. Only the noisy total of each batch is opened, to move the odds.</span>
         <Link className="link" to="/verify">
           Check it on-chain
         </Link>

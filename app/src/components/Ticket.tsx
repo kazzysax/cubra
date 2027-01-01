@@ -8,14 +8,14 @@ import { useConnection, useSwitchChain } from 'wagmi';
 import { CHAIN_ID, explorerTx, MODE, MODE_LABEL, ON_CHAIN } from '../config/mode';
 import { isFirstEncryption, usePrefetchEncryption } from '../config/zamaWorker';
 import { useActions } from '../data/actionsContext';
-import { useActor, useBalances, useBettorCount, useMe, useParams, useReveal, useRun, valueOf } from '../data/hooks';
+import { useActor, useBalances, useMe, useReveal, useRun, valueOf } from '../data/hooks';
 import { PHASE2 } from '../config/phase';
 import { useProfile } from '../profile/store';
 import { useOpenProfile } from '../profile/useOpenProfile';
 import { openConnect } from '../data/ui';
 import { MARKET_OPENING, type Market } from '../data/types';
-import { formatAmount, parseAmount, shortAddress } from '../lib/format';
-import { SIDE_HIDDEN_SHORT, SIDE_SHOWN_SHORT, SMALL_MARKET_NOTE, walletCountNote } from '../lib/privacy';
+import { cents, formatAmount, parseAmount, shortAddress } from '../lib/format';
+import { SIDE_HIDDEN_SHORT, SIDE_SHOWN_SHORT, SMALL_MARKET_NOTE } from '../lib/privacy';
 import { busyLabel } from '../lib/stages';
 import { Icon } from './Icon';
 import { Dots, SEAL_HOLD_MS, SealedAmount, SealingText, SealedTag } from './Sealed';
@@ -23,6 +23,9 @@ import { EclProg, OkLine, Steps } from './Steps';
 import { Switch } from './Switch';
 
 export type Side = 'yes' | 'no' | null;
+
+/** The contract's MAX_ORDER: a bigger order goes through as 0. */
+const MAX_ORDER = 500_000_000n;
 
 const NO_WALLET_HINT = {
   local: import.meta.env.DEV ? 'Connect a Hardhat test account, or any wallet on the local node, to take a position.' : '',
@@ -66,11 +69,9 @@ export function Ticket({
   const conn = useConnection();
   const { mutate: switchChain, isPending: switching } = useSwitchChain();
   const { actions, ready } = useActions();
-  const params = useParams();
   const bal = useBalances();
   const rev = useReveal();
   const run = useRun();
-  const bettors = useBettorCount(market.id);
   const [text, setText] = useState('');
   const [sealedText, setSealedText] = useState('');
   const [placedHide, setPlacedHide] = useState(hide);
@@ -89,8 +90,6 @@ export function Ticket({
   const amount = parseAmount(text);
   const vaultHandle = bal.data?.vault.handle;
   const balance = valueOf(rev.revealed, vaultHandle);
-  const minStake = params.data?.minStake ?? 1_000_000n;
-  const fee = params.data ? params.data.feeBps / 100 : undefined;
   const wrongNet = me.isConnected && conn.chainId !== CHAIN_ID;
   const sealing = run.busy || run.stage === 'done' || (hold && !run.error);
   const done = run.stage === 'done' && !run.busy && !run.error && !hold;
@@ -128,8 +127,8 @@ export function Ticket({
       <div className="tk-done">
         <OkLine ok title="Position sealed">
           {placedHide
-            ? 'Your side and amount are on-chain as ciphertext. Only you can open them.'
-            : 'Your amount is on-chain as ciphertext. Only you can open it. Your side is public, as you chose.'}
+            ? 'Your side and amount are on-chain as ciphertext. Only you can open them. It fills with the next batch.'
+            : 'Your amount is on-chain as ciphertext. Only you can open it. Your side is public, as you chose. It fills with the next batch.'}
         </OkLine>
         <Steps run={run} plan={PLAN(placedHide)} />
         <div className="row2">
@@ -156,7 +155,10 @@ export function Ticket({
   }
 
   const over = balance !== undefined && amount !== undefined && amount > balance;
-  const under = amount !== undefined && amount > 0n && amount < minStake;
+  const tooBig = amount !== undefined && amount > MAX_ORDER;
+  const price = side === 'no' ? 10_000 - market.price : market.price;
+  // At the odds shown now; the batch sets the real price, which moves with everyone's orders.
+  const wins = side && amount && !tooBig ? (amount * 10_000n) / BigInt(price) : undefined;
   const noFunds = balance === 0n;
 
   // L-02: the run waited for a just-created market's first block (chain/actions.ts whenOpen); the error is calm.
@@ -173,6 +175,7 @@ export function Ticket({
   else if (sealing) gold = run.stage === 'done' ? { label: 'Position sealed', disabled: true } : { label: loadingEnc ? 'Loading encryption' : 'Encrypting your position', busy: true };
   else if (!side) gold = { label: 'Pick Yes or No', disabled: true };
   else if (!amount) gold = { label: 'Enter an amount', disabled: true };
+  else if (tooBig) gold = { label: 'Up to 500 per order', disabled: true };
   else if (!ready) gold = { label: 'Loading encryption', disabled: true };
   else gold = { label: run.error ? 'Try again' : 'Place sealed position', onClick: place };
 
@@ -181,7 +184,7 @@ export function Ticket({
       {!inSheet && (
         <div className="th">
           <h2 className="t-h">Take a position</h2>
-          {fee !== undefined && <span className="t-cap">Fee {fee}%{MODE === 'testnet' ? ' on testnet' : ''}</span>}
+          <span className="t-cap">Up to 500 cUSDC per order</span>
         </div>
       )}
       {run.error && (
@@ -206,7 +209,7 @@ export function Ticket({
             onClick={() => setSide(s)}
           >
             <Icon name="check" />
-            {s === 'yes' ? 'Yes' : 'No'}
+            {s === 'yes' ? 'Yes' : 'No'} {cents(s === 'yes' ? market.price : 10_000 - market.price)}
           </button>
         ))}
       </div>
@@ -283,14 +286,14 @@ export function Ticket({
         )}
       </div>
       {rev.error && <p className="hint">{rev.error}</p>}
-      {!sealing && (over || under || (text !== '' && amount === undefined)) && (
+      {!sealing && (over || tooBig || (text !== '' && amount === undefined)) && (
         <p className="hint warn" role="status">
           <Icon name="info" />
           {text !== '' && amount === undefined
             ? 'Use a number with up to 6 decimals.'
-            : over
-              ? 'That’s more than your Cubra balance. It would go through as 0.'
-              : `Bets under ${formatAmount(minStake)} cUSDC don’t count toward the ${params.data?.minBettors ?? 3}-a-side minimum.`}
+            : tooBig
+              ? 'One order is at most 500 cUSDC. A bigger one would go through as 0.'
+              : 'That’s more than your Cubra balance. It would go through as 0.'}
         </p>
       )}
       {noFunds && !run.busy && <p className="hint">Your Cubra balance is 0. Add funds privately first, then come back.</p>}
@@ -298,13 +301,13 @@ export function Ticket({
       {!sealing && (
         <p className="hint few">
           <Icon name="info" />
-          {bettors.data ? walletCountNote(bettors.data) : SMALL_MARKET_NOTE}
+          {SMALL_MARKET_NOTE}
         </p>
       )}
       <div className="sumrows">
         <div className="r">
-          <span>Your payout</span>
-          <span>Sealed. Only you will see it.</span>
+          <span>Pays if it wins, about</span>
+          <span className="num">{wins === undefined ? 'Pick a side and amount' : `${formatAmount(wins)} cUSDC`}</span>
         </div>
       </div>
       {gold.to ? (

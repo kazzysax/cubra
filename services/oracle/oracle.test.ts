@@ -91,7 +91,7 @@ const run = (f: ReturnType<typeof fake>, api: GammaMarket | Error, dryRun = fals
   runOracle({ markets: ORACLE, sender: f.sender, log: quiet, sources: [source], dryRun, fetchMarket: async () => { if (api instanceof Error) throw api; return api; } });
 
 test('closes early, resolves, and a second run does nothing', async () => {
-  const f = fake([MarketState.Open, MarketState.AwaitingOutcome, MarketState.Proposed, MarketState.Challenged, MarketState.Settled, MarketState.Voided]);
+  const f = fake([MarketState.Open, MarketState.AwaitingOutcome, MarketState.Proposed, MarketState.Challenged, MarketState.Resolved, MarketState.Voided]);
   const r = await run(f, yes);
   assert.deepEqual(f.sent, ['closeNow(0)', 'resolve(0,true)', 'resolve(1,true)']);
   assert.deepEqual(r.skipped.map((s) => s.id), [3n]); // the challenge is left to a person

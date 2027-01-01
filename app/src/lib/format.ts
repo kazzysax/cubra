@@ -22,6 +22,11 @@ export function parseAmount(s: string): bigint | undefined {
   return BigInt(w || '0') * UNIT + BigInt((f + '0'.repeat(DECIMALS)).slice(0, DECIMALS));
 }
 
+/** A price in basis points as whole percent. */
+export const pct = (bps: number) => `${Math.round(bps / 100)}%`;
+/** The price of one share in cents (a share pays 1 cUSDC). */
+export const cents = (bps: number) => `${(bps / 100).toFixed(bps % 100 ? 1 : 0)}¢`;
+
 export const toUnits = (n: number) => BigInt(Math.round(n * 1e6));
 
 export function shortAddress(a?: string, head = 6, tail = 4): string {

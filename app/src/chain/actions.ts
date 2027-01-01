@@ -157,7 +157,10 @@ export function useChainActions(): CubraActions {
 
     return {
       async mintUsdc(amount, on) {
-        await send(on, { address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc as Abi, functionName: 'mint', args: [me(), amount], account: me() });
+        // The test token only mints so much at a time: ask for less if it refuses this amount.
+        const req = (value: bigint) => ({ address: need(ADDRESSES.usdc, 'USDC'), abi: runtimeAbi.usdc as Abi, functionName: 'mint', args: [me(), value], account: me() });
+        const ok = await simulateContract(wagmiConfig, req(amount) as never).then(() => true, () => false);
+        await send(on, req(ok ? amount : amount / 10n));
         on('done');
       },
       async shield(amount, on) {
@@ -279,12 +282,14 @@ export function useChainActions(): CubraActions {
       },
       async createCommunity(q, category, closeTime, criteria, on) {
         const bondToken = need(ADDRESSES.usdc, 'USDC');
-        const bond = (await chainReads.params()).creatorBond;
+        // The creator pays the bond and backs their market's liquidity.
+        const params = await chainReads.params();
+        const bond = params.creatorBond + params.marketLiquidity;
         on('approve');
         await send(on, { address: bondToken, abi: runtimeAbi.usdc as Abi, functionName: 'approve', args: [markets(), bond], account: me() });
         await call(on, 'createCommunity', [q, category, BigInt(closeTime), criteria]);
       },
-      createImported: (q, category, closeTime, sourceRef, on) => call(on, 'createImported', [q, category, BigInt(closeTime), sourceRef]),
+      createImported: (q, category, closeTime, sourceRef, openPrice, on) => call(on, 'createImported', [q, category, BigInt(closeTime), sourceRef, openPrice]),
       proposeOutcome: (id, outcome, on) => call(on, 'proposeOutcome', [id, outcome]),
       async challenge(id, on) {
         const bond = (await chainReads.params()).challengeBond;
@@ -298,7 +303,37 @@ export function useChainActions(): CubraActions {
       resolveOverdue: (id, outcome, on) => call(on, 'resolveOverdue', [id, outcome]),
       closeNow: (id, on) => call(on, 'closeNow', [id]),
       withdrawBonds: (on) => call(on, 'withdrawBonds', []),
-      settleStep: (id, maxSteps, on) => call(on, 'settleStep', [id, maxSteps]),
+      cancelOrder: (id, on) => call(on, 'cancelOrder', [id]),
+      reveal: (id, side, amount, on) => call(on, 'reveal', [id, side, amount]),
+      async moveOdds(id, on) {
+        let m = await chainReads.market(id);
+        if (!m) throw new Error('This market doesn’t exist.');
+        if (!m.pricing) await send(on, { address: markets(), abi: M, functionName: 'closeBatch', args: [id], account: me() });
+        m = await chainReads.market(id);
+        if (!m?.pricing) return on('done');
+        const batch = await chainReads.batch(id, m.batches - 1);
+        on('proof');
+        const dec = await sdk.decryption.decryptPublicValuesWithProof([batch.totalYes, batch.totalNo]);
+        const value = (h: Hex) => BigInt(dec.clearValues[h] as bigint);
+        await send(on, {
+          address: markets(),
+          abi: M,
+          functionName: 'priceBatch',
+          args: [id, value(batch.totalYes), value(batch.totalNo), dec.decryptionProof],
+          account: me(),
+        });
+        on('done');
+      },
+      async publicValues(handles) {
+        if (handles.length === 0) return {};
+        const dec = await sdk.decryption.decryptPublicValuesWithProof(handles);
+        const out: Record<Hex, Clear> = {};
+        for (const h of handles) {
+          const v = dec.clearValues[h];
+          out[h] = typeof v === 'boolean' ? v : BigInt(v as bigint);
+        }
+        return out;
+      },
       async resetPrivate() {
         me();
         // Wipes this signer's permits and the transport key pair they use (revokePermits would keep the key pair).

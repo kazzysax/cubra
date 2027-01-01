@@ -99,7 +99,7 @@ function BuiltWith() {
 
 const EXHIBITS: { img: PlateName; w: number; h: number; k: string; v: string; body: string }[] = [
   { img: 'envelope', w: 900, h: 607, k: 'Your bet', v: 'Sealed before it is sent', body: 'Your stake is encrypted in your browser. What reaches the chain is a ciphertext, not a number.' },
-  { img: 'urns', w: 1200, h: 817, k: 'The pools', v: 'Never shown to anyone', body: 'Not to you, not to us, not even after the result. Payouts are worked out on encrypted totals.' },
+  { img: 'urns', w: 1200, h: 817, k: 'Other bets', v: 'Never shown one by one', body: 'Bets are priced in batches. Only a batch’s rough totals are opened, with noise added, to move the odds.' },
   { img: 'key', w: 1200, h: 654, k: 'Your key', v: 'The only one that opens it', body: 'Your stake, balance and payout open for you alone. The team, the oracle and the keeper hold no decryption rights.' },
 ];
 
@@ -189,7 +189,7 @@ function PublicVsSealed() {
               <span className="s-demo">Illustration</span>
             </header>
             <p className="s-vs-q">Will the Fed leave rates unchanged in January?</p>
-            <div className="s-vs-well" role="img" aria-label="Yes and No pools: sealed">
+            <div className="s-vs-well" role="img" aria-label="The bets in a batch: sealed">
               <code aria-hidden="true">{CIPHER}</code>
               <SealChip />
             </div>
@@ -200,7 +200,7 @@ function PublicVsSealed() {
               <li>
                 Side and stake <Handle h="0x8f3a…c21d" label="Side and stake" />
               </li>
-              <li className="s-steel">No price moves, because no pool size is ever shown</li>
+              <li className="s-steel">The price moves once per batch, so it doesn’t point at one bet</li>
             </ul>
           </article>
         </div>
@@ -221,7 +221,7 @@ function Demo() {
     ['Side', <b className="yes">Yes</b>, shown ? <b className="yes">Yes</b> : <Handle h="0x2b7e…41f0" label="Side" />],
     ['Stake', '250.00 cUSDC', <Handle h="0x8f3a…c21d" label="Stake" />],
     ['Cubra balance', '1,240.00 cUSDC', <Handle h="0x61d0…9ae4" label="Cubra balance" />],
-    ['Yes and No pools', <span className="s-steel">Sealed for you too</span>, <span className="s-redact-row" aria-label="Sealed pools">
+    ['Other stakes', <span className="s-steel">Sealed for you too</span>, <span className="s-redact-row" aria-label="Sealed stakes">
       <i className="fx-redact" /> <i className="fx-redact" />
     </span>],
   ];
@@ -271,8 +271,8 @@ function Demo() {
               {pub
                 ? shown
                   ? 'You chose to show your side, so it is public for this bet. Your stake and balance stay sealed.'
-                  : 'Hidden is the default: your bet adds to both pools, an encrypted zero to one of them, so nobody can tell your side.'
-                : 'Only your key opens these values. The pools stay sealed for everyone, you included.'}
+                  : 'Hidden is the default: your bet adds to both sides of its batch, an encrypted zero to one of them, so nobody can tell your side.'
+                : 'Only your key opens these values. Other people’s stakes stay sealed from you too.'}
             </p>
           </div>
         </div>
@@ -301,8 +301,8 @@ const STEPS: { icon: IconName; title: string; body: string; img: PlateName; w: n
   },
   {
     icon: 'scale',
-    title: 'Settle on encrypted data',
-    body: 'Payouts are computed on encrypted values, so the pools never need decrypting. Nobody sees a pool size, not even after the result.',
+    title: 'The odds move in batches',
+    body: 'Bets wait a few minutes and move the price together. A winning share pays 1 cUSDC, computed on encrypted values.',
     img: 'scales',
     w: 900,
     h: 660,
@@ -326,7 +326,7 @@ function How() {
           label="How it works"
           title="Four steps,"
           dim="sealed once you’re in."
-          lead="Your amounts are encrypted before they leave your browser and stay encrypted through settlement. Only your key opens them."
+          lead="Your amounts are encrypted before they leave your browser and stay encrypted to the payout. Only your key opens them."
         />
         <ol className="s-steps">
           {STEPS.map((s, i) => (
@@ -361,8 +361,8 @@ function Preview() {
           id="h-mk"
           label="Markets"
           title="Yes or no."
-          dim="Nothing else to read."
-          lead="No percentages, no prices: the pools are sealed, so there is no number to show. Pick a side and your bet stays yours."
+          dim="At live odds."
+          lead="Every market has a price. Pick a side and your bet stays yours."
         />
         <div className="s-mk">
           {PICKS.map((m, i) => (
@@ -397,8 +397,8 @@ function Preview() {
 
 function VerifyIt() {
   const checks = [
-    ['#public', 'No sealed value is public', 'Asks Zama’s ACL whether any sealed value of any market can be decrypted by the public: both pools, both counts, the multiplier. None should be.'],
-    ['#acl', 'Who may decrypt', 'Reads the ACL for one market: no wallet may decrypt its pools, counts or multiplier. Only the markets contract may compute on them.'],
+    ['#public', 'No sealed value is public', 'Asks Zama’s ACL whether any sealed value of any market can be decrypted by the public: raw batch totals and the market maker’s book. None should be.'],
+    ['#acl', 'Who may decrypt', 'Reads the ACL for one market: no wallet may decrypt its raw batch totals or the maker’s book. Only the markets contract may compute on them.'],
     ['#binding', 'Vault binding', 'Checks the vault is bound to the markets contract and has no owner, so nobody can add another contract with access to balances.'],
   ];
   return (
@@ -442,8 +442,8 @@ const WHO: [string, Who, string][] = [
   ['Your stake', 'you', 'Encrypted in your browser'],
   ['Your side', 'choice', 'Hidden by default, shown if you choose'],
   ['Your payout', 'you', 'Computed on encrypted data'],
-  ['Yes and No pool sizes', 'nobody', 'Not even after the result'],
-  ['How many bettors on each side', 'nobody', 'Counted on encrypted data'],
+  ['Each batch’s Yes and No totals', 'all', 'Rough, with noise added'],
+  ['The odds', 'all', 'One price, moved once per batch'],
   ['That your wallet bet in a market', 'all', 'Public today'],
   ['Shield and unshield amounts', 'all', 'USDC is always public'],
   ['That your wallet deposited or withdrew', 'all', 'The amounts are encrypted'],
@@ -505,15 +505,15 @@ function WhoSees() {
 const FAQ: [string, string][] = [
   [
     'What is Cubra?',
-    'A prediction market on BNB Chain where stakes, balances, payouts and pool sizes stay encrypted with Zama’s fully homomorphic encryption. The contracts compute on encrypted values without decrypting them.',
+    'A prediction market on BNB Chain with live odds, where stakes, balances and payouts stay encrypted with Zama’s fully homomorphic encryption. The contracts compute on encrypted values without decrypting them.',
   ],
   [
     'What can other people see?',
     'The question, the close time and the outcome. That a wallet bet, deposited or withdrew, though not how much. Shield and unshield amounts, because USDC itself is public. Not your stake, balance or payout, and not your side unless you show it.',
   ],
   [
-    'Why are there no odds or percentages?',
-    'Because the pool sizes are never revealed, not even after the result. Settlement divides on encrypted data, so there is no price to show. You pick Yes or No.',
+    'How do the odds move if bets are sealed?',
+    'Bets wait in a batch. When it is priced, only its two totals are opened, with noise added by the market maker, and the price moves once. Everyone in the batch gets the same price. You can unveil your side or amount if you want; your wallet is public either way.',
   ],
   [
     'Can the Cubra team see my bet?',
@@ -525,7 +525,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'What if a market has very few bettors?',
-    'A market needs at least 3 bettors on each side, each with at least 1 cUSDC. If not, everyone gets their exact stake back through the normal sealed payout, and nothing is revealed, not even whether the minimum was met.',
+    'A batch needs 3 accounts before it is priced, and one that never gets there is returned. In a quiet batch the totals can still hint at a side or size, so a busy market hides you better.',
   ],
   ['Is this real money?', 'No. Cubra runs on BNB Chain testnet in a private beta, with test tokens only. Nothing here is financial advice.'],
   ['How can I check any of this?', 'Open Verify. It reads the contracts and Zama’s ACL directly, lists every address, and runs the checks in your browser.'],

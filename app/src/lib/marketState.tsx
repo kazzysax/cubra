@@ -5,7 +5,7 @@ import { formatDateTime } from './format';
 
 const outcome = (yes: boolean) => <span className={yes ? 'y' : 'n'}>{yes ? 'Yes' : 'No'}</span>;
 
-/** One honest line for a market that can't take bets. Only public facts: state, outcome, deadlines, settlement progress. */
+/** One honest line for a market that can't take bets. Only public facts: state, outcome, deadlines. */
 export function stateLine(
   m: Market,
   phase: Phase,
@@ -23,12 +23,6 @@ export function stateLine(
     case 'challenged':
       return { left: 'Outcome challenged. The team decides.', icon: 'scale' };
     case 'resolved':
-    case 'settling':
-      return {
-        left: <>Resolved {outcome(m.outcome)}</>,
-        right: phase === 'settling' ? `Settling, step ${m.settleDone} of ${m.settleTotal}` : 'Settling next',
-      };
-    case 'settled':
       return { left: <>Resolved {outcome(m.outcome)}</>, right: 'Payouts open' };
     case 'voided':
       return {
@@ -54,10 +48,6 @@ export function stateText(m: Market, phase: Phase, voidReason?: VoidReason | nul
     case 'challenged':
       return 'Challenged, team decides';
     case 'resolved':
-      return `Resolved ${o}, settling next`;
-    case 'settling':
-      return `Resolved ${o}, settling ${m.settleDone}/${m.settleTotal}`;
-    case 'settled':
       return `Resolved ${o}, payouts open`;
     case 'voided':
       return voidReason ? 'No outcome in time, refunds' : 'Cancelled, refunds open';

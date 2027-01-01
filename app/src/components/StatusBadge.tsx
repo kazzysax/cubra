@@ -11,8 +11,6 @@ const BADGE: Record<Phase, { label: string; tone: Tone; icon?: IconName }> = {
   proposed: { label: 'Proposed', tone: 'wait', icon: 'scale' },
   challenged: { label: 'Challenged', tone: 'wait', icon: 'scale' },
   resolved: { label: 'Resolved', tone: 'done', icon: 'check' },
-  settling: { label: 'Settling', tone: 'done', icon: 'check' },
-  settled: { label: 'Settled', tone: 'done', icon: 'check' },
   voided: { label: 'Cancelled', tone: 'off' },
 };
 

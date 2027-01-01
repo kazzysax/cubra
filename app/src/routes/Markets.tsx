@@ -85,7 +85,7 @@ export function MarketsPage() {
   const gridRef = useRef<HTMLDivElement>(null);
   const mineSet = useMemo(() => new Set((mine.data ?? []).map(String)), [mine.data]);
   // "Claim" on a card: your settled or cancelled markets with a position not yet claimed (public flags only).
-  const done = (markets.data ?? []).filter((m) => mineSet.has(String(m.id)) && ['settled', 'voided'].includes(phaseOf(m, now)));
+  const done = (markets.data ?? []).filter((m) => mineSet.has(String(m.id)) && ['resolved', 'voided'].includes(phaseOf(m, now)));
   const positions = usePositions(done.map((m) => m.id));
   const claimable = new Set(done.filter((_, i) => positions[i]?.data && !positions[i].data.claimed).map((m) => String(m.id)));
 
@@ -157,7 +157,7 @@ export function MarketsPage() {
               </span>
               <span className="tag ice">
                 <span className="dot" aria-hidden="true" />
-                Pools never revealed
+                Live odds
               </span>
               <Link className="tag line" to="/verify#how">
                 How it works
