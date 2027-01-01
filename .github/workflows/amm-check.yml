@@ -24,9 +24,8 @@ jobs:
           cache-dependency-path: contracts/package-lock.json
       - run: npm ci
       - run: npm run compile
-      - name: public decryption API
-        run: |
-          cd node_modules/@fhevm
-          cat sdk/_types/core/actions/base/decryptPublicValuesWithSignatures.d.ts
-          grep -n -B2 -A14 "PublicDecryptResults\b.*[={]" hardhat-plugin-v3/_types/internal/decrypt.d.ts hardhat-plugin-v3/_types/types.d.ts | head -40
-          sed -n 760,800p hardhat-plugin-v3/_types/types.d.ts
+      - run: npm test
+      - if: ${{ always() }}
+        run: npm run lint:ts
+      - if: ${{ always() }}
+        run: npx prettier --write "**/*.{js,json,md,ts,yml}" >/dev/null; git diff -- . | head -400

@@ -107,9 +107,9 @@ void describe('regression: no admin power over the vault (C-01, M-03)', async fu
     for (const w of players) await c.fund(w, 10n * ONE);
     const { id } = await c.createImported(DAY);
     for (const [i, w] of players.entries()) await c.betHidden(w, id, i < 3, 2n * ONE);
-    assert.equal(await c.closeAndCheck(id), true);
+    const { batch } = await c.fillBatch(id);
+    await c.close(id);
     await c.resolveFinal(id, true);
-    await c.settle(id, 13);
 
     await c.viem.assertions.revertWithCustomError(
       c.vault.write.transferOwnership([c.addr(players[5])]),
@@ -118,6 +118,6 @@ void describe('regression: no admin power over the vault (C-01, M-03)', async fu
     );
     assert.equal(await c.vault.read.owner(), zeroAddress);
     for (const w of players) await c.claim(w, id);
-    assert.equal(await c.vaultBalance(players[0]), 8n * ONE + 4n * ONE);
+    assert.equal(await c.vaultBalance(players[0]), 8n * ONE + (2n * ONE * 10_000n) / BigInt(batch.fillPrice));
   });
 });

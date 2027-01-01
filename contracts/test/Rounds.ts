@@ -493,7 +493,7 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
   });
 
   void describe('full Phase 2 flow and ACL audit', function () {
-    void it('wallets → deposit round → profiles bet → settle → keeper claims → withdrawal round → payout to one-time addresses; every grant audited', async function () {
+    void it('wallets → deposit round → profiles bet → batch priced → keeper claims → withdrawal round → payout to one-time addresses; every grant audited', async function () {
       const c = await deployCubra(connection);
       const startBlock = await c.publicClient.getBlockNumber();
       const wallets = c.bettors.slice(0, 6);
@@ -509,11 +509,13 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
       for (const p of profiles) await c.wait(c.vault.write.claimDepositRound([dRound], { account: p.account }));
       for (const [i, p] of profiles.entries()) assert.equal(await c.vaultBalance(p), amounts[i]);
 
-      // Profiles bet, the market settles, the keeper claims for every bettor from bettorsOf.
+      // Profiles order, the batch is priced, the keeper claims for every bettor from bettorsOf.
       const { id } = await c.createImported();
       await c.networkHelpers.mine();
       for (const [i, p] of profiles.entries()) await c.betHidden(p, id, sides[i], amounts[i]);
-      await c.resolveAndSettle(id, true);
+      const { batch } = await c.fillBatch(id);
+      await c.close(id);
+      await c.resolveFinal(id, true);
       const listed = await c.markets.read.bettorsOf([id, 0n, 50n]);
       assert.deepEqual(
         listed.map((a) => getAddress(a)),
@@ -521,13 +523,16 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
       );
       for (const a of listed) await c.wait(c.markets.write.claimFor([id, a], { account: c.keeper.account }));
       const balances = await Promise.all(profiles.map((p) => c.vaultBalance(p)));
-      // Winners (YES: 14 of 27 cUSDC) share the whole pool; losers have 0.
+      // Winners get a share per cUSDC / price; losers have 0.
       assert.equal(
         balances.slice(3).reduce((a, b) => a + b, 0n),
         0n,
       );
       const won = balances.slice(0, 3);
-      assert.ok(won.reduce((a, b) => a + b, 0n) <= 27n * ONE);
+      assert.deepEqual(
+        won,
+        amounts.slice(0, 3).map((a) => (a * 10_000n) / BigInt(batch.fillPrice)),
+      );
 
       // Out: the three winners withdraw everything, two to one-time cUSDC addresses, one in USDC.
       await c.requestWithdrawal(profiles[0], won[0], c.addr(oneTime[0]), false);
@@ -591,14 +596,16 @@ void describe('Phase 2 rounds (CubraVault v2)', async function () {
         abi: WRAPPER_EVENTS,
         logs: await c.publicClient.getLogs({ address: c.cusdc.address, fromBlock: startBlock }),
       });
-      assert.equal(publicHandles.length, usdcOneTime.length);
-      assert.deepEqual(new Set(publicHandles), new Set(unwrapLogs.map((u) => u.args.amount)));
+      // ... and the priced batch's two noisy totals, by the markets contract.
+      const marketTotals = [batch.totalYes, batch.totalNo];
+      assert.equal(publicHandles.length, usdcOneTime.length + marketTotals.length);
+      assert.deepEqual(new Set(publicHandles), new Set([...marketTotals, ...unwrapLogs.map((u) => u.args.amount)]));
       const publicCallers = acl
         .filter((e) => e.eventName === 'AllowedForDecryption')
         .map((e) => getAddress(e.args.caller));
       assert.ok(
-        publicCallers.every((a) => a === getAddress(c.cusdc.address)),
-        'only the wrapper makes anything public',
+        publicCallers.every((a) => a === getAddress(c.cusdc.address) || a === getAddress(c.markets.address)),
+        'only the wrapper and the markets contract make anything public',
       );
 
       // No transaction or event names both a wallet and its profile.

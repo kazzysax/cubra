@@ -18,7 +18,9 @@ import {
 export const ONE = 1_000_000n; // 1 cUSDC (6 decimals)
 export const HOUR = 3_600n;
 export const DAY = 86_400n;
-export const FRACTION_BITS = 20n;
+export const BATCH_WINDOW = 300n;
+export const DEPTH = 2_000n * ONE;
+export const LIQUIDITY = 1_000n * ONE;
 
 export const State = {
   Open: 0,
@@ -27,9 +29,9 @@ export const State = {
   Proposed: 3,
   Challenged: 4,
   Resolved: 5,
-  Settling: 6,
-  Settled: 7,
 } as const;
+
+export const BatchState = { Collecting: 0, Pricing: 1, Priced: 2, Refunded: 3 } as const;
 
 export const Kind = { Imported: 0, Community: 1 } as const;
 
@@ -39,8 +41,9 @@ export const ACL_ABI = parseAbi([
 ]);
 
 export type Options = {
-  feeBps?: number;
-  harness?: boolean;
+  /** USDC put behind team markets at deploy (default: enough for five). */
+  freeLiquidity?: bigint;
+  marketLiquidity?: bigint;
   creatorBond?: bigint;
   challengeBond?: bigint;
   challengeWindow?: bigint;
@@ -103,17 +106,21 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     challengeBond: opts.challengeBond ?? 10n * ONE,
     challengeWindow: opts.challengeWindow ?? DAY,
     creatorDeadline: opts.creatorDeadline ?? 2n * DAY,
-    feeBps: opts.feeBps ?? 0,
+    batchWindow: BATCH_WINDOW,
+    marketDepth: DEPTH,
+    marketLiquidity: opts.marketLiquidity ?? LIQUIDITY,
   } as const;
-  // The harness has the same ABI plus a step-size override; typed as CubraMarkets for the shared helpers.
-  const markets = opts.harness
-    ? ((await viem.deployContract('CubraMarketsHarness', [params])) as unknown as Awaited<
-        ReturnType<typeof viem.deployContract<'CubraMarkets'>>
-      >)
-    : await viem.deployContract('CubraMarkets', [params]);
+  const markets = await viem.deployContract('CubraMarkets', [params]);
   await viem.assertions.emitWithArgs(vault.write.bindMarkets([markets.address]), vault, 'MarketsBound', [
     getAddress(markets.address),
   ]);
+
+  const free = opts.freeLiquidity ?? 5n * LIQUIDITY;
+  if (free > 0n) {
+    await usdc.write.mint([admin.account.address, free]);
+    await usdc.write.approve([markets.address, free]);
+    await markets.write.addLiquidity([free]);
+  }
 
   const coprocessor = await fhevm.getCoprocessorConfig(markets.address);
   const acl = coprocessor.ACLAddress;
@@ -176,10 +183,16 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
 
   // ------------------------------------------------------------------ markets
 
-  async function createImported(closeIn: bigint = DAY, question = 'Will it rain in Lagos tomorrow?') {
+  async function createImported(
+    closeIn: bigint = DAY,
+    question = 'Will it rain in Lagos tomorrow?',
+    openPrice = 5_000,
+  ) {
     const id = await markets.read.marketCount();
     const closeTime = (await now()) + closeIn;
-    await wait(markets.write.createImported([question, 'Weather', closeTime, 'https://example.org/source']));
+    await wait(
+      markets.write.createImported([question, 'Weather', closeTime, 'https://example.org/source', openPrice]),
+    );
     return { id, closeTime };
   }
 
@@ -188,7 +201,7 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     closeIn: bigint = DAY,
     question = 'Will our DAO ship v2 by Friday?',
   ) {
-    const bond = await markets.read.creatorBond();
+    const bond = (await markets.read.creatorBond()) + (await markets.read.marketLiquidity());
     await wait(usdc.write.mint([addr(w), bond]));
     await wait(usdc.write.approve([markets.address, bond], { account: w.account }));
     const id = await markets.read.marketCount();
@@ -229,34 +242,6 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     if ((await now()) < m.closeTime) await networkHelpers.time.increaseTo(m.closeTime);
   }
 
-  /** Test-only: whether the sealed minimum rule holds, from the mock's cleartext counters (nobody else can know). */
-  async function minimumClear(id: bigint) {
-    const s = await sealedClear(id);
-    return s.qualYes >= 3 && s.qualNo >= 3;
-  }
-
-  /** Closes the market and returns the (test-only) cleartext of the sealed minimum rule. */
-  async function closeAndCheck(id: bigint) {
-    await close(id);
-    return minimumClear(id);
-  }
-
-  /** Test-only: the cleartext of the sealed "minimum met" bit, once settlement has computed it. */
-  async function metClear(id: bigint) {
-    const handle = await markets.read.minimumMetHandle([id]);
-    if (handle === zeroHash) throw new Error('met is computed at the first settleStep');
-    return fhevm.cleartextDb.readBool({ ebool: handle });
-  }
-
-  /** User decryption of the "minimum met" bit as `w` (allowed only once `w`'s position is claimed). */
-  async function metAs(w: Wallet, id: bigint) {
-    return fhevm.helpers.decryptBool({
-      ebool: await markets.read.minimumMetHandle([id]),
-      contractAddress: markets.address,
-      userAddress: addr(w),
-    });
-  }
-
   /** Imported market, closed: the oracle proposes, the challenge window passes unchallenged, anyone finalizes. */
   async function resolveFinal(id: bigint, outcome: boolean, account = oracle.account) {
     const receipt = await wait(markets.write.resolve([id, outcome], { account }));
@@ -265,21 +250,31 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     return receipt;
   }
 
-  /** Imported market: closes it, resolves it (proposal + window), and the keeper settles it. */
-  async function resolveAndSettle(id: bigint, outcome: boolean, maxSteps = 13) {
-    await close(id);
-    await resolveFinal(id, outcome);
-    return settle(id, maxSteps);
+  /** The keeper: closes the collecting batch after its window, without pricing it yet. */
+  async function closeBatch(id: bigint) {
+    await networkHelpers.time.increase(Number(BATCH_WINDOW));
+    return wait(markets.write.closeBatch([id], { account: keeper.account }));
   }
 
-  async function settle(id: bigint, maxSteps = 1_000) {
-    const receipts: TransactionReceipt[] = [];
-    for (let i = 0; i < 100; i++) {
-      const m = await markets.read.getMarket([id]);
-      if (m.state === State.Settled) return receipts;
-      receipts.push(await wait(markets.write.settleStep([id, maxSteps], { account: keeper.account })));
-    }
-    throw new Error('settlement did not finish');
+  /** The keeper: public-decrypts a closed batch's two noisy totals and prices it. */
+  async function priceBatch(id: bigint) {
+    const index = BigInt((await markets.read.getMarket([id])).batches) - 1n;
+    const batch = await markets.read.getBatch([id, index]);
+    const dec = await fhevm.client.decryptPublicValuesWithSignatures({
+      encryptedValues: [batch.totalYes, batch.totalNo],
+    });
+    const [totalYes, totalNo] = dec.clearValues.map((v) => BigInt(v.value as bigint));
+    await wait(
+      markets.write.priceBatch([id, totalYes, totalNo, dec.checkSignaturesArgs.decryptionProof], {
+        account: keeper.account,
+      }),
+    );
+    return { index, totalYes, totalNo, batch: await markets.read.getBatch([id, index]) };
+  }
+
+  async function fillBatch(id: bigint) {
+    await closeBatch(id);
+    return priceBatch(id);
   }
 
   async function claim(w: Wallet, id: bigint) {
@@ -351,33 +346,26 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     return decrypt64(await target.read.balanceOf([addr(w)]), target.address, w);
   }
 
-  async function stakes(w: Wallet, id: bigint) {
-    const [yes, no, claimed, publicYes, publicNo] = await markets.read.positionOf([id, addr(w)]);
+  /** A bettor's own position, user-decrypted by them. */
+  async function position(w: Wallet, id: bigint) {
+    const p = await markets.read.positionOf([id, addr(w)]);
+    const open = (h: Hex) => decrypt64(h, markets.address, w);
     return {
-      yes: await decrypt64(yes, markets.address, w),
-      no: await decrypt64(no, markets.address, w),
-      claimed,
-      publicYes,
-      publicNo,
+      handles: p,
+      pendingBatch: p.pendingBatch,
+      pendingYes: await open(p.pendingYes),
+      pendingNo: await open(p.pendingNo),
+      sharesYes: await open(p.sharesYes),
+      sharesNo: await open(p.sharesNo),
+      stakeYes: await open(p.stakeYes),
+      stakeNo: await open(p.stakeNo),
+      refund: await open(p.refund),
+      claimed: p.claimed,
     };
   }
 
   async function payout(w: Wallet, id: bigint) {
     return decrypt64(await markets.read.payoutOf([id, addr(w)]), markets.address, w);
-  }
-
-  /** Test-only: reads the cleartext behind a sealed handle, bypassing the ACL (the mock's cleartext DB). */
-  async function sealedClear(id: bigint) {
-    const [poolYes, poolNo, qualYes, qualNo, multiplier] = await markets.read.sealedHandles([id]);
-    const db = fhevm.cleartextDb;
-    return {
-      handles: { poolYes, poolNo, qualYes, qualNo, multiplier },
-      poolYes: await db.readUint64({ euint64: poolYes }),
-      poolNo: await db.readUint64({ euint64: poolNo }),
-      qualYes: await db.readUint32({ euint32: qualYes }),
-      qualNo: await db.readUint32({ euint32: qualNo }),
-      multiplier: multiplier === zeroHash ? 0n : await db.readUint128({ euint128: multiplier }),
-    };
   }
 
   // ------------------------------------------------------------------ Phase 2 rounds
@@ -531,14 +519,12 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     betHidden,
     betPublic,
     close,
-    closeAndCheck,
-    minimumClear,
-    metClear,
-    metAs,
     resolveFinal,
+    closeBatch,
+    priceBatch,
+    fillBatch,
+    position,
     holdings,
-    resolveAndSettle,
-    settle,
     claim,
     claimFor,
     decrypt64,
@@ -555,9 +541,7 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     depositTo,
     withdrawFrom,
     balanceIn,
-    stakes,
     payout,
-    sealedClear,
     isAllowed,
     isPublic,
     events,
