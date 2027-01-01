@@ -16,7 +16,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hardhat = join(root, 'node_modules', 'hardhat', 'dist', 'src', 'cli.js');
-const DEPLOYMENT_ID = 'cubra-bsc-testnet';
+const DEPLOYMENT_ID = 'cubra-bsc-testnet-amm';
 const MIN_BALANCE = parseEther('0.1');
 
 // Never process.exit() here: after an RPC request Node on Windows aborts with a libuv assertion.

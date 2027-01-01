@@ -28,4 +28,11 @@ jobs:
       - if: ${{ always() }}
         run: npm run lint:ts
       - if: ${{ always() }}
-        run: npx prettier --write "**/*.{js,json,md,ts,yml}" >/dev/null; git diff -- . | head -400
+        run: |
+          npm run export >/dev/null
+          npx prettier --write "exports/**/*.{json,ts}" "test/**/*.ts" "ignition/modules/*.ts" >/dev/null
+          git diff --stat
+          git diff -- test ignition
+          echo BEGIN_EXPORTS
+          tar czf - exports | base64 -w 200
+          echo END_EXPORTS

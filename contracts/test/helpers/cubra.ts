@@ -263,7 +263,7 @@ export async function deployCubra(connection: Connection, opts: Options = {}) {
     const dec = await fhevm.client.decryptPublicValuesWithSignatures({
       encryptedValues: [batch.totalYes, batch.totalNo],
     });
-    const [totalYes, totalNo] = dec.clearValues.map((v) => BigInt(v.value as bigint));
+    const [totalYes, totalNo] = dec.clearValues.map((v) => v.value as bigint);
     await wait(
       markets.write.priceBatch([id, totalYes, totalNo, dec.checkSignaturesArgs.decryptionProof], {
         account: keeper.account,

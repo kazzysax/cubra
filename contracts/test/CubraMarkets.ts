@@ -206,7 +206,7 @@ void describe('CubraMarkets', async function () {
     const shown = await c.markets.read.revealOf([id, c.addr(a)]);
     const dec = await c.fhevm.client.decryptPublicValuesWithSignatures({ encryptedValues: [shown.yes, shown.no] });
     assert.deepEqual(
-      dec.clearValues.map((v) => BigInt(v.value as bigint)),
+      dec.clearValues.map((v) => v.value as bigint),
       [10n * ONE, 0n],
     );
 
@@ -236,7 +236,7 @@ void describe('CubraMarkets', async function () {
     const team = await c.createImported();
     await c.networkHelpers.mine();
     await c.viem.assertions.revertWithCustomError(
-      c.betHidden(a, team.id, true, ONE) as Promise<never>,
+      c.betHidden(a, team.id, true, ONE),
       c.markets,
       'CubraNoLiquidity',
     );
