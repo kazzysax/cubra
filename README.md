@@ -39,6 +39,55 @@ The market maker's money: every market that gets a bet draws 1,000 test USDC of 
 
 You can unveil your side, your amount or both for a market. Your wallet is public either way. The full model, including what can still be inferred, is in [docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md).
 
+### Every tool, and how Cubra uses it
+
+**Zama Protocol (FHEVM on BNB Chain)**
+
+| Piece | What it is | How Cubra uses it |
+|---|---|---|
+| FHE library (`@fhevm/solidity` 0.14.9) | Encrypted types and operations, computed on ciphertexts by Zama's coprocessors | Balances, orders, shares and the maker's book are `euint64`; sides are `ebool`. We use `add`, `sub`, `select`, `ge`/`le`, `and`/`or`/`not`, `mul`, `shl`/`shr` (bit-by-bit long division) and `div` by a plaintext. Branching on encrypted data is always a `select`, never an `if`, so nothing leaks through reverts. `ZamaBscConfig` points the contracts at Zama's BNB Chain deployment |
+| **Access Control List (ACL)** | Zama's on-chain registry of who may use or decrypt each encrypted value | Cubra's privacy rests on it. `FHE.allowThis` lets our contracts keep computing on their own values. `FHE.allow(handle, user)` gives a bettor access to their own balance, stake, side and payout, and nothing else. `FHE.allowTransient` passes a value between the vault and the markets contract within one transaction. `FHE.isSenderAllowed` stops anyone passing someone else's encrypted value into our functions. Pools, counters and the multiplier are allowed to no one but the contract, and `FHE.makePubliclyDecryptable` is never called. `verify:acl` and the Verify page read this ACL to prove it |
+| Encrypted inputs and input proofs (InputVerifier) | A zero-knowledge proof that a ciphertext was made by this user, for this contract | Every bet, deposit and withdrawal arrives as `externalEuint64`/`externalEbool` plus a proof, checked by `FHE.fromExternal`. A proof made for another user or another contract reverts (tested) |
+| KMS and user decryption | Zama's threshold key service (7 of 13 signers on BSC testnet), which decrypts only what the ACL allows | "Reveal" in the app signs an EIP-712 permit, and the KMS re-encrypts the value for your browser only. Permits cover only the Cubra contracts and your cUSDC, and last 1 day |
+| Relayer (`relayer.testnet.zama.org`) | Zama's gateway between apps and the KMS and coprocessors | The SDK uses it to fetch public keys, register encrypted inputs and request user decryption |
+| Zama SDK (`@zama-fhe/sdk`, `@zama-fhe/react-sdk` 4.0.0-alpha.20) | Browser and Node client | **App:** encryption in a web worker (loaded only when you open a bet ticket), permits, user decryption, shield and unshield. **Services:** the e2e run and the ACL audit use the same SDK |
+| FHEVM Hardhat plugin (`@fhevm/hardhat-plugin-v3`) | A local mock of the coprocessor, ACL and KMS | All contract tests and the local stack run on it, with real input proofs and permission checks |
+| Zama Skills | Zama's guidance for building on FHEVM | Followed by our coding agents |
+
+**Confidential tokens**
+
+| Piece | How Cubra uses it |
+|---|---|
+| OpenZeppelin Confidential Contracts 0.5.3 | ERC-7984 confidential tokens. The vault implements `IERC7984Receiver` to accept one-transaction deposits through `confidentialTransferAndCall`; the local mocks use `ERC7984ERC20Wrapper` |
+| cUSDCMock `0xbD875FBC6048461f703691793049Da082CeF9e78` (BSC testnet) | Zama's official test token, used as collateral. You shield USDCMock into it 1:1 |
+| USDCMock `0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC` (BSC testnet) | Test USDC. Also used, unencrypted, for community market bonds |
+| OpenZeppelin Contracts 5.6.1 | `Ownable2Step` for admin handover, `ReentrancyGuard`, `SafeERC20` for bonds |
+
+**Contracts, services and app**
+
+| Tool | Use |
+|---|---|
+| Hardhat 3 (from Zama's `fhevm-hardhat-template`) and Hardhat Ignition | Build, test, and repeatable deployments (`CubraLocal`, `CubraBscTestnet`) |
+| viem | Contract calls in tests, services and the app |
+| Keeper ([services/keeper](services/keeper)) | Prices ready batches and claims for every bettor. It holds only a gas key |
+| Market tools ([services/markets](services/markets)) | Add the team's markets on chain and keep them topped up across daily, weekly, monthly and later closes |
+| `verify:acl` ([services/verify](services/verify)) | The public ACL audit |
+| React 19, Vite 8, wagmi 3, TanStack Query, React Router | The web app: Markets, Market, Portfolio, Money, Create, Resolution, Team tools and Verify pages |
+| Playwright | The scripted browser end-to-end run |
+| Figtree and Geist Mono (open fonts) | Typography, per [brand/](brand/) |
+| BSC testnet (chain 97), public RPC `bsc-testnet.bnbchain.org` | Hackathon network. The public RPC refuses `eth_getLogs`, so everything the keeper and app need is readable from contract views |
+| BscScan and Sourcify | Source verification at deploy |
+
+### Who can do what
+
+| Role | Can | Cannot |
+|---|---|---|
+| Vault | Hold everyone's encrypted balance | Be re-pointed: it is bound once to the markets contract, and then has no owner |
+| Admin (a single wallet) | Create team markets, change the oracle address. Ownership handover is two-step | Read or move any balance or order |
+| Oracle (a single wallet) | Propose team outcomes; close betting early; decide every challenge | Decrypt anything or move funds |
+| Keeper (anyone) | Close and price batches, claim for bettors | Decrypt a single bet, or redirect a payout |
+| Zama | Operates the coprocessors and KMS; can upgrade its protocol contracts | Decrypt without the ACL allowing it (threshold KMS) |
+
 ## Features mapped to criteria
 
 | Zama track criterion | Where to look |

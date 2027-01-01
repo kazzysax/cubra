@@ -1,6 +1,6 @@
 # Deploy checklist (BSC testnet, chain 97)
 
-Nothing here has been run against testnet yet. The deploy, market creation and one keeper pass were rehearsed on a local fork of it (Dec 29). Keys go in your shell environment only; never in the repo.
+The market maker version (branch `amm`) has not been run against testnet yet. It needs fresh contracts: the old vault cannot be rebound. Keys go in your shell environment only; never in the repo.
 
 ## You provide
 
@@ -15,23 +15,27 @@ Nothing here has been run against testnet yet. The deploy, market creation and o
 | `CUBRA_KEEPER_PRIVATE_KEY` or `CUBRA_KEEPER_KEY_FILE` | keeper key, gas only | keeper |
 | `CUBRA_RPC_URL` | optional RPC override for keeper and scripts | keeper, markets |
 
-**tBNB (estimate, not measured on testnet):** deployer 0.3, admin 0.1, oracle 0.05, keeper 0.3. The deploy script refuses a deployer below 0.1. Top up from the BNB Chain testnet faucet. The keeper pays 5 settlement transactions per market plus one claim per bettor.
+**tBNB (estimate, not measured on testnet):** deployer 0.3, admin 0.1, oracle 0.05, keeper 0.3. The deploy script refuses a deployer below 0.1. Top up from the BNB Chain testnet faucet. The keeper pays two transactions per batch plus one claim per bettor.
 
 Already fixed in the code (hackathon tokens): USDCMock `0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`, cUSDCMock `0xbD875FBC6048461f703691793049Da082CeF9e78`.
 
-## Steps
+## Steps (on the machine that holds your keys, starting on branch `amm`)
 
-1. Deploy (one command, in `contracts/`, after `npm ci`):
+1. Deploy, in `contracts/`:
    ```bash
+   git checkout amm && git pull && npm ci
    npm run deploy:bsc-testnet -- --check   # read-only
-   npm run deploy:bsc-testnet -- --yes     # deploys, writes exports/deployments.97.json, verifies if a key is set
+   npm run deploy:bsc-testnet -- --yes     # writes exports/deployments.97.json
    ```
-   Commit `contracts/exports/` and `contracts/ignition/deployments/cubra-bsc-testnet/`.
-2. Markets (in `services/`): `npm run markets:curate` (rereads the live source and fails on a closed market), then
-   `npm run markets:create -- --network bscTestnet --dry-run`, then `--yes` instead of `--dry-run`.
-3. Keeper, left running on any machine: `npm run keeper -- --network bscTestnet`.
-4. App (in `app/`): `npm run build:testnet`, host `app/dist/` on any static host with SPA fallback to `index.html`. Leave `VITE_PHASE2=off`. Try shield, deposit, bet and reveal in a real browser on the hosted URL.
-5. Measure and record: HCU per settlement call, decryption latency, gas of a covered vs an uncovered bet.
+2. Liquidity and markets, in `services/` (`npm ci` first; needs `CUBRA_ADMIN_KEY_FILE`):
+   ```bash
+   npm run markets:fund -- --network bscTestnet --amount 50000 --yes
+   npm run markets:topup -- --network bscTestnet --per-category 50 --yes
+   ```
+   Each market that gets a bet draws 1,000 test USDC, so fund more if bets reach more than 50 markets.
+3. Commit and push `contracts/exports/`, `contracts/ignition/deployments/cubra-bsc-testnet-amm/` and `services/markets/curated-topup.json`.
+4. Keeper, left running so batches are priced promptly: `npm run keeper -- --network bscTestnet`.
+5. Site: once the addresses are committed, run `node scripts/sync-live-markets.mjs` in `app/`, then `npm run build:testnet` and publish `app/dist/`. Leave `VITE_PHASE2=off`.
 
 ## Before submitting (owner)
 

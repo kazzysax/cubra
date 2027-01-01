@@ -33,7 +33,7 @@ jobs:
       # Type-aware lint reads the types Hardhat generates when it compiles, so build first.
       - run: npm run compile
       - run: npm run lint
-      # Includes the privacy audits (test/Privacy.ts) and the challenger's regression tests.
+      # Market maker, vault, rounds and admin-power tests.
       - run: npm test
 
   services:

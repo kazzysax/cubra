@@ -5,9 +5,9 @@
 
 > **Founder decisions (Dec 21, 2026)**
 > - **Sides:** each bettor chooses per bet. A side is **encrypted by default**; the bettor can choose to show it.
-> - **Pool sizes are never revealed**, not even after resolution. Settlement does its division on encrypted data.
+> - **Odds are live** (Jan 1, 2027): Cubra runs its own market maker. Bets are priced in batches, and only a batch's noisy totals are ever opened.
 > - **Stakes, balances and payouts are always encrypted.** A shielded balance is never made public, by anyone, in any phase.
-> - **Small markets:** at least **3 bettors on each side, each with at least 1 cUSDC**, or everyone gets their exact stake back through the normal sealed payout, with nothing revealed, not even whether the minimum was met.
+> - **Batches:** at least **3 accounts** and 5 minutes (or market close) before pricing; a batch that never reaches 3 is returned.
 > - **Phases:** 1 private markets · 2 private deposits and withdrawals (your profile unlinked from your wallet) · 3 choose what to reveal. Phases 1 and 2 must work on BSC testnet by Jan 15. Phase 3 will be built too, but only after the founder and the team agree exactly what can and can't be decrypted (§6).
 
 ## 1. How decryption works on Zama (the ground rules)
@@ -26,7 +26,7 @@
 | **Public** | Anyone reading the chain, including other bettors and block explorers |
 | **Market creator** | Creates a community market, proposes its outcome, posts a bond |
 | **Oracle (a single Cubra team wallet)** | Proposes outcomes of imported markets, can close betting early, decides challenged outcomes. Holds no decryption rights |
-| **Keeper** | Runs the settlement steps (§3). Anyone can be the keeper. Holds no decryption rights |
+| **Keeper** | Closes and prices batches, claims for bettors. Anyone can do it. Holds no decryption rights |
 | **Cubra team** | Runs the app, the oracle service, the keeper and the indexer (and in Phase 2 the relayer). Holds no decryption rights |
 | **Zama KMS** | Threshold network that performs authorized decryptions only |
 
@@ -34,47 +34,33 @@
 
 | Data | Encrypted? | Who can decrypt or see it | When |
 |---|---|---|---|
-| Your cUSDC balance and your Cubra balance | ✅ | **You** | Any time. **Never made public, in any phase** |
-| Your stake on each side | ✅ encrypted in your browser before sending | **You** | Any time. Never revealed to anyone else |
-| Your side (YES/NO) | ✅ by default · ❌ if you choose to show it | **You** · everyone, if you show it | You choose on each bet |
-| Your payout | ✅ computed on encrypted data | **You** | After you claim |
-| YES and NO pool sizes | ✅ | **Nobody, ever** | Settlement divides on encrypted data, so they never need decrypting |
-| The payout multiplier (all money ÷ winning side's money) | ✅ | **Nobody** | Stays encrypted; it is only used to compute each winner's encrypted payout |
-| How many bettors are on each side | ✅ counted on encrypted data | **Nobody** | Not even whether the market reached its minimum. Each bettor learns that privately when they claim |
-| That your wallet bet in a market | ❌ public in Phase 1 | Everyone | Phase 2 replaces your wallet with an unlinked profile |
-| That your wallet deposited into or withdrew from Cubra | ❌ public | Everyone | The amounts are encrypted |
-| Shield and unshield amounts (USDC ↔ cUSDC) | ❌ public | Everyone | Normal USDC is always public |
-| Market question, category, close time, outcome | ❌ public | Everyone | Always |
-| Creator and challenger bonds on community markets | ❌ public, fixed amounts | Everyone | Always |
+| Your cUSDC and Cubra balances | Yes | **You** | Any time. Never made public |
+| Your order, stake, shares, payout | Yes, encrypted in your browser before sending | **You** | Any time. Public only if you unveil it |
+| Your side (YES/NO) | Yes by default | **You**, or everyone if you show it | Chosen per bet, or unveiled later |
+| The odds | No | Everyone | Move once per batch |
+| A batch's Yes and No totals, plus noise | Yes until the batch is priced | Everyone | When the batch is priced |
+| Each batch's raw totals and the maker's book | Yes | **Nobody** | Never |
+| That your wallet bet, deposited or withdrew | No | Everyone | Phase 2 replaces the wallet with an unlinked profile |
+| Shield and unshield amounts, bonds, question, outcome | No | Everyone | Always |
 
-**Who can NOT decrypt your stake, balance, side (if hidden) or payout:** other bettors, the market creator, the oracle, the keeper, the Cubra team, block explorers, indexers. The contract computes on them, but only you can read them.
+**What is made publicly decryptable:** only a priced batch's two noisy totals, and what a bettor unveils (side, amount or both; it cannot be undone, and the wallet is never part of it).
 
-**A hidden side** is an encrypted yes/no. The bet adds your encrypted amount to one pool and an encrypted 0 to the other, so both pool handles change and nobody can tell which side you took. **A shown side** appears in the bet's event and adds only to that side's pool.
+**A hidden side** adds your encrypted amount to one side of the batch and an encrypted 0 to the other. **A failed bet** (not enough balance, or over 500 cUSDC) becomes an encrypted 0, with the same steps and events, and never reverts.
 
-**A failed bet** (not enough balance) becomes an encrypted 0. It goes through the same steps and emits the same events as a real bet, and never reverts, so it reveals nothing about your balance. Equal gas on the real network is still to be measured on testnet; the local mock costs less for a zero.
+**Pricing.** The market maker adds a random number of shares (up to about 67) to each total before it is opened. The contract checks Zama's proof of the two figures, computes one clearing price with a linear price impact, and moves the odds once. A batch the maker could not pay out is returned.
 
-### How settlement works without revealing the pools
-
-- A winner's payout is *your winning stake × (all money in the market ÷ money on the winning side)*.
-- Zama can divide an encrypted number by a public number, but not by another encrypted number. So the contract works out the multiplier by long division on encrypted values. It does a few steps per transaction until the multiplier is done. Anyone can send these steps (the keeper), and they reveal nothing.
-- The multiplier stays encrypted. Each winner's payout is their encrypted stake × the encrypted multiplier, **rounded down**, so payouts never add up to more than the pool. Any dust stays in the contract.
-- Nobody, including the Cubra team, the oracle and the keeper, ever sees a pool size or the multiplier.
-- **What a winner can work out:** from your own stake and your own payout, you can work out that market's multiplier. That is arithmetic on your own numbers. It gives the ratio between the pools, not their size. With very few bettors it could say more, which is why the minimum rule below exists.
-
-## 4. Phase 1: known leaks and how we handle them (be honest about these)
+## 4. Known leaks (be honest about these)
 
 | Leak | Risk | Mitigation |
 |---|---|---|
-| Your wallet's participation is visible | Anyone can see that your wallet bet in a market (not your side unless you show it, never your size) | Phase 2: bets come from a profile that can't be linked to your wallet |
-| Showing your side | Everyone sees it | Your choice on each bet. Hidden is the default |
-| Very few bettors | A winner can learn more from their own payout. For example, a sole winner learns the whole pool, and if there is only one bettor on the losing side, that bettor's stake | **Minimum rule:** at least 3 bettors on each side, each with at least 1 cUSDC, counted on encrypted data (each bettor once). If not met, every bettor's sealed payout is simply their exact stake back. Nothing is made public, not even whether the minimum was met; each bettor can decrypt that for their own market after claiming |
-| Puppet accounts | Accounts are free, so one person can run many. Someone holding every other stake in a market could work out yours from their own payouts | The 1 cUSDC minimum makes this cost money. It can't rule it out: large markets are the real protection, and the ticket shows a note while a market has fewer than 10 bettors |
-| Timing between shield, deposit and bet | Can link amounts | Shield ahead of time (the app suggests it). Phase 2 adds deposit rounds |
-| Failed bets or deposits could reveal "not enough balance" | Would leak balance info | Contracts **never revert on encrypted conditions**: a failed amount becomes 0, with the same operations and the same events (equal gas still to be measured on testnet) |
-| Claiming before the keeper | Only winners have a reason to claim, so the wallets that claim could reveal sides | The keeper claims for every bettor, winners and losers alike, in the same pass that settles the market. A winner who claims in the seconds before the keeper, or while the keeper is down, still stands out |
-| Over-broad decryption permits in the browser | A stolen permit and key could decrypt more | Permits cover **only the Cubra contracts and your cUSDC**, and the permit and its key last 1 day; private state resets on account or chain switch, or with "Reset private state" |
+| Your wallet's participation | Anyone can see that your wallet bet in a market, and when | Phase 2: an unlinked profile |
+| Noisy batch totals | They show roughly how much went to each side; a large order shows through | Noise, and a 500 cUSDC order cap. The noise is weak at extreme odds |
+| Puppet accounts | Someone running 2 of the 3 accounts in a batch can estimate the third's order within the noise. Empty orders count toward 3 and cost only gas | Busy batches. Not prevented |
+| The price move | Shows which way the batch leaned | One move per batch |
+| Showing or unveiling | Public for good, and leaves others in the batch less cover | Your choice |
+| Timing between shield, deposit and bet | Can link amounts | Shield ahead of time |
 
-**Trust assumptions (not leaks, but we name them):** the Cubra oracle proposes imported outcomes, can close betting early, and decides every challenged outcome (imported or community), so it has the final word; an unchallenged wrong outcome also becomes final, and the admin can replace the oracle at once. It may bet itself, which sealed pools hide. It can't see any stake, but users trust it to report outcomes honestly. We say this openly and plan a decentralized oracle before mainnet. The Zama KMS is a threshold network.
+**Trust assumptions:** the Cubra oracle proposes team outcomes, can close betting early and decides every challenged outcome.
 
 ## 5. Phase 2: private deposits and withdrawals (profile unlinked from wallet)
 
